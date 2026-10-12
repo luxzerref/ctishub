@@ -1,22 +1,17 @@
+"use client";
+
+import { Fragment } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { Icon } from "@/components/ui/icon";
-
-const workspaceLinks = [
-  ["Dashboard", "house"],
-  ["Stakeholder", "users"],
-  ["Kegiatan & Tim", "grid"],
-  ["Dokumen & NDA", "file"],
-] as const;
-
-const operationsLinks = [
-  ["Keuangan & Dinas", "chart"],
-  ["Aset & Infrastruktur", "shield"],
-  ["Pelaporan", "file"],
-  ["Administrasi", "settings"],
-] as const;
+import { getActiveNavigationHref, navigationGroups } from "@/config/navigation";
 
 export function Sidebar() {
+  const pathname = usePathname();
+  const activeHref = getActiveNavigationHref(pathname);
+
   return (
     <aside className="sidebar" aria-label="Navigasi utama CTIS">
       <div className="brand-area">
@@ -38,25 +33,22 @@ export function Sidebar() {
       </div>
 
       <nav className="sidebar-nav">
-        <p className="nav-label">WORKSPACE</p>
-        {workspaceLinks.map(([label, icon], index) => (
-          <button
-            aria-current={index === 0 ? "page" : undefined}
-            className={`nav-item${index === 0 ? " active" : ""}`}
-            key={label}
-            type="button"
-          >
-            <Icon name={icon} />
-            {label}
-            {index === 0 ? <span className="nav-hotkey">01</span> : null}
-          </button>
-        ))}
-        <p className="nav-label nav-divider">OPERATIONS</p>
-        {operationsLinks.map(([label, icon]) => (
-          <button className="nav-item" key={label} type="button">
-            <Icon name={icon} />
-            {label}
-          </button>
+        {navigationGroups.map((group, groupIndex) => (
+          <Fragment key={group.label}>
+            <p className={`nav-label${groupIndex === 0 ? "" : " nav-divider"}`}>{group.label}</p>
+            {group.items.map(({ href, icon, label }) => (
+              <Link
+                aria-current={activeHref === href ? "page" : undefined}
+                className={`nav-item${activeHref === href ? " active" : ""}`}
+                href={href}
+                key={href}
+              >
+                <Icon name={icon} />
+                {label}
+                {href === "/dashboard" ? <span className="nav-hotkey">01</span> : null}
+              </Link>
+            ))}
+          </Fragment>
         ))}
       </nav>
 
