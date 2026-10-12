@@ -1,0 +1,11 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// CTIS-DEV-001 intentionally has no business-domain models or status enums.
+// The reviewed, versioned CTIS schema starts in later tickets.

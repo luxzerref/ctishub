@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d25">
+  <meta name="description" content="QUESTBOARD OPS - interactive retro cosmic SaaS dashboard template.">
+  <title>QUESTBOARD OPS | Mission Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="pixel-grid">
+  <a class="skip-link" href="#view">Skip to dashboard content</a>
+  <div class="ambient ambient-1" aria-hidden="true"></div><div class="ambient ambient-2" aria-hidden="true"></div>
+  <div class="app-shell" id="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand-area">
+        <div class="brand-row">
+          <div class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="brand-name">QUESTBOARD <small>OPS</small></div>
+        </div>
+        <div class="brand-build">v2.4.0 <span class="light-dot"></span> ALL SYSTEMS ONLINE</div>
+      </div>
+      <div class="sidebar-nav" id="sidebarNav">
+        <p class="nav-label">WORKSPACE</p>
+        <button type="button" class="nav-item active" data-route="overview" aria-current="page"><span data-icon="house"></span> Overview <span class="nav-hotkey">01</span></button>
+        <button type="button" class="nav-item" data-route="analytics"><span data-icon="chart"></span> Analytics</button>
+        <button type="button" class="nav-item" data-route="projects"><span data-icon="boxes"></span> Projects</button>
+        <button type="button" class="nav-item" data-route="tasks"><span data-icon="check-square"></span> Tasks <span id="taskBadge" class="nav-counter">04</span></button>
+        <button type="button" class="nav-item" data-route="team"><span data-icon="users"></span> Team</button>
+        <p class="nav-label nav-divider">OPERATIONS</p>
+        <button type="button" class="nav-item" data-route="security"><span data-icon="shield"></span> Security Ops</button>
+        <button type="button" class="nav-item" data-route="reports"><span data-icon="file"></span> Reports</button>
+        <button type="button" class="nav-item" data-route="settings"><span data-icon="settings"></span> Settings</button>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="pixel-vista" aria-label="Decorative original pixel art of a cosmic city"><img src="assets/sidebar-world.svg" alt="" loading="eager"></div>
+        <div class="status-tile"><div><span class="light-dot"></span><strong> ALL SYSTEMS ONLINE</strong></div><div class="status-spark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><span class="status-subtitle">SECURE CHANNEL / 99.9% UPTIME</span></div>
+      </div>
+    </aside>
+    <header class="topbar">
+      <button type="button" class="icon-button mobile-menu" id="menuButton" aria-label="Open navigation" aria-expanded="false"><span data-icon="menu"></span></button>
+      <div class="top-search-wrap">
+        <label for="globalSearch" class="top-search"><span data-icon="search"></span><input id="globalSearch" type="search" autocomplete="off" placeholder="Search projects, tasks, teammates, or anything..." aria-label="Search dashboard"><kbd>CTRL K</kbd></label>
+        <div class="search-popover" id="searchPopover" hidden></div>
+      </div>
+      <div class="topbar-actions">
+        <div class="top-time"><span class="top-time-day" id="displayDate">MISSION TIME</span><strong id="displayTime">--:--</strong></div>
+        <div class="system-pill"><span class="light-dot"></span><span><strong>SYSTEMS ONLINE</strong><small>API 100% <b>|</b> 12ms</small></span><span class="pulse-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="popover-anchor"><button type="button" class="icon-button notification-button" id="notificationButton" aria-label="Open notifications" aria-expanded="false"><span data-icon="bell"></span><b class="notification-indicator"></b></button><div class="dropdown-panel notification-panel" id="notificationPanel" hidden></div></div>
+        <button type="button" class="profile-button" data-action="profile"><img src="assets/avatar-1.svg" alt=""/><span><strong>Alex Rivera</strong><small>Workspace Owner</small></span><span data-icon="chevron-down"></span></button>
+      </div>
+    </header>
+    <main id="view" class="main-content" tabindex="-1"></main>
+    <div class="mobile-overlay" id="mobileOverlay" hidden></div>
+  </div>
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <script src="app.js"></script>
+</body>
+</html>

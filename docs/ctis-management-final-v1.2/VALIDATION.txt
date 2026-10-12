@@ -1,0 +1,17 @@
+CTIS Management PRD Baseline V1.2 — Structural verification
+RESULT: PASS (document consistency + sample TypeScript + API YAML, NOT runtime application tests)
+Decisions: 1C custom SOP pending, 2A private VM, 3C full-scope V1
+Stakeholder menu: DIRECT LINK to /stakeholders, NO SUBMENU
+Stakeholder profile: single Aset IP & Whitelist tab/table, auditable separate back-end history
+Integration Hub: admin submenu with OpenCTI/MISP/Telegram/Discord/Grafana adapters
+Live connectors: DISABLED until security and data-sharing approvals
+Markdown files: 19
+Total backlog tasks: 83
+P0: 52 | P1: 30 | P2: 1
+First coding task remains: CTIS-DEV-001
+OpenAPI path definitions: 37
+OpenAPI operations: 40 unique operationIds
+OpenAPI reference links resolved: 139
+PRD_FINAL.md and PRD.md identical: YES
+TypeScript example checking: PASS (tsc --strict --noEmit --target ES2020)
+Open items: SOP-001, SEC-001, FIN-001, OPS-001, INT-001, INT-002 and other owner approvals

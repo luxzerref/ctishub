@@ -1,0 +1,1448 @@
+openapi: 3.1.0
+info:
+  title: CTIS Management API
+  version: 1.2.0-baseline
+  description: Core API baseline dan registry V1. Semua modul masuk V1 sesuai KD-03; detail kontrak NDA, keuangan,
+    IP dan approval menunggu ratifikasi SEC-001/FIN-001. Tahapan progress dinamis dari SOP-001, tidak ada enum hardcoded.
+    Deployment hanya VM internal sesuai KD-02. OpenAPI ini BELUM kontrak implementasi penuh bagi seluruh endpoint;
+    lihat API_CATALOG_V1.md. Konektor baru memakai permission integrations:* dan INT-001.
+    Stakeholder langsung menuju tabel tanpa submenu; tab Aset IP dan Whitelist satu UI.
+servers:
+- url: /api/v1
+security:
+- sessionCookie: []
+tags:
+- name: Dashboard
+- name: Stakeholders
+- name: Activities
+- name: ReferenceData
+- name: Workflows
+- name: Administration
+- name: Documents
+- name: Feeds
+- name: Finance
+- name: Infrastructure
+- name: Notifications
+- name: Reporting
+- name: StakeholderSecurity
+- name: Integrations
+paths:
+  /integrations:
+    get:
+      tags: [Integrations]
+      operationId: listIntegrationConnections
+      summary: Daftar konektor dan status aman, tanpa secrets
+      description: Permission integrations:read; respons tidak berisi token/webhook URL maupun host internal sensitif.
+      responses:
+        '200':
+          description: Konektor yang dapat dikelola aktor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [provider, enabled, state, mode]
+                      properties:
+                        provider: {type: string, example: opencti}
+                        enabled: {type: boolean}
+                        state: {type: string, enum: [DISABLED, CONFIG_REQUIRED, READY, DEGRADED, ERROR]}
+                        mode: {type: string, enum: [read_only, notify, write_back]}
+                        checked_at: {type: [string, 'null'], format: date-time}
+                        last_synced_at: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/runs:
+    get:
+      tags: [Integrations]
+      operationId: listIntegrationSyncRuns
+      summary: Daftar log sinkronisasi tersanitasi
+      description: Permission integrations:read; keluaran tanpa raw payload/credential.
+      parameters:
+      - {$ref: '#/components/parameters/page'}
+      - {$ref: '#/components/parameters/pageSize'}
+      responses:
+        '200':
+          description: Log jobs dan paging
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, provider, state, started_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        provider: {type: string}
+                        state: {type: string}
+                        started_at: {type: string, format: date-time}
+                        finished_at: {type: [string, 'null'], format: date-time}
+                        failure_code: {type: [string, 'null']}
+                  meta: {$ref: '#/components/schemas/PageMeta'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/{provider}/health:
+    get:
+      tags: [Integrations]
+      operationId: getIntegrationHealth
+      summary: Health state tersimpan dari konektor
+      description: Permission integrations:read; belum tentu melakukan koneksi langsung; tidak mengembalikan token.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: {type: string, example: opencti}
+      responses:
+        '200':
+          description: Status dan freshness
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, state]
+                properties:
+                  provider: {type: string}
+                  state: {type: string, enum: [DISABLED, CONFIG_REQUIRED, READY, DEGRADED, ERROR]}
+                  checked_at: {type: [string, 'null'], format: date-time}
+                  reason_code: {type: [string, 'null']}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/{provider}/test:
+    post:
+      tags: [Integrations]
+      operationId: testIntegrationConnection
+      summary: Test koneksi read-only, admin only dan audit
+      description: Permission integrations:test, CSRF, rate-limit dan tanpa menerima URL arbitrer dari body. Live disabled sampai INT-001.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: {type: string}
+      - {$ref: '#/components/parameters/csrfToken'}
+      responses:
+        '202':
+          description: Test dijadwalkan, bukan klaim konektivitas berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id, state]
+                properties:
+                  job_id: {type: string, format: uuid}
+                  state: {type: string, enum: [QUEUED]}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/{provider}/sync:
+    post:
+      tags: [Integrations]
+      operationId: enqueueIntegrationSync
+      summary: Mengantri sync read-only setelah izin dan audit
+      description: Permission integrations:sync, provider allowlist, CSRF, idempotency, live disabled sampai INT-001.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: {type: string}
+      - {$ref: '#/components/parameters/csrfToken'}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 8, maxLength: 128}
+      responses:
+        '202':
+          description: Job dijadwalkan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: {type: string, format: uuid}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /stakeholders/{id}/ip-assets:
+    get:
+      tags: [StakeholderSecurity]
+      operationId: getStakeholderIpWhitelistTable
+      summary: Satu tabel IP/CIDR + status whitelist derived untuk profil stakeholder
+      description: Permission stakeholder-ip:read dan stakeholder scope; data IP disensor menurut klasifikasi. Tidak menampilkan raw history tanpa izin.
+      parameters:
+      - {$ref: '#/components/parameters/stakeholderPathId'}
+      responses:
+        '200':
+          description: IP asset dan whitelist summary per IP
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, whitelist_status]
+                      properties:
+                        id: {type: string, format: uuid}
+                        ip_cidr: {type: [string, 'null'], description: Null ketika disembunyikan oleh policy}
+                        asset_label: {type: [string, 'null']}
+                        whitelist_status: {type: string, description: Derived dari record approval sah, bukan bool tetap}
+                        valid_until: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /stakeholders/{id}/external-links:
+    get:
+      tags: [Feeds]
+      operationId: getStakeholderExternalCtiLinks
+      summary: Metadata referensi CTI OpenCTI/MISP yang boleh diakses
+      description: Permission feeds:read; hanya external metadata/IDs yang dipetakan dan diotorisasi.
+      parameters:
+      - {$ref: '#/components/parameters/stakeholderPathId'}
+      responses:
+        '200':
+          description: Metadata links dengan provenance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [provider, external_id, external_type]
+                      properties:
+                        provider: {type: string, enum: [opencti, misp]}
+                        external_id: {type: string}
+                        external_type: {type: string}
+                        title: {type: [string, 'null']}
+                        last_synced_at: {type: [string, 'null'], format: date-time}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /notifications/routes:
+    get:
+      tags: [Integrations]
+      operationId: listApprovedNotificationRoutes
+      summary: Aturan tujuan notifikasi yang telah disetujui, tanpa token
+      description: Permission integrations:read. Tidak mengembalikan webhook URLs.
+      responses:
+        '200':
+          description: Aturan tujuan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, provider, enabled, event_type]
+                      properties:
+                        id: {type: string, format: uuid}
+                        provider: {type: string, enum: [telegram, discord]}
+                        enabled: {type: boolean}
+                        event_type: {type: string}
+                        classification_policy: {type: string}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/summary:
+    get:
+      tags:
+      - Dashboard
+      operationId: getDashboardSummary
+      summary: KPI total stakeholder dan rekap stage dalam scope user
+      parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/sectorId'
+      - $ref: '#/components/parameters/stakeholderId'
+      - $ref: '#/components/parameters/implementationYear'
+      - $ref: '#/components/parameters/workflowVersionId'
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /dashboard/sectors:
+    get:
+      tags:
+      - Dashboard
+      operationId: getDashboardSectors
+      parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/sectorId'
+      - $ref: '#/components/parameters/stakeholderId'
+      - $ref: '#/components/parameters/implementationYear'
+      - $ref: '#/components/parameters/workflowVersionId'
+      responses:
+        '200':
+          description: Sector distribution, count unik per stakeholder
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SectorCount'
+  /dashboard/implementation-years:
+    get:
+      tags:
+      - Dashboard
+      operationId: getImplementationYears
+      parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/sectorId'
+      - $ref: '#/components/parameters/stakeholderId'
+      - $ref: '#/components/parameters/workflowVersionId'
+      responses:
+        '200':
+          description: Implementasi pertama per tahun, bukan jumlah update status
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/YearCount'
+  /stakeholders:
+    get:
+      tags:
+      - Stakeholders
+      operationId: listStakeholders
+      summary: Daftar stakeholder dengan paging/filter server-side
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/sectorId'
+      - $ref: '#/components/parameters/implementationYear'
+      - name: sort
+        in: query
+        description: 'Allowlist: name, stakeholder_code, submitted_at, implemented_at'
+        schema:
+          type: string
+          default: name
+      - name: order
+        in: query
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      - $ref: '#/components/parameters/workflowVersionId'
+      responses:
+        '200':
+          description: Stakeholders in authorized scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StakeholderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Stakeholders
+      operationId: createStakeholder
+      summary: Membuat stakeholder baru
+      description: Permission stakeholder:create, termasuk validasi duplikat dan audit
+      parameters:
+      - $ref: '#/components/parameters/csrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StakeholderInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StakeholderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /stakeholders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/stakeholderPathId'
+    get:
+      tags:
+      - Stakeholders
+      operationId: getStakeholder
+      responses:
+        '200':
+          description: Detail authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StakeholderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Stakeholders
+      operationId: updateStakeholder
+      description: Hanya field yang di-allowlist. Stage jangan diedit lewat sini, gunakan endpoint transisi yang atomik.
+      parameters:
+      - $ref: '#/components/parameters/csrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StakeholderPatch'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StakeholderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /activities:
+    get:
+      tags:
+      - Activities
+      operationId: listActivities
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/pageSize'
+      - name: from
+        in: query
+        description: Waktu UTC ISO-8601 mulai interval
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - $ref: '#/components/parameters/stakeholderId'
+      responses:
+        '200':
+          description: Activities visible to requester
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Activity'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+    post:
+      tags:
+      - Activities
+      operationId: createActivity
+      parameters:
+      - $ref: '#/components/parameters/csrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reference/sectors:
+    get:
+      tags:
+      - ReferenceData
+      operationId: listSectors
+      responses:
+        '200':
+          description: Active sectors
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Sector'
+  /stakeholders/{id}/progress-transitions:
+    post:
+      tags:
+      - Stakeholders
+      operationId: transitionStakeholderProgress
+      summary: Transisi stage_id sesuai workflow versioned, optimistic lock dan audit
+      parameters:
+      - $ref: '#/components/parameters/stakeholderPathId'
+      - $ref: '#/components/parameters/csrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - target_stage_id
+              - expected_version
+              properties:
+                target_stage_id:
+                  type: string
+                  format: uuid
+                expected_version:
+                  type: integer
+                  minimum: 0
+                reason:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Stage updated and history appended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StakeholderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: Transition legal sesuai SOP-001 terpublikasi; jika belum ada SOP resmi, hanya boleh demo dengan
+        workflow sintetik. Tidak boleh transisi oleh role tak berhak.
+  /reference/workflows:
+    get:
+      tags:
+      - Workflows
+      operationId: listWorkflows
+      responses:
+        '200':
+          description: Only authorized workflows; SOP belum disahkan, hanya DEMO workflow
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkflowDefinition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reference/workflows/{workflow_version_id}/stages:
+    get:
+      tags:
+      - Workflows
+      operationId: listWorkflowStages
+      parameters:
+      - name: workflow_version_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Stages from workflow version specified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkflowStage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /dashboard/agenda:
+    get:
+      tags:
+      - Dashboard
+      operationId: getDashboardAgenda
+      parameters:
+      - $ref: '#/components/parameters/stakeholderId'
+      responses:
+        '200':
+          description: Agenda scoped to requester, optional stakeholder filter
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /nda:
+    get:
+      tags:
+      - Documents
+      summary: 'Planned V1 interface: /nda. Requires ratified domain schema before implementation.'
+      operationId: listNda
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /letters:
+    get:
+      tags:
+      - Documents
+      summary: 'Planned V1 interface: /letters. Requires ratified domain schema before implementation.'
+      operationId: listLetters
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /feeds:
+    get:
+      tags:
+      - Feeds
+      summary: 'Planned V1 interface: /feeds. Requires ratified domain schema before implementation.'
+      operationId: listFeeds
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /stakeholder-ip-assets:
+    get:
+      tags:
+      - StakeholderSecurity
+      summary: 'Planned V1 interface: /stakeholder-ip-assets. Requires ratified domain schema before implementation.'
+      operationId: listStakeholder-ip-assets
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /whitelist-requests:
+    get:
+      tags:
+      - StakeholderSecurity
+      summary: 'Planned V1 interface: /whitelist-requests. Requires ratified domain schema before implementation.'
+      operationId: listWhitelist-requests
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /csirts:
+    get:
+      tags:
+      - StakeholderSecurity
+      summary: 'Planned V1 interface: /csirts. Requires ratified domain schema before implementation.'
+      operationId: listCsirts
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /ctis-assets:
+    get:
+      tags:
+      - Infrastructure
+      summary: 'Planned V1 interface: /ctis-assets. Requires ratified domain schema before implementation.'
+      operationId: listCtis-assets
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /infrastructure/services:
+    get:
+      tags:
+      - Infrastructure
+      summary: 'Planned V1 interface: /infrastructure/services. Requires ratified domain schema before implementation.'
+      operationId: listInfrastructureServices
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /infrastructure/health:
+    get:
+      tags:
+      - Infrastructure
+      summary: 'Planned V1 interface: /infrastructure/health. Requires ratified domain schema before implementation.'
+      operationId: listInfrastructureHealth
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /budgets:
+    get:
+      tags:
+      - Finance
+      summary: 'Planned V1 interface: /budgets. Requires ratified domain schema before implementation.'
+      operationId: listBudgets
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /expenses:
+    get:
+      tags:
+      - Finance
+      summary: 'Planned V1 interface: /expenses. Requires ratified domain schema before implementation.'
+      operationId: listExpenses
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /disbursements:
+    get:
+      tags:
+      - Finance
+      summary: 'Planned V1 interface: /disbursements. Requires ratified domain schema before implementation.'
+      operationId: listDisbursements
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /cash-ledger:
+    get:
+      tags:
+      - Finance
+      summary: 'Planned V1 interface: /cash-ledger. Requires ratified domain schema before implementation.'
+      operationId: listCash-ledger
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /travel-orders:
+    get:
+      tags:
+      - Finance
+      summary: 'Planned V1 interface: /travel-orders. Requires ratified domain schema before implementation.'
+      operationId: listTravel-orders
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/summary:
+    get:
+      tags:
+      - Reporting
+      summary: 'Planned V1 interface: /reports/summary. Requires ratified domain schema before implementation.'
+      operationId: listReportsSummary
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: 'Planned V1 interface: /notifications. Requires ratified domain schema before implementation.'
+      operationId: listNotifications
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /audit-logs:
+    get:
+      tags:
+      - Administration
+      summary: 'Planned V1 interface: /audit-logs. Requires ratified domain schema before implementation.'
+      operationId: listAudit-logs
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /users:
+    get:
+      tags:
+      - Administration
+      summary: 'Planned V1 interface: /users. Requires ratified domain schema before implementation.'
+      operationId: listUsers
+      x-contract-status: outline-not-approved
+      responses:
+        '200':
+          description: Outline placeholder; request/response schema pending per-domain approval, DO NOT auto-generate
+            business implementation.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: ctis_session
+      description: Draft cookie sesi HttpOnly/Secure/SameSite yang dibuat setelah login OIDC. Endpoint mutasi wajib
+        proteksi CSRF dan cek Origin server-side.
+  parameters:
+    stakeholderPathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    csrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token CSRF sesi untuk endpoint mutasi; realisasi disesuaikan auth stack.
+      schema:
+        type: string
+    sectorId:
+      name: sector_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    stakeholderId:
+      name: stakeholder_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    implementationYear:
+      name: implementation_year
+      in: query
+      schema:
+        type: integer
+        minimum: 2000
+        maximum: 2100
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    pageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    search:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 160
+    stageId:
+      name: stage_id
+      in: query
+      description: UUID stage pada workflow version yang relevan; tidak diturunkan dari label screenshot
+      schema:
+        type: string
+        format: uuid
+    workflowVersionId:
+      name: workflow_version_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Sector:
+      type: object
+      required:
+      - id
+      - code
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    Stakeholder:
+      type: object
+      required:
+      - id
+      - stakeholder_code
+      - name
+      - sector_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        stakeholder_code:
+          type: string
+        name:
+          type: string
+        alias:
+          type:
+          - string
+          - 'null'
+        sector_id:
+          type: string
+          format: uuid
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        implemented_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        internal_pic_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        notes:
+          type:
+          - string
+          - 'null'
+        current_stage_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Dihitung dari active workflow instance; null jika belum dimulai
+        workflow_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        workflow_row_version:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+    StakeholderInput:
+      type: object
+      additionalProperties: false
+      required:
+      - stakeholder_code
+      - name
+      - sector_id
+      properties:
+        stakeholder_code:
+          type: string
+          minLength: 2
+          maxLength: 50
+        name:
+          type: string
+          minLength: 2
+          maxLength: 300
+        alias:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        sector_id:
+          type: string
+          format: uuid
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        implemented_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        internal_pic_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    StakeholderPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 300
+        alias:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        sector_id:
+          type: string
+          format: uuid
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        implemented_at:
+          type:
+          - string
+          - 'null'
+          format: date
+        internal_pic_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    StakeholderResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/Stakeholder'
+    PageMeta:
+      type: object
+      required:
+      - page
+      - page_size
+      - total
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    StakeholderListResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stakeholder'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    StageCount:
+      type: object
+      required:
+      - stage_id
+      - stage_label
+      - count
+      properties:
+        stage_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: null untuk unmapped/unknown
+        workflow_version_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        stage_key:
+          type:
+          - string
+          - 'null'
+        stage_label:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+    SectorCount:
+      type: object
+      required:
+      - sector_id
+      - sector_name
+      - count
+      properties:
+        sector_id:
+          type: string
+          format: uuid
+        sector_name:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+    YearCount:
+      type: object
+      required:
+      - year
+      - count
+      properties:
+        year:
+          type: integer
+        count:
+          type: integer
+          minimum: 0
+    DashboardSummaryResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: object
+          required:
+          - total_stakeholders
+          - by_stage
+          - calculated_at
+          properties:
+            total_stakeholders:
+              type: integer
+              minimum: 0
+            by_stage:
+              type: array
+              items:
+                $ref: '#/components/schemas/StageCount'
+              description: Jumlah dan label stage tidak tetap; berasal dari SOP/workflow version terpublikasi. Sum
+                + unmapped = total ber-scope sama.
+            calculated_at:
+              type: string
+              format: date-time
+            unmapped_count:
+              type: integer
+              minimum: 0
+    Activity:
+      type: object
+      required:
+      - id
+      - title
+      - start_at
+      - end_at
+      - status
+      - owner_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          type: string
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          default: Asia/Jakarta
+        status:
+          type: string
+          enum:
+          - RENCANA
+          - DIAJUKAN
+          - DISETUJUI
+          - TERJADWAL
+          - BERJALAN
+          - SELESAI
+          - DIBATALKAN
+        owner_id:
+          type: string
+          format: uuid
+        stakeholder_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    ActivityInput:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - category
+      - start_at
+      - end_at
+      - owner_id
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 250
+        category:
+          type: string
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        owner_id:
+          type: string
+          format: uuid
+        stakeholder_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        venue:
+          type:
+          - string
+          - 'null'
+        description:
+          type:
+          - string
+          - 'null'
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - request_id
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+            details:
+              type:
+              - object
+              - 'null'
+    WorkflowDefinition:
+      type: object
+      required:
+      - id
+      - code
+      - name
+      - versions
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        versions:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - version
+            - state
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: string
+              state:
+                type: string
+                enum:
+                - DRAFT
+                - PUBLISHED
+                - RETIRED
+    WorkflowStage:
+      type: object
+      required:
+      - id
+      - stage_key
+      - label
+      - sort_order
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflow_version_id:
+          type: string
+          format: uuid
+        stage_key:
+          type: string
+        label:
+          type: string
+        sort_order:
+          type: integer
+        is_terminal:
+          type: boolean
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Session missing or expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Insufficient permission or resource scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Duplicate or optimistic concurrency conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found or hidden according to authorization policy
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+x-decisions:
+  progress: 1C configurable SOP, details pending
+  deployment: 2A private VM
+  scope: 3C all modules V1
+  contract_scope: core reviewed as baseline; domain stubs are not approved contracts
