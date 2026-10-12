@@ -16,13 +16,24 @@ export type BreadcrumbItem = {
   current: boolean;
 };
 
-type NavigationItem = {
+export type NavigationPermission =
+  | "dashboard:read"
+  | "stakeholders:read"
+  | "activities:read"
+  | "documents:read"
+  | "finance:read"
+  | "infrastructure:read"
+  | "reports:read"
+  | "administration:read";
+
+export type NavigationItem = {
   label: string;
   href: NavigationHref;
   icon: IconName;
+  requiredPermission: NavigationPermission;
 };
 
-type NavigationGroup = {
+export type NavigationGroup = {
   label: string;
   items: NavigationItem[];
 };
@@ -31,22 +42,39 @@ export const navigationGroups: NavigationGroup[] = [
   {
     label: "WORKSPACE",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: "house" },
-      { label: "Stakeholder", href: "/stakeholders", icon: "users" },
-      { label: "Kegiatan & Tim", href: "/activities", icon: "grid" },
-      { label: "Dokumen & NDA", href: "/documents", icon: "file" },
+      { label: "Dashboard", href: "/dashboard", icon: "house", requiredPermission: "dashboard:read" },
+      { label: "Stakeholder", href: "/stakeholders", icon: "users", requiredPermission: "stakeholders:read" },
+      { label: "Kegiatan & Tim", href: "/activities", icon: "grid", requiredPermission: "activities:read" },
+      { label: "Dokumen & NDA", href: "/documents", icon: "file", requiredPermission: "documents:read" },
     ],
   },
   {
     label: "OPERATIONS",
     items: [
-      { label: "Keuangan & Dinas", href: "/finance", icon: "chart" },
-      { label: "Aset & Infrastruktur", href: "/infrastructure", icon: "shield" },
-      { label: "Pelaporan", href: "/reports", icon: "file" },
-      { label: "Administrasi", href: "/admin", icon: "settings" },
+      { label: "Keuangan & Dinas", href: "/finance", icon: "chart", requiredPermission: "finance:read" },
+      {
+        label: "Aset & Infrastruktur",
+        href: "/infrastructure",
+        icon: "shield",
+        requiredPermission: "infrastructure:read",
+      },
+      { label: "Pelaporan", href: "/reports", icon: "file", requiredPermission: "reports:read" },
+      { label: "Administrasi", href: "/admin", icon: "settings", requiredPermission: "administration:read" },
     ],
   },
 ];
+
+export function filterNavigationGroups(
+  groups: readonly NavigationGroup[],
+  grantedPermissions: ReadonlySet<NavigationPermission>,
+): NavigationGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(({ requiredPermission }) => grantedPermissions.has(requiredPermission)),
+    }))
+    .filter(({ items }) => items.length > 0);
+}
 
 export function getActiveNavigationHref(pathname: string): NavigationHref | undefined {
   const currentPath = pathname === "/" ? "/dashboard" : pathname;

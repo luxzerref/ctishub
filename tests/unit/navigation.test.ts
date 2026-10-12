@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { getActiveNavigationHref, getBreadcrumbItems, navigationGroups } from "@/config/navigation";
+import {
+  filterNavigationGroups,
+  getActiveNavigationHref,
+  getBreadcrumbItems,
+  navigationGroups,
+  type NavigationPermission,
+} from "@/config/navigation";
 
 describe("main navigation", () => {
   it("matches the eight top-level routes from the information architecture", () => {
@@ -21,9 +27,27 @@ describe("main navigation", () => {
       .flatMap((group) => group.items)
       .filter((item) => item.label === "Stakeholder");
 
-    expect(stakeholderItems).toEqual([
-      { label: "Stakeholder", href: "/stakeholders", icon: "users" },
+    expect(stakeholderItems).toHaveLength(1);
+    expect(stakeholderItems[0]).toMatchObject({ href: "/stakeholders", label: "Stakeholder" });
+  });
+
+  it("filters navigation by explicit permission grants without inventing role policy", () => {
+    const grants = new Set<NavigationPermission>(["stakeholders:read", "reports:read"]);
+
+    expect(filterNavigationGroups(navigationGroups, grants)).toEqual([
+      {
+        label: "WORKSPACE",
+        items: [expect.objectContaining({ href: "/stakeholders", requiredPermission: "stakeholders:read" })],
+      },
+      {
+        label: "OPERATIONS",
+        items: [expect.objectContaining({ href: "/reports", requiredPermission: "reports:read" })],
+      },
     ]);
+  });
+
+  it("returns no navigation when no permissions are granted", () => {
+    expect(filterNavigationGroups(navigationGroups, new Set())).toEqual([]);
   });
 
   it("selects the current route, including the dashboard root and nested module routes", () => {
