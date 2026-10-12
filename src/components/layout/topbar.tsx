@@ -1,21 +1,37 @@
 import Image from "next/image";
+import type { RefObject } from "react";
 
 import { Icon } from "@/components/ui/icon";
 
-export function Topbar() {
+type TopbarProps = {
+  drawerOpen: boolean;
+  isMobile: boolean;
+  menuButtonRef: RefObject<HTMLButtonElement | null>;
+  onMenuClick: () => void;
+};
+
+export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: TopbarProps) {
   return (
     <header className="topbar">
-      <button aria-label="Buka navigasi" className="icon-button mobile-menu" type="button">
+      <button
+        aria-controls="mobile-navigation"
+        aria-expanded={isMobile && drawerOpen}
+        aria-label={drawerOpen ? "Tutup navigasi" : "Buka navigasi"}
+        className="icon-button mobile-menu"
+        onClick={onMenuClick}
+        ref={menuButtonRef}
+        type="button"
+      >
         <Icon name="menu" />
       </button>
-      <div className="top-search-wrap">
+      <div className="top-search-wrap" inert={isMobile && drawerOpen}>
         <label className="top-search">
           <Icon name="search" />
           <input aria-label="Cari di CTIS" placeholder="Cari stakeholder, kegiatan, atau dokumen..." type="search" />
           <kbd>CTRL K</kbd>
         </label>
       </div>
-      <div className="topbar-actions">
+      <div className="topbar-actions" inert={isMobile && drawerOpen}>
         <div className="top-time">
           <span className="top-time-day">CTIS MANAGEMENT</span>
           <strong>PREVIEW</strong>

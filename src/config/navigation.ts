@@ -10,6 +10,12 @@ export type NavigationHref =
   | "/reports"
   | "/admin";
 
+export type BreadcrumbItem = {
+  label: string;
+  href?: NavigationHref;
+  current: boolean;
+};
+
 type NavigationItem = {
   label: string;
   href: NavigationHref;
@@ -54,4 +60,23 @@ export function getActiveNavigationHref(pathname: string): NavigationHref | unde
   }
 
   return currentPath === "/tasks" ? "/activities" : undefined;
+}
+
+export function getBreadcrumbItems(pathname: string): BreadcrumbItem[] {
+  const currentPath = pathname === "/" ? "/dashboard" : pathname;
+  const activeHref = getActiveNavigationHref(pathname);
+  const activeItem = navigationGroups.flatMap((group) => group.items).find(({ href }) => href === activeHref);
+
+  if (!activeItem) {
+    return [{ label: "Halaman", current: true }];
+  }
+
+  if (currentPath === activeItem.href) {
+    return [{ label: activeItem.label, current: true }];
+  }
+
+  return [
+    { label: activeItem.label, href: activeItem.href, current: false },
+    { label: "Detail", current: true },
+  ];
 }

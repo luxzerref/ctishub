@@ -4,16 +4,33 @@ import { Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { RefObject } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { getActiveNavigationHref, navigationGroups } from "@/config/navigation";
 
-export function Sidebar() {
+type SidebarProps = {
+  drawerOpen: boolean;
+  isMobile: boolean;
+  onClose: () => void;
+  sidebarRef: RefObject<HTMLElement | null>;
+};
+
+export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarProps) {
   const pathname = usePathname();
   const activeHref = getActiveNavigationHref(pathname);
 
   return (
-    <aside className="sidebar" aria-label="Navigasi utama CTIS">
+    <aside
+      aria-hidden={isMobile && !drawerOpen}
+      aria-label="Navigasi utama CTIS"
+      aria-modal={isMobile && drawerOpen ? true : undefined}
+      className={`sidebar${isMobile && drawerOpen ? " open" : ""}`}
+      id="mobile-navigation"
+      inert={isMobile && !drawerOpen}
+      ref={sidebarRef}
+      role={isMobile && drawerOpen ? "dialog" : undefined}
+    >
       <div className="brand-area">
         <div className="brand-row">
           <span className="brand-symbol" aria-hidden="true">
@@ -30,6 +47,15 @@ export function Sidebar() {
         <div className="brand-build">
           V1.2 <span className="light-dot" /> INTERNAL WORKSPACE
         </div>
+        <button
+          aria-label="Tutup navigasi"
+          className="icon-button sidebar-close"
+          data-drawer-close
+          onClick={onClose}
+          type="button"
+        >
+          <Icon name="chevron-right" />
+        </button>
       </div>
 
       <nav className="sidebar-nav">
@@ -42,6 +68,11 @@ export function Sidebar() {
                 className={`nav-item${activeHref === href ? " active" : ""}`}
                 href={href}
                 key={href}
+                onClick={() => {
+                  if (isMobile) {
+                    onClose();
+                  }
+                }}
               >
                 <Icon name={icon} />
                 {label}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getActiveNavigationHref, navigationGroups } from "@/config/navigation";
+import { getActiveNavigationHref, getBreadcrumbItems, navigationGroups } from "@/config/navigation";
 
 describe("main navigation", () => {
   it("matches the eight top-level routes from the information architecture", () => {
@@ -33,5 +33,14 @@ describe("main navigation", () => {
     expect(getActiveNavigationHref("/activities/calendar")).toBe("/activities");
     expect(getActiveNavigationHref("/tasks")).toBe("/activities");
     expect(getActiveNavigationHref("/unmapped")).toBeUndefined();
+  });
+
+  it("uses configured labels and a generic fallback for nested breadcrumb routes", () => {
+    expect(getBreadcrumbItems("/")).toEqual([{ label: "Dashboard", current: true }]);
+    expect(getBreadcrumbItems("/stakeholders/123")).toEqual([
+      { label: "Stakeholder", href: "/stakeholders", current: false },
+      { label: "Detail", current: true },
+    ]);
+    expect(getBreadcrumbItems("/unmapped")).toEqual([{ label: "Halaman", current: true }]);
   });
 });
