@@ -1,0 +1,58 @@
+import type { SVGProps } from "react";
+
+type IconName =
+  | "activity"
+  | "arrow-right"
+  | "bell"
+  | "chart"
+  | "chevron-down"
+  | "chevron-right"
+  | "file"
+  | "grid"
+  | "house"
+  | "layers"
+  | "menu"
+  | "search"
+  | "settings"
+  | "shield"
+  | "target"
+  | "users"
+  | "zap";
+
+const paths: Record<IconName, string> = {
+  activity: "M3 12h3l2-7 4 14 2-7h7",
+  "arrow-right": "M5 12h14m-5-5 5 5-5 5",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+  chart: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-6m4 6V5",
+  "chevron-down": "m6 9 6 6 6-6",
+  "chevron-right": "m9 18 6-6-6-6",
+  file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8",
+  grid: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
+  house: "m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  layers: "m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  search: "m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z",
+  settings: "M12 15.25A3.25 3.25 0 1 0 12 8.75a3.25 3.25 0 0 0 0 6.5ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.1 2.1-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56v.08h-3v-.08a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-2.1-2.1.06-.06A1.7 1.7 0 0 0 7.06 15 1.7 1.7 0 0 0 5.5 13.97h-.08v-3h.08A1.7 1.7 0 0 0 7.06 9.94a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.1-2.1.06.06a1.7 1.7 0 0 0 1.88.34 1.7 1.7 0 0 0 1.03-1.56v-.08h3v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.1 2.1-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.56 1.03h.08v3h-.08A1.7 1.7 0 0 0 19.4 15Z",
+  shield: "M12 3 4.5 6v5c0 4.7 3.1 8.8 7.5 10 4.4-1.2 7.5-5.3 7.5-10V6zM9 12l2 2 4-4",
+  target: "M12 3v3m0 12v3M3 12h3m12 0h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z",
+  users: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm11 10v-2a4 4 0 0 0-3-3.87m-2-12a4 4 0 0 1 0 7.75",
+  zap: "m13 2-9 12h7l-1 8 9-12h-7z",
+};
+
+export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="ui-icon"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+      viewBox="0 0 24 24"
+      {...props}
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
