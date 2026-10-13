@@ -1,6 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import type { RefObject } from "react";
 
+import { LogoutButton } from "@/components/auth/logout-button";
 import { Icon } from "@/components/ui/icon";
 
 type TopbarProps = {
@@ -11,6 +14,8 @@ type TopbarProps = {
 };
 
 export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: TopbarProps) {
+  const { data: session, status } = useSession();
+
   return (
     <header className="topbar">
       <button
@@ -52,14 +57,26 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
           <Icon name="bell" />
           <b className="notification-indicator" />
         </button>
-        <button className="profile-button" type="button">
-          <Image alt="Avatar pengguna demo" height={33} src="/assets/avatar-1.svg" width={33} />
-          <span>
-            <strong>CTIS Operator</strong>
-            <small>Preview Workspace</small>
-          </span>
-          <Icon name="chevron-down" />
-        </button>
+        {status === "authenticated" ? (
+          <>
+            <div className="profile-button" aria-label="Pengguna aktif">
+              <Image alt="" height={33} src="/assets/avatar-1.svg" width={33} />
+              <span>
+                <strong>{session.user?.name ?? session.user?.email}</strong>
+                <small>Akun CTIS</small>
+              </span>
+            </div>
+            <LogoutButton />
+          </>
+        ) : (
+          <Link className="profile-button" href="/login">
+            <span>
+              <strong>Masuk</strong>
+              <small>Akun internal</small>
+            </span>
+            <Icon name="chevron-down" />
+          </Link>
+        )}
       </div>
     </header>
   );
