@@ -1,13 +1,17 @@
 import { PermissionPage } from "@/components/auth/permission-page";
-import { ModulePlaceholder } from "@/components/layout/module-placeholder";
+import { StakeholderList } from "@/components/stakeholders/stakeholder-list";
 
 export default function StakeholdersPage() {
   return (
     <PermissionPage permission="stakeholders:read">
-      <ModulePlaceholder
-        description="Endpoint dan tabel Stakeholder menunggu penyelarasan kontrak ID dan sektor."
-        title="Stakeholder"
-      />
+      <section className="section-heading">
+        <div>
+          <div className="crumb">CTIS / DATA DIRECTORY</div>
+          <h1>Stakeholder</h1>
+          <p>Daftar stakeholder dari basis data CTIS.</p>
+        </div>
+      </section>
+      <StakeholderList />
     </PermissionPage>
   );
 }

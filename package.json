@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
-    "admin:grant-dashboard": "tsx src/scripts/grant-dashboard-access.ts"
+    "admin:grant-dashboard": "tsx src/scripts/grant-dashboard-access.ts",
+    "admin:grant-stakeholders": "tsx src/scripts/grant-stakeholders-access.ts"
   },
   "dependencies": {
     "@next/env": "15.5.27",

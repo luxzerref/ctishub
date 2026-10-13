@@ -6,7 +6,12 @@ import { authorizeCurrentSession } from "@/modules/auth/authorization";
 import { bootstrapAdministrator, bootstrapAdministratorRoleCode } from "@/modules/auth/bootstrap";
 import { AdministratorBootstrapError } from "@/modules/auth/bootstrap-errors";
 import { authenticateCredentials } from "@/modules/auth/credentials";
-import { dashboardPermissionCode, grantDashboardPermission } from "@/modules/auth/initial-access";
+import {
+  dashboardPermissionCode,
+  grantDashboardPermission,
+  grantStakeholdersReadPermission,
+  stakeholderPermissionCode,
+} from "@/modules/auth/initial-access";
 import {
   clearLoginFailures,
   getLoginIdentifierHash,
@@ -105,6 +110,9 @@ describe("authentication and authorization integration", () => {
             await prisma.user.deleteMany({ where: { id: bootstrapUserId } });
           }
           if (bootstrapRoleId) {
+            await prisma.auditLog.deleteMany({
+              where: { entityId: bootstrapRoleId, action: "auth.bootstrap.permission_granted" },
+            });
             await prisma.role.deleteMany({ where: { id: bootstrapRoleId } });
           }
           if (dashboardPermissionId && dashboardPermissionCreatedByTest) {
@@ -289,6 +297,36 @@ describe("authentication and authorization integration", () => {
     expect(audit.details).toEqual({
       permission_code: dashboardPermissionCode,
       operator_reference: "synthetic-test-reference",
+      source: "local_operator_cli",
+    });
+  });
+
+  it("grants only stakeholders:read idempotently without removing dashboard access", async () => {
+    expect(stakeholderPermissionCode).toBe("stakeholders:read");
+    expect(await grantStakeholdersReadPermission("synthetic-stakeholders-reference")).toBe("granted");
+    expect(await grantStakeholdersReadPermission("synthetic-stakeholders-reference")).toBe("already_granted");
+
+    const grants = await prisma.rolePermission.findMany({
+      where: { roleId: bootstrapRoleId },
+      select: { permission: { select: { code: true } } },
+      orderBy: { permission: { code: "asc" } },
+    });
+    expect(grants).toEqual([
+      { permission: { code: dashboardPermissionCode } },
+      { permission: { code: stakeholderPermissionCode } },
+    ]);
+
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: {
+        entityId: bootstrapRoleId,
+        action: "auth.bootstrap.permission_granted",
+        details: { path: ["permission_code"], equals: stakeholderPermissionCode },
+      },
+      select: { details: true },
+    });
+    expect(audit.details).toEqual({
+      permission_code: stakeholderPermissionCode,
+      operator_reference: "synthetic-stakeholders-reference",
       source: "local_operator_cli",
     });
   });

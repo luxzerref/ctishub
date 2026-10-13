@@ -1,0 +1,36 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+
+import { parseStakeholderListQuery, StakeholderQueryError } from "@/modules/stakeholders/read";
+
+describe("Stakeholder list query validation", () => {
+  it("parses supported paging, search, sector, and sort fields", () => {
+    expect(
+      parseStakeholderListQuery(
+        new URLSearchParams("page=2&page_size=10&search=example&sector_id=clx123&sort=updated_at&order=desc"),
+      ),
+    ).toEqual({
+      page: 2,
+      pageSize: 10,
+      search: "example",
+      sectorId: "clx123",
+      sort: "updated_at",
+      order: "desc",
+    });
+  });
+
+  it.each([
+    ["page=0", "page"],
+    ["page_size=101", "page_size"],
+    ["search=" + "x".repeat(161), "search"],
+    ["sort=submitted_at", "sort"],
+    ["order=random", "order"],
+    ["sector_id=not/a/cuid", "sector_id"],
+    ["implementation_year=2026", "implementation_year"],
+  ])("rejects unsupported or invalid query %s", (query, field) => {
+    expect(() => parseStakeholderListQuery(new URLSearchParams(query))).toThrowError(
+      expect.objectContaining<Partial<StakeholderQueryError>>({ field }),
+    );
+  });
+});

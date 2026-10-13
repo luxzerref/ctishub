@@ -58,6 +58,12 @@ intentionally contains no values. Authentication fails closed if the rate-limit 
   exact confirmation, creates the permission registry row only if absent, and writes the role
   grant plus audit event in one transaction. Repeating an existing grant is a no-op. It does
   not grant any other permission and is not an approved production access-provisioning process.
+- For local Stakeholder read-only testing only, `npm run admin:grant-stakeholders` follows the
+  same local-database, interactive operator-reference, and exact-confirmation safeguards. It
+  grants only `stakeholders:read`, leaves existing permissions such as `dashboard:read`
+  unchanged, and writes the grant plus audit event in one transaction. Repeating an existing
+  grant is a no-op. It grants no create, update, or delete permission and is not an approved
+  production access-provisioning process.
 - Rate limiting is per normalized account identifier. Network-level source-IP limits require a
   trusted reverse-proxy policy and should be added there rather than trusting arbitrary
   `X-Forwarded-For` headers.
