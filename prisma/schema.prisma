@@ -14,6 +14,8 @@ model User {
   displayName String?
   avatarUrl String?
   isActive  Boolean  @default(true)
+  passwordHash  String?
+  sessionVersion Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
@@ -258,4 +260,15 @@ model AuditLog {
   actor User? @relation("AuditLogActor", fields: [actorId], references: [id])
 
   @@map("audit_logs")
+}
+
+model AuthLoginAttempt {
+  identifierHash  String    @id
+  failedAttempts  Int       @default(0)
+  windowStartedAt DateTime  @default(now()) @db.Timestamptz(6)
+  blockedUntil    DateTime? @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([blockedUntil])
+  @@map("auth_login_attempts")
 }

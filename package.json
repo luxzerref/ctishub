@@ -9,11 +9,16 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
+    "admin:grant-dashboard": "tsx src/scripts/grant-dashboard-access.ts"
   },
   "dependencies": {
+    "@next/env": "15.5.27",
     "@prisma/client": "6.19.3",
+    "argon2": "0.45.1",
     "next": "15.5.27",
+    "next-auth": "4.24.15",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
@@ -27,6 +32,7 @@
     "prettier": "3.9.10",
     "prisma": "6.19.3",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.0.3"
   },
