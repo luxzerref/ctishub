@@ -20,19 +20,22 @@ vi.mock("@/modules/stakeholders/read", () => ({
     }
   },
   getStakeholderById: vi.fn(),
+  getStakeholderProgress: vi.fn(),
   listStakeholderSectors: vi.fn(),
 }));
 
 import { GET as getStakeholderList } from "@/app/api/v1/stakeholders/route";
 import { GET as getStakeholderDetail } from "@/app/api/v1/stakeholders/[id]/route";
+import { GET as getStakeholderProgressRoute } from "@/app/api/v1/stakeholders/[id]/progress/route";
 import { requireServerPermission } from "@/modules/auth/authorization";
-import { getStakeholderById, listStakeholders } from "@/modules/stakeholders/read";
+import { getStakeholderById, getStakeholderProgress, listStakeholders } from "@/modules/stakeholders/read";
 
 describe("Stakeholder API authorization", () => {
   beforeEach(() => {
     vi.mocked(requireServerPermission).mockReset();
     vi.mocked(listStakeholders).mockReset();
     vi.mocked(getStakeholderById).mockReset();
+    vi.mocked(getStakeholderProgress).mockReset();
   });
 
   it("returns 401 for an unauthenticated list request", async () => {
@@ -65,6 +68,31 @@ describe("Stakeholder API authorization", () => {
 
     expect(response.status).toBe(403);
     expect(getStakeholderById).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 and does not query a protected progress route without a valid session", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: false, status: 401 });
+    const response = await getStakeholderProgressRoute(new Request("http://localhost"), {
+      params: Promise.resolve({ id: "opaque-cuid" }),
+    });
+
+    expect(response.status).toBe(401);
+    expect(getStakeholderProgress).not.toHaveBeenCalled();
+  });
+
+  it("returns a versioned progress summary without exposing stage-event details", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({
+      ok: true,
+      actor: { id: "user-id", email: "test@example.invalid", fullName: "Test", permissions: new Set() },
+    });
+    vi.mocked(getStakeholderProgress).mockResolvedValue({ workflow_instances: [] });
+    const response = await getStakeholderProgressRoute(new Request("http://localhost"), {
+      params: Promise.resolve({ id: "opaque-cuid" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(getStakeholderProgress).toHaveBeenCalledWith("opaque-cuid");
+    expect(await response.json()).toEqual({ data: { workflow_instances: [] } });
   });
 
   it("authorizes before querying and returns the paged list", async () => {

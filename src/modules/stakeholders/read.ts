@@ -50,6 +50,19 @@ export type StakeholderReadDto = {
   updated_at: string;
 };
 
+export type StakeholderProgressDto = {
+  workflow_instances: Array<{
+    id: string;
+    status: string;
+    workflow_code: string;
+    workflow_name: string;
+    workflow_version: string;
+    is_demo: boolean;
+    current_stage: { id: string; code: string; label: string; sort_order: number } | null;
+    events: Array<{ id: string; action: string; stage_label: string; created_at: string }>;
+  }>;
+};
+
 export type StakeholderListResult = {
   data: StakeholderReadDto[];
   meta: { page: number; page_size: number; total: number };
@@ -200,6 +213,72 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
     },
   });
   return record ? toStakeholderReadDto(record) : null;
+}
+
+export async function getStakeholderProgress(id: string): Promise<StakeholderProgressDto | null> {
+  const stakeholder = await prisma.stakeholder.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!stakeholder) {
+    return null;
+  }
+
+  const instances = await prisma.stakeholderWorkflowInstance.findMany({
+    where: { stakeholderId: id },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      workflowVersion: {
+        select: {
+          version: true,
+          name: true,
+          description: true,
+          workflowDefinition: { select: { code: true, name: true } },
+        },
+      },
+      currentStage: { select: { id: true, code: true, name: true, sortOrder: true } },
+      stageEvents: {
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: {
+          id: true,
+          action: true,
+          createdAt: true,
+          stage: { select: { name: true } },
+        },
+      },
+    },
+  });
+
+  return {
+    workflow_instances: instances.map((instance) => ({
+      id: instance.id,
+      status: instance.status,
+      workflow_code: instance.workflowVersion.workflowDefinition.code,
+      workflow_name: instance.workflowVersion.workflowDefinition.name,
+      workflow_version: instance.workflowVersion.version,
+      is_demo:
+        instance.workflowVersion.workflowDefinition.code.startsWith("DEMO-") ||
+        instance.workflowVersion.name?.includes("DEMO ONLY") === true ||
+        instance.workflowVersion.description?.includes("Synthetic") === true,
+      current_stage: instance.currentStage
+        ? {
+            id: instance.currentStage.id,
+            code: instance.currentStage.code,
+            label: instance.currentStage.name,
+            sort_order: instance.currentStage.sortOrder,
+          }
+        : null,
+      events: instance.stageEvents.map((event) => ({
+        id: event.id,
+        action: event.action,
+        stage_label: event.stage.name,
+        created_at: event.createdAt.toISOString(),
+      })),
+    })),
+  };
 }
 
 export async function listStakeholderSectors(): Promise<Array<{ id: string; code: string; name: string }>> {

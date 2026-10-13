@@ -1,10 +1,10 @@
 import { PermissionPage } from "@/components/auth/permission-page";
-import { VisualPreview } from "@/components/dashboard/visual-preview";
+import { DashboardSummary } from "@/components/dashboard/dashboard-summary";
 
 export default function HomePage() {
   return (
     <PermissionPage permission="dashboard:read">
-      <VisualPreview />
+      <DashboardSummary />
     </PermissionPage>
   );
 }
