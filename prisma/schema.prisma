@@ -7,5 +7,255 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// CTIS-DEV-001 intentionally has no business-domain models or status enums.
-// The reviewed, versioned CTIS schema starts in later tickets.
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  fullName  String
+  displayName String?
+  avatarUrl String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  roles                   UserRole[]
+  createdStakeholders     Stakeholder[]               @relation("StakeholderCreatedBy")
+  createdMilestones       StakeholderMilestone[]      @relation("StakeholderMilestoneCreatedBy")
+  workflowInstances       StakeholderWorkflowInstance[] @relation("StakeholderWorkflowInstanceCreatedBy")
+  stageEvents             StakeholderStageEvent[]     @relation("StakeholderStageEventActor")
+  auditLogs               AuditLog[]                  @relation("AuditLogActor")
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  users      UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  module      String?
+  action      String?
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  grantedAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Sector {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  stakeholders Stakeholder[]
+
+  @@map("sectors")
+}
+
+model Stakeholder {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  legalName       String?
+  stakeholderType String?  @default("organization")
+  sectorId        String?
+  primaryContact  String?
+  email           String?
+  phone           String?
+  website         String?
+  status          String   @default("active")
+  notes           String?
+  createdById     String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  sector             Sector?                     @relation(fields: [sectorId], references: [id])
+  createdBy          User?                       @relation("StakeholderCreatedBy", fields: [createdById], references: [id])
+  milestones         StakeholderMilestone[]
+  workflowInstances  StakeholderWorkflowInstance[]
+
+  @@map("stakeholders")
+}
+
+model StakeholderMilestone {
+  id            String    @id @default(cuid())
+  stakeholderId String
+  title         String
+  description   String?
+  status        String    @default("planned")
+  dueAt         DateTime? @db.Timestamptz(6)
+  completedAt   DateTime? @db.Timestamptz(6)
+  createdById   String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation("StakeholderMilestoneCreatedBy", fields: [createdById], references: [id])
+
+  @@map("stakeholder_milestones")
+}
+
+model WorkflowDefinition {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  versions WorkflowVersion[]
+
+  @@map("workflow_definitions")
+}
+
+model WorkflowVersion {
+  id                  String   @id @default(cuid())
+  workflowDefinitionId String
+  version             String
+  name                String?
+  description         String?
+  isPublished         Boolean  @default(false)
+  createdAt           DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(6)
+
+  workflowDefinition WorkflowDefinition                 @relation(fields: [workflowDefinitionId], references: [id], onDelete: Cascade)
+  stages            WorkflowStage[]
+  transitions       WorkflowTransition[]
+  workflowInstances StakeholderWorkflowInstance[]
+
+  @@unique([workflowDefinitionId, version])
+  @@map("workflow_versions")
+}
+
+model WorkflowStage {
+  id                String   @id @default(cuid())
+  workflowVersionId String
+  code              String
+  name              String
+  description       String?
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  workflowVersion      WorkflowVersion          @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  fromTransitions      WorkflowTransition[]     @relation("WorkflowTransitionFromStage")
+  toTransitions        WorkflowTransition[]     @relation("WorkflowTransitionToStage")
+  stageEvents          StakeholderStageEvent[]
+  currentWorkflowInstances StakeholderWorkflowInstance[] @relation("WorkflowInstanceCurrentStage")
+
+  @@unique([workflowVersionId, code])
+  @@map("workflow_stages")
+}
+
+model WorkflowTransition {
+  id                String   @id @default(cuid())
+  workflowVersionId String
+  fromStageId       String
+  toStageId         String
+  code              String?
+  description       String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  workflowVersion WorkflowVersion @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  fromStage       WorkflowStage   @relation("WorkflowTransitionFromStage", fields: [fromStageId], references: [id], onDelete: Cascade)
+  toStage         WorkflowStage   @relation("WorkflowTransitionToStage", fields: [toStageId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowVersionId, fromStageId, toStageId])
+  @@map("workflow_transitions")
+}
+
+model StakeholderWorkflowInstance {
+  id                String   @id @default(cuid())
+  stakeholderId     String
+  workflowVersionId String
+  currentStageId    String?
+  status            String   @default("active")
+  notes             String?
+  createdById       String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  stakeholder     Stakeholder           @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  workflowVersion WorkflowVersion       @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  currentStage    WorkflowStage?        @relation("WorkflowInstanceCurrentStage", fields: [currentStageId], references: [id])
+  createdBy       User?                 @relation("StakeholderWorkflowInstanceCreatedBy", fields: [createdById], references: [id])
+  stageEvents     StakeholderStageEvent[]
+
+  @@map("stakeholder_workflow_instances")
+}
+
+model StakeholderStageEvent {
+  id                String   @id @default(cuid())
+  workflowInstanceId String
+  stageId           String
+  actorId           String?
+  action            String
+  details           Json?
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  workflowInstance StakeholderWorkflowInstance @relation(fields: [workflowInstanceId], references: [id], onDelete: Cascade)
+  stage            WorkflowStage               @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  actor            User?                       @relation("StakeholderStageEventActor", fields: [actorId], references: [id])
+
+  @@map("stakeholder_stage_events")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  message    String?
+  details    Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  actor User? @relation("AuditLogActor", fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+}
