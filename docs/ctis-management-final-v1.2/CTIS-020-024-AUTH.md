@@ -40,6 +40,9 @@ intentionally contains no values. Authentication fails closed if the rate-limit 
   requires an explicit `BOOTSTRAP` confirmation and prompts for the email, full name, and
   password; password input is hidden, confirmed, and must be at least 12 characters. Never pass
   a password as a command-line argument.
+- If bootstrap fails, the CLI emits a structured diagnostic containing only the operation
+  stage, internal error name, and Prisma error code when available. It does not print database
+  error messages, connection details, passwords, or password hashes.
 - Bootstrap creates an Argon2id password hash and assigns only the reserved
   `system:administrator` role. That role receives no business permissions and does not bypass
   server-side authorization. Re-running for an existing email makes no changes. Existing or
@@ -49,6 +52,12 @@ intentionally contains no values. Authentication fails closed if the rate-limit 
   permission is created or assigned by bootstrap. This remains a production-readiness blocker:
   CTIS-003/SEC-001 must approve the initial access matrix and a separately reviewed operator
   grant procedure before the account can administer or use business modules.
+- For local dashboard testing only, `npm run admin:grant-dashboard` previews and can grant the
+  single `dashboard:read` permission defined by `/dashboard` navigation metadata. It is
+  restricted to local `ctis_management_dev`, requires an interactive operator reference and
+  exact confirmation, creates the permission registry row only if absent, and writes the role
+  grant plus audit event in one transaction. Repeating an existing grant is a no-op. It does
+  not grant any other permission and is not an approved production access-provisioning process.
 - Rate limiting is per normalized account identifier. Network-level source-IP limits require a
   trusted reverse-proxy policy and should be added there rather than trusting arbitrary
   `X-Forwarded-For` headers.

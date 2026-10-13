@@ -2,12 +2,18 @@ import { timingSafeEqual } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
+
+import { AdministratorBootstrapError } from "@/modules/auth/bootstrap-errors";
+
+const { loadEnvConfig } = nextEnv;
 
 const allowedDatabase = "ctis_management_dev";
 const allowedHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
 class OperatorInputError extends Error {}
+
+let diagnosticStage = "load_environment";
 
 function assertLocalDevelopmentTarget(): void {
   if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test") {
@@ -87,13 +93,16 @@ async function readHidden(prompt: string): Promise<string> {
 
 async function main(): Promise<void> {
   loadEnvConfig(process.cwd());
+  diagnosticStage = "validate_local_database_target";
   assertLocalDevelopmentTarget();
 
+  diagnosticStage = "load_database_client";
   const [{ bootstrapAdministrator }, { prisma }] = await Promise.all([
     import("@/modules/auth/bootstrap"),
     import("@/lib/prisma"),
   ]);
 
+  diagnosticStage = "collect_operator_input";
   const terminal = createInterface({ input: stdin, output: stdout });
   let email: string;
   let fullName: string;
@@ -110,6 +119,7 @@ async function main(): Promise<void> {
     terminal.close();
   }
 
+  diagnosticStage = "collect_hidden_password";
   const password = await readHidden("Administrator password (input hidden): ");
   const confirmation = await readHidden("Confirm password (input hidden): ");
   const passwordBytes = Buffer.from(password);
@@ -121,8 +131,10 @@ async function main(): Promise<void> {
     throw new OperatorInputError("Passwords do not match.");
   }
 
-  await prisma.$connect();
+  diagnosticStage = "connect_database";
   try {
+    await prisma.$connect();
+    diagnosticStage = "verify_database_target";
     const [database] = await prisma.$queryRaw<Array<{ databaseName: string }>>`
       SELECT current_database() AS "databaseName"
     `;
@@ -130,6 +142,7 @@ async function main(): Promise<void> {
       throw new Error("Connected database is not the local development database.");
     }
 
+    diagnosticStage = "bootstrap_transaction";
     const result = await bootstrapAdministrator({ email, fullName, password });
     stdout.write(
       result === "created"
@@ -137,15 +150,49 @@ async function main(): Promise<void> {
         : "That account already exists; no changes were made.\n",
     );
   } finally {
+  try {
     await prisma.$disconnect();
+  } catch {
+    console.error(
+      JSON.stringify({
+        event: "administrator_bootstrap_cleanup_failed",
+        stage: "disconnect_database",
+      }),
+    );
   }
+}
 }
 
 main().catch((error: unknown) => {
-  if (error instanceof OperatorInputError) {
+  if (error instanceof AdministratorBootstrapError) {
+    console.error(
+      JSON.stringify({
+        event: "administrator_bootstrap_failed",
+        stage: error.stage,
+        internal_code: error.internalCode,
+        ...(error.prismaCode ? { prisma_code: error.prismaCode } : {}),
+      }),
+    );
+  } else if (error instanceof OperatorInputError) {
     console.error(error.message);
   } else {
-    console.error("Administrator bootstrap failed due to an internal or database error.");
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const prismaCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string" &&
+      /^P\d{4}$/.test(error.code)
+        ? error.code
+        : undefined;
+    console.error(
+      JSON.stringify({
+        event: "administrator_bootstrap_failed",
+        stage: diagnosticStage,
+        internal_code: errorName,
+        ...(prismaCode ? { prisma_code: prismaCode } : {}),
+      }),
+    );
   }
   process.exitCode = 1;
 });

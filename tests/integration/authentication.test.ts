@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { authorizeCurrentSession } from "@/modules/auth/authorization";
 import { bootstrapAdministrator, bootstrapAdministratorRoleCode } from "@/modules/auth/bootstrap";
+import { AdministratorBootstrapError } from "@/modules/auth/bootstrap-errors";
 import { authenticateCredentials } from "@/modules/auth/credentials";
+import { dashboardPermissionCode, grantDashboardPermission } from "@/modules/auth/initial-access";
 import {
   clearLoginFailures,
   getLoginIdentifierHash,
@@ -30,6 +32,8 @@ let identifierHash = "";
 let concurrentIdentifierHash = "";
 let bootstrapUserId = "";
 let bootstrapRoleId = "";
+let dashboardPermissionId = "";
+let dashboardPermissionCreatedByTest = false;
 
 describe("authentication and authorization integration", () => {
   beforeAll(async () => {
@@ -102,6 +106,9 @@ describe("authentication and authorization integration", () => {
           }
           if (bootstrapRoleId) {
             await prisma.role.deleteMany({ where: { id: bootstrapRoleId } });
+          }
+          if (dashboardPermissionId && dashboardPermissionCreatedByTest) {
+            await prisma.permission.deleteMany({ where: { id: dashboardPermissionId } });
           }
           if (identifierHash) {
             await prisma.authLoginAttempt.deleteMany({ where: { identifierHash } });
@@ -215,6 +222,74 @@ describe("authentication and authorization integration", () => {
     expect(audit.details).toEqual({
       role_code: bootstrapAdministratorRoleCode,
       business_permissions_assigned: false,
+    });
+  });
+
+  it("reports a safe bootstrap stage and refuses to reuse a reserved role with permissions", async () => {
+    await prisma.rolePermission.create({ data: { roleId: bootstrapRoleId, permissionId } });
+    const attemptedEmail = `${namespace}.must-not-be-created@example.invalid`;
+
+    let failure: unknown;
+    try {
+      await bootstrapAdministrator({
+        email: attemptedEmail,
+        fullName: "Synthetic Must Not Be Created",
+        password: "synthetic-bootstrap-failure-password",
+      });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(AdministratorBootstrapError);
+    expect(failure).toMatchObject({
+      stage: "check_role",
+      internalCode: "Error",
+    });
+    expect(String(failure)).not.toContain("synthetic-bootstrap-failure-password");
+    expect(await prisma.user.findUnique({ where: { email: attemptedEmail } })).toBeNull();
+    await prisma.rolePermission.delete({
+      where: { roleId_permissionId: { roleId: bootstrapRoleId, permissionId } },
+    });
+  });
+
+  it("grants only the configured dashboard permission idempotently and audits the grant", async () => {
+    const existingPermission = await prisma.permission.findUnique({
+      where: { code: dashboardPermissionCode },
+      select: { id: true },
+    });
+    const permission =
+      existingPermission ??
+      (await prisma.permission.create({
+        data: { code: dashboardPermissionCode, name: "Synthetic Dashboard Read Permission" },
+        select: { id: true },
+      }));
+    dashboardPermissionId = permission.id;
+    dashboardPermissionCreatedByTest = !existingPermission;
+
+    expect(await grantDashboardPermission("synthetic-test-reference")).toBe("granted");
+    expect(await grantDashboardPermission("synthetic-test-reference")).toBe("already_granted");
+
+    const grants = await prisma.rolePermission.findMany({
+      where: { roleId: bootstrapRoleId },
+      select: { permission: { select: { code: true } } },
+    });
+    expect(grants).toEqual([{ permission: { code: dashboardPermissionCode } }]);
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          entityId: bootstrapRoleId,
+          action: "auth.bootstrap.permission_granted",
+        },
+      }),
+    ).toBe(1);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: bootstrapRoleId, action: "auth.bootstrap.permission_granted" },
+      select: { details: true },
+    });
+    expect(audit.details).toEqual({
+      permission_code: dashboardPermissionCode,
+      operator_reference: "synthetic-test-reference",
+      source: "local_operator_cli",
     });
   });
 

@@ -2,10 +2,21 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/modules/auth/password";
+import { AdministratorBootstrapError, type BootstrapFailureStage } from "@/modules/auth/bootstrap-errors";
 
 export const bootstrapAdministratorRoleCode = "system:administrator";
 
 export type BootstrapAdministratorResult = "created" | "already_exists";
+
+function getFailureCode(error: unknown): { internalCode: string; prismaCode?: string } {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return { internalCode: error.name, prismaCode: error.code };
+  }
+  if (error instanceof Error) {
+    return { internalCode: error.name };
+  }
+  return { internalCode: "UnknownError" };
+}
 
 export async function bootstrapAdministrator(
   input: { email: string; fullName: string; password: string },
@@ -24,18 +35,35 @@ export async function bootstrapAdministrator(
     throw new Error("Administrator password must be between 12 and 1024 characters.");
   }
 
-  if (await client.user.findUnique({ where: { email }, select: { id: true } })) {
-    return "already_exists";
+  let stage: BootstrapFailureStage = "check_existing_user";
+  try {
+    if (await client.user.findUnique({ where: { email }, select: { id: true } })) {
+      return "already_exists";
+    }
+  } catch (error) {
+    const code = getFailureCode(error);
+    throw new AdministratorBootstrapError(stage, code.internalCode, code.prismaCode);
   }
 
-  const passwordHash = await hashPassword(input.password);
+  stage = "hash_password";
+  let passwordHash: string;
+  try {
+    passwordHash = await hashPassword(input.password);
+  } catch (error) {
+    const code = getFailureCode(error);
+    throw new AdministratorBootstrapError(stage, code.internalCode, code.prismaCode);
+  }
+
+  stage = "check_role";
   try {
     return await client.$transaction(
       async (transaction) => {
+        stage = "check_existing_user";
         if (await transaction.user.findUnique({ where: { email }, select: { id: true } })) {
           return "already_exists";
         }
 
+        stage = "check_role";
         const existingRole = await transaction.role.findUnique({
           where: { code: bootstrapAdministratorRoleCode },
           select: {
@@ -56,6 +84,7 @@ export async function bootstrapAdministrator(
           );
         }
 
+        stage = "create_role";
         const role =
           existingRole ??
           (await transaction.role.create({
@@ -67,6 +96,7 @@ export async function bootstrapAdministrator(
             select: { id: true },
           }));
 
+        stage = "create_user";
         const user = await transaction.user.create({
           data: {
             email,
@@ -78,6 +108,7 @@ export async function bootstrapAdministrator(
           select: { id: true },
         });
 
+        stage = "write_audit";
         await transaction.auditLog.create({
           data: {
             actorId: user.id,
@@ -91,6 +122,7 @@ export async function bootstrapAdministrator(
           },
         });
 
+        stage = "commit_transaction";
         return "created";
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -101,6 +133,7 @@ export async function bootstrapAdministrator(
         return "already_exists";
       }
     }
-    throw error;
+    const code = getFailureCode(error);
+    throw new AdministratorBootstrapError(stage, code.internalCode, code.prismaCode);
   }
 }
