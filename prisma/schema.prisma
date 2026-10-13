@@ -261,3 +261,14 @@ model AuditLog {
 
   @@map("audit_logs")
 }
+
+model AuthLoginAttempt {
+  identifierHash  String    @id
+  failedAttempts  Int       @default(0)
+  windowStartedAt DateTime  @default(now()) @db.Timestamptz(6)
+  blockedUntil    DateTime? @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([blockedUntil])
+  @@map("auth_login_attempts")
+}
