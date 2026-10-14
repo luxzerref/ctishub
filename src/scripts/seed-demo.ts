@@ -62,8 +62,9 @@ async function main(): Promise<void> {
 
     stdout.write("\nDemo seed plan:\n");
     stdout.write(`  Database: ${allowedDatabase} (local demo database only)\n`);
-    stdout.write("  Content: 25 fictional Stakeholders, 5 demo sectors, one explicitly non-SOP workflow\n");
-    stdout.write("  No user accounts, role assignments, permissions, NDA, IP, whitelist, or CSIRT records\n");
+    stdout.write("  Content: 25 fictional Stakeholders, 10 demo sectors, one explicitly non-SOP workflow\n");
+    stdout.write("  Synthetic milestones, NDA metadata, IP/domain assets, whitelist requests, CSIRT, and activity records\n");
+    stdout.write("  No user accounts, role assignments, permission grants, documents, or external/firewall actions\n");
     stdout.write("  Existing records are never overwritten; conflicting demo identifiers abort the transaction.\n\n");
 
     const confirmation = await terminal.question(`Type "${confirmationPhrase}" to continue: `);
@@ -74,7 +75,9 @@ async function main(): Promise<void> {
     const result = await seedDemoData(prisma);
     stdout.write(
       `Seed complete: ${result.stakeholdersCreated} Stakeholders, ${result.sectorsCreated} sectors, ` +
-      `${result.instancesCreated} workflow instances created.\n`,
+      `${result.instancesCreated} workflow instances, ${result.milestonesCreated} milestones, ` +
+      `${result.ndasCreated} NDAs, ${result.ipAssetsCreated} whitelist assets, ` +
+      `${result.csirtsCreated} CSIRT records, and ${result.activitiesCreated} activities created.\n`,
     );
   } finally {
     terminal.close();
