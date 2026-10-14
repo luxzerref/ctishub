@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { requireServerPermission } from "@/modules/auth/authorization";
 import { stakeholderApiError } from "@/modules/stakeholders/http";
-import { getStakeholderById } from "@/modules/stakeholders/read";
+import { getStakeholderOverview } from "@/modules/stakeholders/read";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -20,7 +20,11 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       return stakeholderApiError(400, "VALIDATION_ERROR", "Invalid stakeholder identifier.");
     }
 
-    const stakeholder = await getStakeholderById(id);
+    const csirtAuthorization = await requireServerPermission("stakeholder-csirt:read");
+    if (!csirtAuthorization.ok && csirtAuthorization.status === 401) {
+      return stakeholderApiError(401, "UNAUTHORIZED", "Authentication required.");
+    }
+    const stakeholder = await getStakeholderOverview(id, { csirt: csirtAuthorization.ok });
     if (!stakeholder) {
       return stakeholderApiError(404, "NOT_FOUND", "Stakeholder not found.");
     }

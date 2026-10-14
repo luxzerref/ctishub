@@ -17,9 +17,9 @@ export default async function StakeholderDetailPage({
     <PermissionPage permission="stakeholders:read">
       <section className="section-heading">
         <div>
-          <div className="crumb">CTIS / STAKEHOLDER PROFILE</div>
-          <h1>Profil Stakeholder</h1>
-          <p>Informasi yang tersedia pada basis data CTIS.</p>
+          <div className="crumb">CTIS / STAKEHOLDER</div>
+          <h1>Detail Stakeholder</h1>
+          <p>Profil, progres, persetujuan, dan aset yang tersedia.</p>
         </div>
       </section>
       <StakeholderDetail id={id} />

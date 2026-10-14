@@ -20,7 +20,24 @@ export async function GET(request: NextRequest) {
     }
 
     const query = parseStakeholderListQuery(request.nextUrl.searchParams);
-    return NextResponse.json(await listStakeholders(query));
+    const [ndaAuthorization, ipAuthorization] = await Promise.all([
+      requireServerPermission("stakeholder-nda:read"),
+      requireServerPermission("stakeholder-ip:read"),
+    ]);
+    if (
+      (ndaAuthorization.ok === false && ndaAuthorization.status === 401) ||
+      (ipAuthorization.ok === false && ipAuthorization.status === 401)
+    ) {
+      return stakeholderApiError(401, "UNAUTHORIZED", "Authentication required.");
+    }
+    if (query.ndaStatus && !ndaAuthorization.ok) {
+      return stakeholderApiError(403, "FORBIDDEN", "NDA filter access is not allowed.");
+    }
+
+    return NextResponse.json(await listStakeholders(query, {
+      nda: ndaAuthorization.ok,
+      ip: ipAuthorization.ok,
+    }));
   } catch (error) {
     if (error instanceof StakeholderQueryError) {
       return stakeholderApiError(400, "VALIDATION_ERROR", `Invalid ${error.field} query parameter.`);

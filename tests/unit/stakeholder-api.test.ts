@@ -19,23 +19,39 @@ vi.mock("@/modules/stakeholders/read", () => ({
       super(field);
     }
   },
-  getStakeholderById: vi.fn(),
+  getStakeholderOverview: vi.fn(),
   getStakeholderProgress: vi.fn(),
+  getStakeholderNdas: vi.fn(),
+  getStakeholderIpAssets: vi.fn(),
+  getStakeholderActivities: vi.fn(),
   listStakeholderSectors: vi.fn(),
 }));
 
 import { GET as getStakeholderList } from "@/app/api/v1/stakeholders/route";
 import { GET as getStakeholderDetail } from "@/app/api/v1/stakeholders/[id]/route";
 import { GET as getStakeholderProgressRoute } from "@/app/api/v1/stakeholders/[id]/progress/route";
+import { GET as getStakeholderNdasRoute } from "@/app/api/v1/stakeholders/[id]/ndas/route";
+import { GET as getStakeholderAssetsRoute } from "@/app/api/v1/stakeholders/[id]/ip-assets/route";
+import { GET as getStakeholderActivitiesRoute } from "@/app/api/v1/stakeholders/[id]/activities/route";
 import { requireServerPermission } from "@/modules/auth/authorization";
-import { getStakeholderById, getStakeholderProgress, listStakeholders } from "@/modules/stakeholders/read";
+import {
+  getStakeholderActivities,
+  getStakeholderIpAssets,
+  getStakeholderNdas,
+  getStakeholderOverview,
+  getStakeholderProgress,
+  listStakeholders,
+} from "@/modules/stakeholders/read";
 
 describe("Stakeholder API authorization", () => {
   beforeEach(() => {
     vi.mocked(requireServerPermission).mockReset();
     vi.mocked(listStakeholders).mockReset();
-    vi.mocked(getStakeholderById).mockReset();
+    vi.mocked(getStakeholderOverview).mockReset();
     vi.mocked(getStakeholderProgress).mockReset();
+    vi.mocked(getStakeholderNdas).mockReset();
+    vi.mocked(getStakeholderIpAssets).mockReset();
+    vi.mocked(getStakeholderActivities).mockReset();
   });
 
   it("returns 401 for an unauthenticated list request", async () => {
@@ -67,7 +83,7 @@ describe("Stakeholder API authorization", () => {
     });
 
     expect(response.status).toBe(403);
-    expect(getStakeholderById).not.toHaveBeenCalled();
+    expect(getStakeholderOverview).not.toHaveBeenCalled();
   });
 
   it("returns 401 and does not query a protected progress route without a valid session", async () => {
@@ -80,19 +96,33 @@ describe("Stakeholder API authorization", () => {
     expect(getStakeholderProgress).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["NDA", getStakeholderNdasRoute, "stakeholder-nda:read", getStakeholderNdas],
+    ["IP assets", getStakeholderAssetsRoute, "stakeholder-ip:read", getStakeholderIpAssets],
+    ["activity", getStakeholderActivitiesRoute, "stakeholder-activity:read", getStakeholderActivities],
+  ] as const)("requires a fresh database permission for %s records", async (_label, route, permission, query) => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: false, status: 403 });
+    const response = await route(new Request("http://localhost"), {
+      params: Promise.resolve({ id: "opaque-cuid" }),
+    });
+    expect(response.status).toBe(403);
+    expect(requireServerPermission).toHaveBeenCalledWith(permission);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("returns a versioned progress summary without exposing stage-event details", async () => {
     vi.mocked(requireServerPermission).mockResolvedValue({
       ok: true,
       actor: { id: "user-id", email: "test@example.invalid", fullName: "Test", permissions: new Set() },
     });
-    vi.mocked(getStakeholderProgress).mockResolvedValue({ workflow_instances: [] });
+    vi.mocked(getStakeholderProgress).mockResolvedValue({ workflow_instances: [], milestones: [] });
     const response = await getStakeholderProgressRoute(new Request("http://localhost"), {
       params: Promise.resolve({ id: "opaque-cuid" }),
     });
 
     expect(response.status).toBe(200);
     expect(getStakeholderProgress).toHaveBeenCalledWith("opaque-cuid");
-    expect(await response.json()).toEqual({ data: { workflow_instances: [] } });
+    expect(await response.json()).toEqual({ data: { workflow_instances: [], milestones: [] } });
   });
 
   it("authorizes before querying and returns the paged list", async () => {
@@ -103,6 +133,13 @@ describe("Stakeholder API authorization", () => {
     vi.mocked(listStakeholders).mockResolvedValue({
       data: [],
       meta: { page: 1, page_size: 20, total: 0 },
+      summary: {
+        total: 0,
+        status_counts: { active: 0, expired: 0, in_progress: 0, queued: 0, interested: 0 },
+        sectors: [],
+      },
+      filters: { sectors: [], workflow_stages: [] },
+      access: { nda: true, ip: true },
     });
     const response = await getStakeholderList(
       new NextRequest("http://localhost/api/v1/stakeholders?page=1&page_size=20"),

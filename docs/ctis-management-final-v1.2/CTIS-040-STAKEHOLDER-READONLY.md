@@ -2,50 +2,70 @@
 
 ## Implemented surface
 
-- `GET /api/v1/stakeholders`: server-side paging, search, sector filtering, and allowlisted sort.
-- `GET /api/v1/stakeholders/{id}`: read-only detail by opaque Prisma CUID.
-- `GET /api/v1/stakeholders/sectors`: authorized sector choices for the list filter.
-- The list and detail pages require `stakeholders:read`; the API independently checks the
-  authenticated server session, current user active state, session version, and database
-  permission for every request.
-- For this local read-only phase, `stakeholders:read` is treated as global read access to the
-  stakeholder dataset, as explicitly approved for this task. The schema has no user/stakeholder
-  assignment model. This is not row-level authorization and must be revisited before scoped
-  access or broader deployment.
-- Contact fields and free-form notes are intentionally omitted from the API projection; no
-  field-specific permission or classification decision exists to authorize their disclosure.
+- `GET /api/v1/stakeholders`: server-side paging, allowlisted sorting, and search across
+  stakeholder name/code/legal name/PIC. Domain search is included only for callers with
+  `stakeholder-ip:read`.
+- `GET /api/v1/stakeholders/{id}`: opaque CUID detail with CSIRT fields withheld unless the
+  caller also has `stakeholder-csirt:read`.
+- `GET /api/v1/stakeholders/sectors`: authorized sector choices.
+- `GET /api/v1/stakeholders/{id}/progress`: versioned workflow and milestone read view.
+- `GET /api/v1/stakeholders/{id}/ndas`: NDA and approval metadata, protected by
+  `stakeholder-nda:read`.
+- `GET /api/v1/stakeholders/{id}/ip-assets`: IP/domain and whitelist metadata, protected by
+  `stakeholder-ip:read`.
+- `GET /api/v1/stakeholders/{id}/activities`: activity history, protected by
+  `stakeholder-activity:read`.
+- The list/detail pages use the Questboard Cosmic shell, server-backed filters and pagination,
+  and explicit empty/loading/error states. There are no Stakeholder write APIs or UI actions.
+- Every API independently verifies the server session and checks the active user,
+  `sessionVersion`, and required permission against PostgreSQL. No permission is granted by
+  this feature.
+- NDA status and whitelist status are read-time derivations from effective/expiry and latest
+  request dates. They do not cause approval or network/firewall actions.
+- Demo records are explicitly synthetic and use reserved example domains/documentation IPs.
+  The local demo seed creates 25 fictional stakeholders and related synthetic records.
 
 ## API contract versus Prisma schema
 
 | API contract field / behavior | Prisma source | Read-only mapping/status |
 |---|---|---|
-| `id` (UUID) | `Stakeholder.id` (`String`, CUID) | Returned as opaque string; UUID requirement cannot be met without schema/API contract change. |
-| `stakeholder_code` | `Stakeholder.code` | Direct mapping. |
-| `name` | `Stakeholder.name` | Direct mapping. |
+| `id` (UUID) | `Stakeholder.id` (`String`, CUID) | Returned as opaque string; UUID requirement cannot be met without a schema/API-contract change. |
+| `stakeholder_code`, `name` | `Stakeholder.code`, `Stakeholder.name` | Direct mapping. |
 | `alias` | No alias field | Omitted; `legalName` is not treated as an alias. |
-| `sector_id` (required UUID) | `Stakeholder.sectorId` (nullable CUID) | Returned as nullable opaque string; sector relation includes its actual `id`, `code`, and `name`. |
-| `submitted_at` | No corresponding field | Omitted. |
-| `implemented_at` | No corresponding field | Omitted; no dates inferred from workflow events. |
-| `internal_pic_id` | No direct stakeholder PIC field | Omitted; creator is not assumed to be PIC. |
-| `notes` | `Stakeholder.notes` | Omitted from read API because no field-level permission/classification policy is defined. |
-| `current_stage_id`, `workflow_version_id`, `workflow_row_version` | Workflow instance and stage models exist, but no agreed active-instance semantics or row version | Omitted; stage filters are rejected rather than guessed. |
-| Search by name/code | `name`, `code`, `legalName` | Case-insensitive search on available fields. |
-| Sector filter | Nullable `sectorId` relation | Supported with `sector_id`; unassigned stakeholders remain in unfiltered results. |
-| Sort allowlist | `name`, `code`, `status`, `createdAt`, `updatedAt` | Supported using actual fields. `submitted_at` and `implemented_at` cannot be sorted. |
-| Implementation year / PIC / NDA / whitelist / progress filters | No supported direct columns or approved query semantics | Not implemented; unsupported query parameters return `400`. |
+| `sector_id` (required UUID) | Nullable `Stakeholder.sectorId` (CUID) | Returned nullable as an opaque identifier; the related sector's actual ID/code/name is returned. |
+| `submitted_at`, `implemented_at` | Additive `Stakeholder.submittedAt`, `Stakeholder.implementedAt` date fields | Returned when present; no dates are inferred from workflow events. |
+| `internal_pic_id` | `Stakeholder.picName`; no PIC user relation/ID | Display name is returned; no user ID is invented. |
+| `notes` / free-form description | `Stakeholder.notes` | Not returned because field-level visibility/classification policy is not approved. Detail UI uses a safe empty explanation. |
+| workflow stage and milestones | Versioned workflow models and `StakeholderMilestone` | Returned as a read-only timeline; workflow/milestone demo data is explicitly marked. |
+| NDA/approvals | Additive `StakeholderNda` and `StakeholderNdaApproval` | Metadata only, separately permission-gated; no document content or approval mutation. |
+| IP/domain/whitelist | Additive `StakeholderIpAsset` and `StakeholderWhitelistRequest` | Metadata only, separately permission-gated; no firewall integration/action. |
+| CSIRT and activity history | Additive `StakeholderCsirt` and `StakeholderActivity` | Read-only and separately permission-gated. |
+| Stakeholder status | Existing string field `Stakeholder.status` | List uses `active`, `expired`, `in_progress`, `queued`, and `interested`; `interested` is excluded from the four summary cards. No status enum or SOP is asserted. |
 
-These differences are intentionally reported and do not change the OpenAPI contract or database
-schema. The list response preserves `page`, `page_size`, `total`; returned field identifiers
-retain their opaque database values instead of claiming UUID format.
+These mappings do not change `API_CONTRACT.yaml`. CUID/UUID and nullable-sector differences remain
+open contract gaps. Field-level policy for notes and production status semantics also remains
+unresolved.
 
 ## Query behavior
 
-- Defaults: `page=1`, `page_size=20`, `sort=name`, `order=asc`.
-- Maximum page size: 100.
-- Supported sort: `name`, `code`, `status`, `created_at`, `updated_at`; `id` is a stable tie-break.
-- Search is case-insensitive across name, code, and legal name, limited to 160 characters.
-- `sector_id` accepts an opaque CUID-like identifier; null-sector records are not excluded unless
-  a specific sector filter is used.
-- Invalid and unsupported parameters return a structured `400` response.
-- No writes, seed data, schema changes, migration, or business permission grants are part of this
-  read-only ticket.
+- Defaults: `page=1`, `page_size=20`, `sort=name`, `order=asc`; maximum page size is 100.
+- Supported sort fields: `name`, `code`, `status`, `created_at`, `updated_at`; ID is the stable
+  tie-breaker.
+- Supported filters: `sector_id`, `stakeholder_status`, `implementation_stage_id`, and
+  `nda_status`. NDA filtering requires `stakeholder-nda:read`; domain search only includes
+  domain records for callers with `stakeholder-ip:read`.
+- Search is case-insensitive, limited to 160 characters, and checks only fields the caller may
+  read. Contact details, NDA, IP, CSIRT, and activity subresources do not rely on client-side
+  permission checks.
+- Unknown/invalid parameters return a structured `400` response. A missing sector remains
+  visible when no sector filter is selected.
+
+## Migration and data safety
+
+- `20261014041512_stakeholder_detail_demo` is additive: it adds optional profile metadata and
+  new NDA, approval, IP, whitelist, CSIRT, and activity tables.
+- The migration has been applied only to the separately guarded `ctis_management_test` database
+  for integration validation. It has not been applied to `ctis_management_dev`.
+- No seed, grant, bootstrap, migration, or data write was run against the development database.
+- Demo seeding is a separate, explicitly confirmed local operator action and is not executed by
+  the application or tests on the development database.

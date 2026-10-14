@@ -2,152 +2,160 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
-import type { StakeholderProgressDto, StakeholderReadDto } from "@/modules/stakeholders/read";
+import type {
+  StakeholderActivityDto,
+  StakeholderIpAssetDto,
+  StakeholderNdaDto,
+  StakeholderOverviewDto,
+  StakeholderProgressDto,
+} from "@/modules/stakeholders/read";
 
 const detailTabs = [
-  { id: "profile", label: "Profil" },
-  { id: "progress", label: "Progress" },
-  { id: "nda", label: "NDA & Persuratan" },
-  { id: "ip-whitelist", label: "Aset IP & Whitelist" },
-  { id: "feeds", label: "Feeds" },
-  { id: "csirt", label: "CSIRT" },
-  { id: "activities", label: "Kegiatan" },
-  { id: "history", label: "Riwayat" },
+  { id: "overview", label: "Overview" },
+  { id: "progress", label: "Progres Implementasi" },
+  { id: "nda", label: "NDA & Persetujuan" },
+  { id: "assets", label: "Aset Whitelist" },
+  { id: "activities", label: "Riwayat Aktivitas" },
 ] as const;
 
-const unavailableTabDescriptions: Record<string, string> = {
-  nda: "Register NDA, persuratan, klasifikasi, dan arsip belum tersedia pada schema saat ini. Data tidak disimulasikan.",
-  "ip-whitelist": "Schema aset IP dan histori permohonan/keputusan whitelist belum tersedia. Tidak ada perubahan firewall.",
-  feeds: "Schema metadata feeds/laporan belum tersedia. Payload IOC tidak disimpan atau ditampilkan.",
-  csirt: "Schema unit dan verifikasi CSIRT belum tersedia; status tidak diasumsikan.",
-  activities: "Kegiatan dan penugasan belum tersedia dalam schema saat ini.",
-  history: "Riwayat audit Stakeholder memerlukan aturan visibilitas audit khusus sebelum dapat ditampilkan.",
-};
+type TabId = (typeof detailTabs)[number]["id"];
+type ResourceState<T> = { value: T | null; loading: boolean; error: boolean; retry: number };
+
+function useStakeholderResource<T>(id: string, path: string, enabled: boolean): [ResourceState<T>, () => void] {
+  const [state, setState] = useState<ResourceState<T>>({ value: null, loading: false, error: false, retry: 0 });
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    setState((current) => ({ ...current, loading: true, error: false }));
+    fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}/${path}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Stakeholder ${path} request failed.`);
+        return (await response.json() as { data: T }).data;
+      })
+      .then((value) => {
+        if (!controller.signal.aborted) setState((current) => ({ ...current, value, loading: false, error: false }));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState((current) => ({ ...current, loading: false, error: true }));
+      });
+    return () => controller.abort();
+  }, [enabled, id, path, state.retry]);
+
+  return [state, () => setState((current) => ({ ...current, retry: current.retry + 1 }))];
+}
+
+function formatDate(value: string | null, withTime = false): string {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    ...(withTime ? { timeStyle: "short" as const } : {}),
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
+
+function statusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    active: "Aktif",
+    expired: "Kadaluwarsa",
+    in_progress: "Proses",
+    queued: "Antrian",
+    interested: "Minat",
+    formed: "Sudah terbentuk",
+    not_formed: "Belum terbentuk",
+    pending: "Menunggu",
+    approved: "Disetujui",
+    rejected: "Ditolak",
+    not_requested: "Belum diajukan",
+  };
+  return labels[status] ?? status;
+}
+
+function ResourcePanel<T>({
+  state,
+  label,
+  retry,
+  children,
+}: {
+  state: ResourceState<T>;
+  label: string;
+  retry: () => void;
+  children: (value: T) => ReactNode;
+}) {
+  if (state.loading) return <LoadingState label={label} lines={4} />;
+  if (state.error) {
+    return <ErrorState description="Bagian ini tidak dapat dimuat. Akses terbatas atau terjadi gangguan layanan." onRetry={retry} />;
+  }
+  if (state.value === null) return null;
+  return <>{children(state.value)}</>;
+}
 
 export function StakeholderDetail({ id }: { id: string }) {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const activeTab = detailTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "profile";
-  const [stakeholder, setStakeholder] = useState<StakeholderReadDto | null>(null);
-  const [progress, setProgress] = useState<StakeholderProgressDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [progressLoading, setProgressLoading] = useState(false);
+  const activeTab: TabId = detailTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
+  const [stakeholderState, setStakeholderState] = useState<ResourceState<StakeholderOverviewDto>>({
+    value: null, loading: true, error: false, retry: 0,
+  });
+  const [progress, retryProgress] = useStakeholderResource<StakeholderProgressDto>(id, "progress", activeTab === "progress");
+  const [ndas, retryNdas] = useStakeholderResource<StakeholderNdaDto[]>(id, "ndas", activeTab === "nda");
+  const [assets, retryAssets] = useStakeholderResource<StakeholderIpAssetDto[]>(id, "ip-assets", activeTab === "assets");
+  const [activities, retryActivities] = useStakeholderResource<StakeholderActivityDto[]>(id, "activities", activeTab === "activities");
   const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState(false);
-  const [progressError, setProgressError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const [progressRetry, setProgressRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(false);
+    setStakeholderState((current) => ({ ...current, loading: true, error: false }));
     setNotFound(false);
-
-    fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
+    fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (response.status === 404) {
           setNotFound(true);
           return null;
         }
-        if (!response.ok) {
-          throw new Error("Stakeholder detail request failed.");
-        }
-        const body = (await response.json()) as { data: StakeholderReadDto };
-        return body.data;
+        if (!response.ok) throw new Error("Stakeholder detail request failed.");
+        return (await response.json() as { data: StakeholderOverviewDto }).data;
       })
-      .then((data) => {
-        if (!controller.signal.aborted && data) {
-          setStakeholder(data);
-        }
+      .then((value) => {
+        if (!controller.signal.aborted) setStakeholderState({ value, loading: false, error: false, retry: 0 });
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setError(true);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setStakeholderState((current) => ({ ...current, loading: false, error: true }));
       });
-
     return () => controller.abort();
-  }, [id, retry]);
+  }, [id, stakeholderState.retry]);
 
-  useEffect(() => {
-    if (activeTab !== "progress") {
-      return;
-    }
-
-    const controller = new AbortController();
-    setProgressLoading(true);
-    setProgressError(false);
-    fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}/progress`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error("Stakeholder progress request failed.");
-        }
-        const body = (await response.json()) as { data: StakeholderProgressDto };
-        return body.data;
-      })
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setProgress(data);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setProgressError(true);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setProgressLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [activeTab, id, progressRetry]);
-
-  if (loading) return <LoadingState label="Memuat profil stakeholder" lines={4} />;
-  if (error) {
-    return (
-      <ErrorState
-        description="Profil stakeholder tidak dapat dimuat. Silakan coba kembali."
-        onRetry={() => setRetry((current) => current + 1)}
-      />
-    );
+  if (stakeholderState.loading) return <LoadingState label="Memuat profil stakeholder" lines={4} />;
+  if (stakeholderState.error) {
+    return <ErrorState description="Profil stakeholder tidak dapat dimuat. Silakan coba kembali." onRetry={() => setStakeholderState((state) => ({ ...state, retry: state.retry + 1 }))} />;
   }
-  if (notFound || !stakeholder) {
-    return (
-      <EmptyState
-        description="Data mungkin telah dihapus atau tidak tersedia."
-        title="Stakeholder tidak ditemukan"
-      />
-    );
+  if (notFound || !stakeholderState.value) {
+    return <EmptyState description="Data mungkin telah diarsipkan atau tidak tersedia." title="Stakeholder tidak ditemukan" />;
   }
+  const stakeholder = stakeholderState.value;
 
   return (
     <>
       <p className="stakeholder-back"><Link href="/stakeholders">← Kembali ke daftar stakeholder</Link></p>
-      <nav aria-label="Bagian profil stakeholder" className="stakeholder-tabs">
+      <section aria-labelledby="stakeholder-detail-title" className="panel stakeholder-identity">
+        <div className="stakeholder-identity-copy">
+          <span className="stakeholder-summary-eyebrow">{stakeholder.stakeholder_code} · {stakeholder.sector?.name ?? "Sektor belum ditetapkan"}</span>
+          <h2 id="stakeholder-detail-title">{stakeholder.name}</h2>
+          <p>{stakeholder.description || stakeholder.legal_name || "Profil stakeholder pada direktori CTIS."}</p>
+          {stakeholder.is_demo ? <span className="stakeholder-demo-label">DATA SINTETIS · DEMO</span> : null}
+        </div>
+        <span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span>
+      </section>
+      <nav aria-label="Bagian stakeholder" className="stakeholder-tabs">
         {detailTabs.map((tab) => (
           <Link
             aria-current={activeTab === tab.id ? "page" : undefined}
             className={activeTab === tab.id ? "stakeholder-tab active" : "stakeholder-tab"}
-            href={tab.id === "profile" ? `/stakeholders/${id}` : `/stakeholders/${id}?tab=${tab.id}`}
+            href={tab.id === "overview" ? `/stakeholders/${encodeURIComponent(id)}` : `/stakeholders/${encodeURIComponent(id)}?tab=${tab.id}`}
             key={tab.id}
           >
             {tab.label}
@@ -155,79 +163,130 @@ export function StakeholderDetail({ id }: { id: string }) {
         ))}
       </nav>
 
-      {activeTab === "profile" ? (
-        <section aria-labelledby="stakeholder-detail-title" className="panel stakeholder-detail-panel">
-          <div className="panel-head">
-            <div>
-              <h2 id="stakeholder-detail-title">{stakeholder.name}</h2>
-              <p>{stakeholder.stakeholder_code}</p>
-            </div>
-            <span className="status-chip">{stakeholder.status}</span>
-          </div>
-          <dl className="stakeholder-detail-grid">
-            <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
-            <div><dt>Kode sektor</dt><dd>{stakeholder.sector?.code ?? "—"}</dd></div>
-            <div><dt>Nama legal</dt><dd>{stakeholder.legal_name ?? "—"}</dd></div>
-            <div><dt>Tipe</dt><dd>{stakeholder.stakeholder_type ?? "—"}</dd></div>
-            <div><dt>Dibuat</dt><dd>{new Date(stakeholder.created_at).toLocaleDateString("id-ID")}</dd></div>
-            <div><dt>Diperbarui</dt><dd>{new Date(stakeholder.updated_at).toLocaleDateString("id-ID")}</dd></div>
-          </dl>
-        </section>
-      ) : activeTab === "progress" ? (
-        progressLoading ? (
-          <LoadingState label="Memuat progress workflow stakeholder" lines={3} />
-        ) : progressError ? (
-          <ErrorState
-            description="Progress workflow tidak dapat dimuat. Silakan coba kembali."
-            onRetry={() => setProgressRetry((current) => current + 1)}
-          />
-        ) : progress?.workflow_instances.length ? (
-          <section aria-labelledby="stakeholder-progress-title" className="panel">
-            <div className="panel-head">
-              <div><h2 id="stakeholder-progress-title">Progress CTIS</h2>
-                <p>Stage dibaca dari workflow versioned; perubahan stage menunggu SOP-001.</p></div>
-            </div>
-            {progress.workflow_instances.map((instance) => (
-              <article className="stakeholder-workflow-card" key={instance.id}>
-                <div className="panel-head">
-                  <div><h3>{instance.workflow_name} <small>v{instance.workflow_version}</small></h3>
-                    <p>{instance.workflow_code} · {instance.status}{instance.is_demo ? " · DEMO ONLY" : ""}</p></div>
-                </div>
-                <p className="stakeholder-current-stage">
-                  Stage saat ini: <strong>{instance.current_stage?.label ?? "Belum dipetakan"}</strong>
-                </p>
-                {instance.events.length ? (
-                  <ol className="stakeholder-stage-history">
-                    {instance.events.map((event) => (
-                      <li key={event.id}>
-                        <span>{event.stage_label}</span>
-                        <small>{event.action}</small>
-                        <time dateTime={event.created_at}>
-                          {new Intl.DateTimeFormat("id-ID", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                            timeZone: "Asia/Jakarta",
-                          }).format(new Date(event.created_at))}
-                        </time>
+      {activeTab === "overview" ? (
+        <div className="stakeholder-overview-layout">
+          <section aria-labelledby="stakeholder-main-info-title" className="panel">
+            <div className="panel-head"><div><h2 id="stakeholder-main-info-title">Informasi Utama</h2><p>Ringkasan profil stakeholder</p></div></div>
+            <dl className="stakeholder-detail-grid">
+              <div><dt>Nama legal</dt><dd>{stakeholder.legal_name ?? "—"}</dd></div>
+              <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
+              <div><dt>Tipe stakeholder</dt><dd>{stakeholder.stakeholder_type ?? "—"}</dd></div>
+              <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
+              <div><dt>Pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
+              <div><dt>Mulai implementasi</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
+              <div className="stakeholder-description"><dt>Keterangan</dt><dd>{stakeholder.description ?? "Belum ada keterangan."}</dd></div>
+            </dl>
+          </section>
+          <aside className="stakeholder-overview-side">
+            <section aria-labelledby="stakeholder-status-summary-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-status-summary-title">Ringkasan Status</h2><p>Status tercatat di direktori</p></div></div>
+              <dl className="stakeholder-status-summary">
+                <div><dt>Status stakeholder</dt><dd><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span></dd></div>
+                <div><dt>Tanggal pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
+                <div><dt>Implementasi dimulai</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
+              </dl>
+              <p className="stakeholder-readonly-note">Perubahan status memerlukan alur persetujuan dan permission yang sesuai.</p>
+            </section>
+            <section aria-labelledby="stakeholder-csirt-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-csirt-title">CSIRT</h2><p>Status kesiapan tim</p></div></div>
+              {stakeholder.access.csirt ? (
+                stakeholder.csirt ? (
+                  <dl className="stakeholder-status-summary">
+                    <div><dt>Tim</dt><dd>{stakeholder.csirt.team_name}</dd></div>
+                    <div><dt>Status</dt><dd>{statusLabel(stakeholder.csirt.status)}</dd></div>
+                    <div><dt>Kontak</dt><dd>{stakeholder.csirt.contact_name ?? "—"}</dd></div>
+                    <div><dt>Verifikasi terakhir</dt><dd>{formatDate(stakeholder.csirt.last_verified_at)}</dd></div>
+                  </dl>
+                ) : <p className="stakeholder-empty-inline">Belum ada informasi CSIRT.</p>
+              ) : <p className="stakeholder-readonly-note">Informasi CSIRT memerlukan permission stakeholder-csirt:read.</p>}
+            </section>
+          </aside>
+        </div>
+      ) : null}
+
+      {activeTab === "progress" ? (
+        <ResourcePanel state={progress} label="Memuat timeline implementasi" retry={retryProgress}>
+          {(data) => data.workflow_instances.length || data.milestones.length ? (
+            <section aria-labelledby="stakeholder-progress-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-progress-title">Timeline Progres Implementasi</h2><p>Stage berasal dari workflow berversi; status demo ditandai dengan jelas.</p></div></div>
+              {data.milestones.length ? (
+                <article className="stakeholder-workflow-card">
+                  <h3>Milestone implementasi</h3>
+                  <ol className="stakeholder-timeline">
+                    {data.milestones.map((milestone) => (
+                      <li key={milestone.id}>
+                        <span className={`stakeholder-timeline-dot ${milestone.status === "completed" ? "complete" : "milestone"}`} />
+                        <div>
+                          <strong>{milestone.title}</strong>
+                          <p>{milestone.description ?? statusLabel(milestone.status)}{milestone.is_demo ? " · DEMO ONLY" : ""}</p>
+                          <time dateTime={milestone.completed_at ?? milestone.due_at ?? undefined}>
+                            {milestone.completed_at ? `Selesai ${formatDate(milestone.completed_at)}` : milestone.due_at ? `Target ${formatDate(milestone.due_at)}` : statusLabel(milestone.status)}
+                          </time>
+                        </div>
                       </li>
                     ))}
                   </ol>
-                ) : <p className="empty-state">Belum ada event progress.</p>}
-              </article>
-            ))}
-          </section>
-        ) : (
-          <EmptyState description="Progress baru ditampilkan setelah ada instance workflow yang terhubung." title="Belum ada progress" />
-        )
-      ) : (
-        <section aria-labelledby="stakeholder-unavailable-title" className="panel">
-          <div className="panel-head"><div>
-            <h2 id="stakeholder-unavailable-title">{detailTabs.find(({ id: tabId }) => tabId === activeTab)?.label}</h2>
-            <p>Bagian ini belum dapat menyajikan data dengan aman.</p>
-          </div></div>
-          <p className="stakeholder-domain-blocker">{unavailableTabDescriptions[activeTab]}</p>
-        </section>
-      )}
+                </article>
+              ) : null}
+              {data.workflow_instances.map((instance) => (
+                <article className="stakeholder-workflow-card" key={instance.id}>
+                  <div className="panel-head"><div><h3>{instance.workflow_name} <small>v{instance.workflow_version}</small></h3><p>{instance.workflow_code} · {instance.status}{instance.is_demo ? " · DEMO ONLY" : ""}</p></div></div>
+                  <p className="stakeholder-current-stage">Tahap saat ini: <strong>{instance.current_stage?.label ?? "Belum dipetakan"}</strong></p>
+                  <ol className="stakeholder-timeline">
+                    {instance.events.map((event) => (
+                      <li key={event.id}>
+                        <span className="stakeholder-timeline-dot" />
+                        <div><strong>{event.stage_label}</strong><p>{event.action}</p><time dateTime={event.created_at}>{formatDate(event.created_at, true)}</time></div>
+                      </li>
+                    ))}
+                  </ol>
+                  {!instance.events.length ? <p className="stakeholder-empty-inline">Belum ada event workflow.</p> : null}
+                </article>
+              ))}
+            </section>
+          ) : <EmptyState description="Progress ditampilkan setelah instance workflow terhubung." title="Belum ada progres implementasi" />}
+        </ResourcePanel>
+      ) : null}
+
+      {activeTab === "nda" ? (
+        <ResourcePanel state={ndas} label="Memuat NDA dan persetujuan" retry={retryNdas}>
+          {(data) => (
+            <section aria-labelledby="stakeholder-nda-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-nda-title">NDA & Persetujuan</h2><p>Dokumen dan keputusan yang tercatat</p></div></div>
+              {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
+                <article className="stakeholder-record-card" key={nda.id}>
+                  <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><span className={`status-chip stakeholder-badge stakeholder-badge-${nda.status}`}>{statusLabel(nda.status)}</span></div>
+                  <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div></dl>
+                  <h4>Persetujuan</h4>
+                  {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
+                </article>
+              ))}</div> : <EmptyState description="Belum ada NDA yang tercatat untuk stakeholder ini." title="Data NDA kosong" />}
+            </section>
+          )}
+        </ResourcePanel>
+      ) : null}
+
+      {activeTab === "assets" ? (
+        <ResourcePanel state={assets} label="Memuat aset whitelist" retry={retryAssets}>
+          {(data) => (
+            <section aria-labelledby="stakeholder-assets-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-assets-title">Aset Whitelist</h2><p>Inventaris aset; tidak mengubah firewall atau kontrol jaringan.</p></div></div>
+              {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th></tr></thead><tbody>{data.map((asset) => <tr key={asset.id}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small></td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
+            </section>
+          )}
+        </ResourcePanel>
+      ) : null}
+
+      {activeTab === "activities" ? (
+        <ResourcePanel state={activities} label="Memuat riwayat aktivitas" retry={retryActivities}>
+          {(data) => data.length ? (
+            <section aria-labelledby="stakeholder-activity-title" className="panel">
+              <div className="panel-head"><div><h2 id="stakeholder-activity-title">Riwayat Aktivitas</h2><p>Aktivitas sintetis ditandai DEMO ONLY.</p></div></div>
+              <ol className="stakeholder-timeline stakeholder-activity-timeline">{data.map((activity) => <li key={activity.id}><span className="stakeholder-timeline-dot" /><div><strong>{activity.category}</strong><p>{activity.description}{activity.is_demo ? " · DEMO ONLY" : ""}</p><time dateTime={activity.created_at}>{formatDate(activity.created_at, true)}{activity.actor_label ? ` · ${activity.actor_label}` : ""}</time></div></li>)}</ol>
+            </section>
+          ) : <EmptyState description="Belum ada aktivitas yang tercatat." title="Riwayat aktivitas kosong" />}
+        </ResourcePanel>
+      ) : null}
     </>
   );
 }

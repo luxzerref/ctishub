@@ -2,15 +2,13 @@ import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 
-export const stakeholderSortFields = [
-  "name",
-  "code",
-  "status",
-  "created_at",
-  "updated_at",
-] as const;
+export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
+export const stakeholderStatusFilters = ["active", "expired", "in_progress", "queued", "interested"] as const;
+export const ndaStatusFilters = ["active", "expired", "missing", "pending"] as const;
 
 export type StakeholderSortField = (typeof stakeholderSortFields)[number];
+export type StakeholderStatusFilter = (typeof stakeholderStatusFilters)[number];
+export type NdaStatusFilter = (typeof ndaStatusFilters)[number];
 export type SortOrder = "asc" | "desc";
 
 export type StakeholderListQuery = {
@@ -18,6 +16,9 @@ export type StakeholderListQuery = {
   pageSize: number;
   search: string;
   sectorId: string | null;
+  stakeholderStatus: StakeholderStatusFilter | null;
+  implementationStageId: string | null;
+  ndaStatus: NdaStatusFilter | null;
   sort: StakeholderSortField;
   order: SortOrder;
 };
@@ -50,6 +51,32 @@ export type StakeholderReadDto = {
   updated_at: string;
 };
 
+export type StakeholderListRowDto = StakeholderReadDto & {
+  pic_name: string | null;
+  submitted_at: string | null;
+  implemented_at: string | null;
+  implementation_stage: { id: string; code: string; label: string } | null;
+  nda_status: "active" | "expired" | "missing" | "pending" | null;
+  nda_access_restricted: boolean;
+  whitelist_asset_count: number | null;
+  ip_access_restricted: boolean;
+};
+
+export type StakeholderListResult = {
+  data: StakeholderListRowDto[];
+  meta: { page: number; page_size: number; total: number };
+  summary: {
+    total: number;
+    status_counts: Record<StakeholderStatusFilter, number>;
+    sectors: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
+  };
+  filters: {
+    sectors: Array<{ id: string; code: string; name: string }>;
+    workflow_stages: Array<{ id: string; code: string; label: string; workflow_name: string; version: string }>;
+  };
+  access: { nda: boolean; ip: boolean };
+};
+
 export type StakeholderProgressDto = {
   workflow_instances: Array<{
     id: string;
@@ -61,11 +88,67 @@ export type StakeholderProgressDto = {
     current_stage: { id: string; code: string; label: string; sort_order: number } | null;
     events: Array<{ id: string; action: string; stage_label: string; created_at: string }>;
   }>;
+  milestones: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    status: string;
+    due_at: string | null;
+    completed_at: string | null;
+    is_demo: boolean;
+  }>;
 };
 
-export type StakeholderListResult = {
-  data: StakeholderReadDto[];
-  meta: { page: number; page_size: number; total: number };
+export type StakeholderNdaDto = {
+  id: string;
+  nda_number: string;
+  signed_at: string | null;
+  effective_at: string | null;
+  expires_at: string | null;
+  status: "active" | "expired" | "pending";
+  owner_name: string | null;
+  document_reference: string | null;
+  is_demo: boolean;
+  approvals: Array<{ id: string; action: string; decision: string; comment: string | null; created_at: string }>;
+};
+
+export type StakeholderIpAssetDto = {
+  id: string;
+  ip_cidr: string | null;
+  domain_name: string | null;
+  label: string;
+  environment: string | null;
+  verified_at: string | null;
+  is_demo: boolean;
+  whitelist_status: "approved" | "pending" | "expired" | "not_requested";
+  valid_until: string | null;
+};
+
+export type StakeholderOverviewDto = StakeholderReadDto & {
+  description: string | null;
+  pic_name: string | null;
+  submitted_at: string | null;
+  implemented_at: string | null;
+  is_demo: boolean;
+  csirt: {
+    team_name: string;
+    status: string;
+    contact_name: string | null;
+    contact_email: string | null;
+    website: string | null;
+    last_verified_at: string | null;
+    is_demo: boolean;
+  } | null;
+  access: { csirt: boolean };
+};
+
+export type StakeholderActivityDto = {
+  id: string;
+  category: string;
+  description: string;
+  actor_label: string | null;
+  created_at: string;
+  is_demo: boolean;
 };
 
 export class StakeholderQueryError extends Error {
@@ -74,53 +157,66 @@ export class StakeholderQueryError extends Error {
   }
 }
 
+function readInteger(params: URLSearchParams, name: string, fallback: number, maximum: number): number {
+  const value = params.get(name);
+  if (value === null) return fallback;
+  if (!/^\d+$/.test(value)) throw new StakeholderQueryError(name);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) throw new StakeholderQueryError(name);
+  return parsed;
+}
+
+function readOpaqueId(params: URLSearchParams, name: string): string | null {
+  const value = params.get(name);
+  if (value !== null && !/^[A-Za-z0-9_-]{1,64}$/.test(value)) {
+    throw new StakeholderQueryError(name);
+  }
+  return value;
+}
+
+function readEnum<T extends readonly string[]>(
+  params: URLSearchParams,
+  name: string,
+  allowed: T,
+): T[number] | null {
+  const value = params.get(name);
+  if (value === null) return null;
+  if (!allowed.includes(value)) throw new StakeholderQueryError(name);
+  return value;
+}
+
 export function parseStakeholderListQuery(params: URLSearchParams): StakeholderListQuery {
-  const readInteger = (name: string, fallback: number, maximum: number) => {
-    const value = params.get(name);
-    if (value === null) {
-      return fallback;
-    }
-    if (!/^\d+$/.test(value)) {
-      throw new StakeholderQueryError(name);
-    }
-    const parsed = Number(value);
-    if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
-      throw new StakeholderQueryError(name);
-    }
-    return parsed;
-  };
+  const supportedParameters = new Set([
+    "page",
+    "page_size",
+    "search",
+    "sector_id",
+    "stakeholder_status",
+    "implementation_stage_id",
+    "nda_status",
+    "sort",
+    "order",
+  ]);
+  for (const key of params.keys()) {
+    if (!supportedParameters.has(key)) throw new StakeholderQueryError(key);
+  }
 
   const search = params.get("search") ?? "";
-  if (search.length > 160) {
-    throw new StakeholderQueryError("search");
-  }
-
-  const sectorId = params.get("sector_id");
-  if (sectorId !== null && !/^[A-Za-z0-9_-]{1,64}$/.test(sectorId)) {
-    throw new StakeholderQueryError("sector_id");
-  }
+  if (search.length > 160) throw new StakeholderQueryError("search");
 
   const sort = params.get("sort") ?? "name";
-  if (!(stakeholderSortFields as readonly string[]).includes(sort)) {
-    throw new StakeholderQueryError("sort");
-  }
-
+  if (!(stakeholderSortFields as readonly string[]).includes(sort)) throw new StakeholderQueryError("sort");
   const order = params.get("order") ?? "asc";
-  if (order !== "asc" && order !== "desc") {
-    throw new StakeholderQueryError("order");
-  }
-
-  for (const unsupported of ["stage_id", "implementation_year", "workflow_version_id"]) {
-    if (params.has(unsupported)) {
-      throw new StakeholderQueryError(unsupported);
-    }
-  }
+  if (order !== "asc" && order !== "desc") throw new StakeholderQueryError("order");
 
   return {
-    page: readInteger("page", 1, 1_000_000),
-    pageSize: readInteger("page_size", 20, 100),
+    page: readInteger(params, "page", 1, 1_000_000),
+    pageSize: readInteger(params, "page_size", 20, 100),
     search,
-    sectorId,
+    sectorId: readOpaqueId(params, "sector_id"),
+    stakeholderStatus: readEnum(params, "stakeholder_status", stakeholderStatusFilters),
+    implementationStageId: readOpaqueId(params, "implementation_stage_id"),
+    ndaStatus: readEnum(params, "nda_status", ndaStatusFilters),
     sort: sort as StakeholderSortField,
     order,
   };
@@ -141,34 +237,84 @@ export function toStakeholderReadDto(record: StakeholderReadRecord): Stakeholder
   };
 }
 
-function buildWhere(query: StakeholderListQuery): Prisma.StakeholderWhereInput {
+function currentNdaWhere(now: Date): Prisma.StakeholderNdaWhereInput {
   return {
+    AND: [
+      { OR: [{ effectiveAt: null }, { effectiveAt: { lte: now } }] },
+      { OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] },
+    ],
+  };
+}
+
+function buildWhere(
+  query: StakeholderListQuery,
+  now: Date,
+  access: { ip: boolean },
+): Prisma.StakeholderWhereInput {
+  const where: Prisma.StakeholderWhereInput = {
+    archivedAt: null,
     ...(query.sectorId ? { sectorId: query.sectorId } : {}),
+    ...(query.stakeholderStatus ? { status: query.stakeholderStatus } : {}),
+    ...(query.implementationStageId
+      ? { workflowInstances: { some: { status: "active", currentStageId: query.implementationStageId } } }
+      : {}),
     ...(query.search
       ? {
           OR: [
             { name: { contains: query.search, mode: "insensitive" } },
             { code: { contains: query.search, mode: "insensitive" } },
             { legalName: { contains: query.search, mode: "insensitive" } },
+            { website: { contains: query.search, mode: "insensitive" } },
+            { picName: { contains: query.search, mode: "insensitive" } },
+            ...(access.ip
+              ? [{ ipAssets: { some: { domainName: { contains: query.search, mode: "insensitive" as const } } } }]
+              : []),
           ],
         }
       : {}),
   };
+
+  if (query.ndaStatus === "missing") {
+    where.ndas = { none: {} };
+  } else if (query.ndaStatus === "active") {
+    where.ndas = { some: currentNdaWhere(now) };
+  } else if (query.ndaStatus === "expired") {
+    where.ndas = {
+      some: { expiresAt: { lt: now } },
+      none: currentNdaWhere(now),
+    };
+  } else if (query.ndaStatus === "pending") {
+    where.ndas = { some: { effectiveAt: { gt: now } } };
+  }
+  return where;
 }
 
 function buildOrderBy(query: StakeholderListQuery): Prisma.StakeholderOrderByWithRelationInput[] {
-  const prismaField = query.sort === "created_at"
-    ? "createdAt"
-    : query.sort === "updated_at"
-      ? "updatedAt"
-      : query.sort;
+  const prismaField = query.sort === "created_at" ? "createdAt" : query.sort === "updated_at" ? "updatedAt" : query.sort;
   return [{ [prismaField]: query.order }, { id: "asc" }];
 }
 
-export async function listStakeholders(query: StakeholderListQuery): Promise<StakeholderListResult> {
-  const where = buildWhere(query);
+function calculateNdaStatus(
+  ndas: Array<{ effectiveAt: Date | null; expiresAt: Date | null }>,
+  now: Date,
+): "active" | "expired" | "missing" | "pending" {
+  if (!ndas.length) return "missing";
+  if (ndas.some(({ effectiveAt, expiresAt }) => (!effectiveAt || effectiveAt <= now) && (!expiresAt || expiresAt >= now))) {
+    return "active";
+  }
+  if (ndas.some(({ effectiveAt }) => effectiveAt && effectiveAt > now)) return "pending";
+  return "expired";
+}
+
+export async function listStakeholders(
+  query: StakeholderListQuery,
+  access: { nda: boolean; ip: boolean },
+): Promise<StakeholderListResult> {
+  const now = new Date();
+  const where = buildWhere(query, now, access);
+  const statusSummaryWhere = buildWhere({ ...query, stakeholderStatus: null }, now, access);
   const skip = (query.page - 1) * query.pageSize;
-  const [records, total] = await prisma.$transaction([
+  const [records, total, statusGroups, sectorGroups, sectors, workflowDefinitions] = await prisma.$transaction([
     prisma.stakeholder.findMany({
       where,
       select: {
@@ -181,24 +327,118 @@ export async function listStakeholders(query: StakeholderListQuery): Promise<Sta
         status: true,
         createdAt: true,
         updatedAt: true,
+        picName: true,
+        submittedAt: true,
+        implementedAt: true,
         sector: { select: { id: true, code: true, name: true } },
+        workflowInstances: {
+          where: { status: "active" },
+          orderBy: { updatedAt: "desc" },
+          take: 1,
+          select: { currentStage: { select: { id: true, code: true, name: true } } },
+        },
+        ...(access.nda ? { ndas: { select: { effectiveAt: true, expiresAt: true } } } : {}),
+        ...(access.ip ? { ipAssets: { select: { id: true } } } : {}),
       },
       orderBy: buildOrderBy(query),
       skip,
       take: query.pageSize,
     }),
     prisma.stakeholder.count({ where }),
+    prisma.stakeholder.groupBy({
+      by: ["status"],
+      where: statusSummaryWhere,
+      orderBy: { status: "asc" },
+      _count: { _all: true },
+    }),
+    prisma.stakeholder.groupBy({
+      by: ["sectorId"],
+      where,
+      orderBy: { sectorId: "asc" },
+      _count: { _all: true },
+    }),
+    prisma.sector.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, code: true, name: true },
+    }),
+    prisma.workflowDefinition.findMany({
+      where: { isActive: true },
+      orderBy: { code: "asc" },
+      select: {
+        name: true,
+        versions: {
+          where: { isPublished: true },
+          orderBy: { updatedAt: "desc" },
+          take: 1,
+          select: { version: true, stages: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } },
+        },
+      },
+    }),
   ]);
 
+  const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
+  const statusCounts = Object.fromEntries(
+    stakeholderStatusFilters.map((status) => {
+      const count = statusGroups.find((group) => group.status === status)?._count;
+      return [status, count && typeof count === "object" && "_all" in count ? count._all ?? 0 : 0];
+    }),
+  ) as Record<StakeholderStatusFilter, number>;
+  const stageOptions = workflowDefinitions.flatMap((definition) =>
+    definition.versions.flatMap((version) =>
+      version.stages.map((stage) => ({
+        id: stage.id,
+        code: stage.code,
+        label: stage.name,
+        workflow_name: definition.name,
+        version: version.version,
+      })),
+    ),
+  );
+
   return {
-    data: records.map(toStakeholderReadDto),
+    data: records.map((record) => {
+      const base = toStakeholderReadDto(record);
+      const currentStage = record.workflowInstances[0]?.currentStage ?? null;
+      return {
+        ...base,
+        pic_name: record.picName,
+        submitted_at: record.submittedAt?.toISOString() ?? null,
+        implemented_at: record.implementedAt?.toISOString() ?? null,
+        implementation_stage: currentStage
+          ? { id: currentStage.id, code: currentStage.code, label: currentStage.name }
+          : null,
+        nda_status: access.nda ? calculateNdaStatus(record.ndas, now) : null,
+        nda_access_restricted: !access.nda,
+        whitelist_asset_count: access.ip ? record.ipAssets.length : null,
+        ip_access_restricted: !access.ip,
+      };
+    }),
     meta: { page: query.page, page_size: query.pageSize, total },
+    summary: {
+      total,
+      status_counts: statusCounts,
+      sectors: sectorGroups.map(({ sectorId, _count }) => {
+        const sector = sectorId ? sectorById.get(sectorId) : undefined;
+        return {
+          sector_id: sectorId,
+          sector_code: sector?.code ?? "UNASSIGNED",
+          sector_name: sector?.name ?? "Belum ditetapkan",
+          count: _count && typeof _count === "object" && "_all" in _count ? _count._all ?? 0 : 0,
+        };
+      }).sort((left, right) => right.count - left.count || left.sector_name.localeCompare(right.sector_name)),
+    },
+    filters: {
+      sectors,
+      workflow_stages: stageOptions,
+    },
+    access,
   };
 }
 
 export async function getStakeholderById(id: string): Promise<StakeholderReadDto | null> {
-  const record = await prisma.stakeholder.findUnique({
-    where: { id },
+  const record = await prisma.stakeholder.findFirst({
+    where: { id, archivedAt: null },
     select: {
       id: true,
       code: true,
@@ -215,14 +455,67 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
   return record ? toStakeholderReadDto(record) : null;
 }
 
+export async function getStakeholderOverview(id: string, access: { csirt: boolean }): Promise<StakeholderOverviewDto | null> {
+  const record = await prisma.stakeholder.findFirst({
+    where: { id, archivedAt: null },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      legalName: true,
+      stakeholderType: true,
+      sectorId: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+      picName: true,
+      submittedAt: true,
+      implementedAt: true,
+      isDemo: true,
+      sector: { select: { id: true, code: true, name: true } },
+      ...(access.csirt ? {
+        csirt: {
+          select: {
+            teamName: true,
+            status: true,
+            contactName: true,
+            contactEmail: true,
+            website: true,
+            lastVerifiedAt: true,
+            isDemo: true,
+          },
+        },
+      } : {}),
+    },
+  });
+  if (!record) return null;
+
+  return {
+    ...toStakeholderReadDto(record),
+    description: null,
+    pic_name: record.picName,
+    submitted_at: record.submittedAt?.toISOString() ?? null,
+    implemented_at: record.implementedAt?.toISOString() ?? null,
+    is_demo: record.isDemo,
+    csirt: access.csirt && record.csirt ? {
+      team_name: record.csirt.teamName,
+      status: record.csirt.status,
+      contact_name: record.csirt.contactName,
+      contact_email: record.csirt.contactEmail,
+      website: record.csirt.website,
+      last_verified_at: record.csirt.lastVerifiedAt?.toISOString() ?? null,
+      is_demo: record.csirt.isDemo,
+    } : null,
+    access,
+  };
+}
+
 export async function getStakeholderProgress(id: string): Promise<StakeholderProgressDto | null> {
-  const stakeholder = await prisma.stakeholder.findUnique({
-    where: { id },
+  const stakeholder = await prisma.stakeholder.findFirst({
+    where: { id, archivedAt: null },
     select: { id: true },
   });
-  if (!stakeholder) {
-    return null;
-  }
+  if (!stakeholder) return null;
 
   const instances = await prisma.stakeholderWorkflowInstance.findMany({
     where: { stakeholderId: id },
@@ -242,14 +535,15 @@ export async function getStakeholderProgress(id: string): Promise<StakeholderPro
       stageEvents: {
         orderBy: { createdAt: "desc" },
         take: 50,
-        select: {
-          id: true,
-          action: true,
-          createdAt: true,
-          stage: { select: { name: true } },
-        },
+        select: { id: true, action: true, createdAt: true, stage: { select: { name: true } } },
       },
     },
+  });
+
+  const milestones = await prisma.stakeholderMilestone.findMany({
+    where: { stakeholderId: id },
+    orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+    select: { id: true, title: true, description: true, status: true, dueAt: true, completedAt: true, isDemo: true },
   });
 
   return {
@@ -259,30 +553,100 @@ export async function getStakeholderProgress(id: string): Promise<StakeholderPro
       workflow_code: instance.workflowVersion.workflowDefinition.code,
       workflow_name: instance.workflowVersion.workflowDefinition.name,
       workflow_version: instance.workflowVersion.version,
-      is_demo:
-        instance.workflowVersion.workflowDefinition.code.startsWith("DEMO-") ||
+      is_demo: instance.workflowVersion.workflowDefinition.code.startsWith("DEMO-") ||
         instance.workflowVersion.name?.includes("DEMO ONLY") === true ||
         instance.workflowVersion.description?.includes("Synthetic") === true,
       current_stage: instance.currentStage
-        ? {
-            id: instance.currentStage.id,
-            code: instance.currentStage.code,
-            label: instance.currentStage.name,
-            sort_order: instance.currentStage.sortOrder,
-          }
+        ? { id: instance.currentStage.id, code: instance.currentStage.code, label: instance.currentStage.name, sort_order: instance.currentStage.sortOrder }
         : null,
       events: instance.stageEvents.map((event) => ({
-        id: event.id,
-        action: event.action,
-        stage_label: event.stage.name,
-        created_at: event.createdAt.toISOString(),
+        id: event.id, action: event.action, stage_label: event.stage.name, created_at: event.createdAt.toISOString(),
       })),
+    })),
+    milestones: milestones.map((milestone) => ({
+      id: milestone.id, title: milestone.title, description: milestone.description, status: milestone.status,
+      due_at: milestone.dueAt?.toISOString() ?? null, completed_at: milestone.completedAt?.toISOString() ?? null,
+      is_demo: milestone.isDemo,
     })),
   };
 }
 
+export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[] | null> {
+  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  if (!exists) return null;
+  const now = new Date();
+  const ndas = await prisma.stakeholderNda.findMany({
+    where: { stakeholderId: id },
+    orderBy: [{ expiresAt: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true,
+      documentReference: true, isDemo: true,
+      approvals: { orderBy: { createdAt: "desc" }, select: { id: true, action: true, decision: true, comment: true, createdAt: true } },
+    },
+  });
+  return ndas.map((nda) => ({
+    id: nda.id, nda_number: nda.ndaNumber, signed_at: nda.signedAt?.toISOString() ?? null,
+    effective_at: nda.effectiveAt?.toISOString() ?? null, expires_at: nda.expiresAt?.toISOString() ?? null,
+    status: nda.effectiveAt && nda.effectiveAt > now ? "pending" : nda.expiresAt && nda.expiresAt < now ? "expired" : "active",
+    owner_name: nda.ownerName, document_reference: nda.documentReference, is_demo: nda.isDemo,
+    approvals: nda.approvals.map((approval) => ({
+      id: approval.id, action: approval.action, decision: approval.decision, comment: approval.comment,
+      created_at: approval.createdAt.toISOString(),
+    })),
+  }));
+}
+
+export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpAssetDto[] | null> {
+  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  if (!exists) return null;
+  const now = new Date();
+  const assets = await prisma.stakeholderIpAsset.findMany({
+    where: { stakeholderId: id },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, ipCidr: true, domainName: true, label: true, environment: true, verifiedAt: true, isDemo: true,
+      requests: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, validUntil: true } },
+    },
+  });
+  return assets.map((asset) => {
+    const latest = asset.requests[0];
+    const whitelistStatus = latest
+      ? latest.status === "approved" && latest.validUntil && latest.validUntil < now
+        ? "expired"
+        : latest.status === "approved" ? "approved" : latest.status === "pending" ? "pending" : "expired"
+      : "not_requested";
+    return {
+      id: asset.id,
+      ip_cidr: asset.ipCidr,
+      domain_name: asset.domainName,
+      label: asset.label,
+      environment: asset.environment,
+      verified_at: asset.verifiedAt?.toISOString() ?? null,
+      is_demo: asset.isDemo,
+      whitelist_status: whitelistStatus,
+      valid_until: latest?.validUntil?.toISOString() ?? null,
+    };
+  });
+}
+
+export async function getStakeholderActivities(id: string): Promise<StakeholderActivityDto[] | null> {
+  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  if (!exists) return null;
+  const activities = await prisma.stakeholderActivity.findMany({
+    where: { stakeholderId: id },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, category: true, description: true, actorLabel: true, createdAt: true, isDemo: true },
+  });
+  return activities.map((activity) => ({
+    id: activity.id, category: activity.category, description: activity.description,
+    actor_label: activity.actorLabel, created_at: activity.createdAt.toISOString(), is_demo: activity.isDemo,
+  }));
+}
+
 export async function listStakeholderSectors(): Promise<Array<{ id: string; code: string; name: string }>> {
   return prisma.sector.findMany({
+    where: { isActive: true },
     orderBy: { name: "asc" },
     select: { id: true, code: true, name: true },
   });

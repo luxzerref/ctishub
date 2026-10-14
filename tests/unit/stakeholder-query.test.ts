@@ -15,6 +15,9 @@ describe("Stakeholder list query validation", () => {
       pageSize: 10,
       search: "example",
       sectorId: "clx123",
+      stakeholderStatus: null,
+      implementationStageId: null,
+      ndaStatus: null,
       sort: "updated_at",
       order: "desc",
     });

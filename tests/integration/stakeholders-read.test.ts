@@ -41,17 +41,36 @@ describe("Stakeholder read queries", () => {
     });
     sectorId = sector.id;
 
-    for (const suffix of ["zulu", "alpha", "mike"]) {
+    for (const [index, suffix] of ["zulu", "alpha", "mike"].entries()) {
       const stakeholder = await prisma.stakeholder.create({
         data: {
           code: `${namespace}_${suffix}`,
           name: `${namespace} ${suffix}`,
           sectorId,
+          status: ["active", "expired", "in_progress"][index]!,
+          ...(suffix === "zulu" ? { picName: `${namespace} Synthetic PIC` } : {}),
         },
         select: { id: true },
       });
       stakeholderIds.push(stakeholder.id);
     }
+
+    await prisma.stakeholderNda.create({
+      data: {
+        stakeholderId: stakeholderIds[0]!,
+        ndaNumber: `${namespace}_NDA`,
+        effectiveAt: new Date("2025-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
+      },
+    });
+    await prisma.stakeholderIpAsset.create({
+      data: {
+        stakeholderId: stakeholderIds[0]!,
+        ipCidr: "192.0.2.140/32",
+        domainName: `service-${namespace}.example.com`,
+        label: "Synthetic integration asset",
+      },
+    });
 
     const unassigned = await prisma.stakeholder.create({
       data: { code: `${namespace}_unassigned`, name: `${namespace} unassigned` },
@@ -82,6 +101,7 @@ describe("Stakeholder read queries", () => {
       parseStakeholderListQuery(
         new URLSearchParams(`search=${namespace}&sector_id=${sectorId}&sort=name&order=asc&page_size=2`),
       ),
+      { nda: false, ip: false },
     );
     expect(result.meta).toEqual({ page: 1, page_size: 2, total: 3 });
     expect(result.data.map(({ name }) => name)).toEqual([`${namespace} alpha`, `${namespace} mike`]);
@@ -96,6 +116,7 @@ describe("Stakeholder read queries", () => {
           `search=${namespace}&sector_id=${sectorId}&sort=name&order=asc&page=2&page_size=2`,
         ),
       ),
+      { nda: false, ip: false },
     );
     expect(nextPage.meta.total).toBe(3);
     expect(nextPage.data.map(({ name }) => name)).toEqual([`${namespace} zulu`]);
@@ -117,7 +138,47 @@ describe("Stakeholder read queries", () => {
       parseStakeholderListQuery(
         new URLSearchParams(`search=${namespace}_no_match&page=1&page_size=20`),
       ),
+      { nda: false, ip: false },
     );
-    expect(result).toEqual({ data: [], meta: { page: 1, page_size: 20, total: 0 } });
+    expect(result).toMatchObject({
+      data: [],
+      meta: { page: 1, page_size: 20, total: 0 },
+      summary: { total: 0 },
+      access: { nda: false, ip: false },
+    });
+  });
+
+  it("searches PIC and domain fields and filters status and NDA metadata", async () => {
+    const byPic = await listStakeholders(
+      parseStakeholderListQuery(new URLSearchParams(`search=${namespace}%20Synthetic%20PIC`)),
+      { nda: true, ip: true },
+    );
+    expect(byPic.data.map(({ id }) => id)).toEqual([stakeholderIds[0]]);
+    expect(byPic.data[0]?.whitelist_asset_count).toBe(1);
+
+    const byDomain = await listStakeholders(
+      parseStakeholderListQuery(new URLSearchParams(`search=service-${namespace}.example.com`)),
+      { nda: true, ip: true },
+    );
+    expect(byDomain.data.map(({ id }) => id)).toEqual([stakeholderIds[0]]);
+
+    const domainWithoutPermission = await listStakeholders(
+      parseStakeholderListQuery(new URLSearchParams(`search=service-${namespace}.example.com`)),
+      { nda: false, ip: false },
+    );
+    expect(domainWithoutPermission.data).toEqual([]);
+
+    const byStatus = await listStakeholders(
+      parseStakeholderListQuery(new URLSearchParams(`search=${namespace}&stakeholder_status=expired`)),
+      { nda: false, ip: false },
+    );
+    expect(byStatus.data.map(({ id }) => id)).toEqual([stakeholderIds[1]]);
+    expect(byStatus.summary.status_counts).toMatchObject({ active: 2, expired: 1, in_progress: 1 });
+
+    const byNda = await listStakeholders(
+      parseStakeholderListQuery(new URLSearchParams(`search=${namespace}&nda_status=active`)),
+      { nda: true, ip: false },
+    );
+    expect(byNda.data.map(({ id }) => id)).toEqual([stakeholderIds[0]]);
   });
 });

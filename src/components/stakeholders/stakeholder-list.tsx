@@ -6,19 +6,44 @@ import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
-import type { StakeholderListResult, StakeholderSortField } from "@/modules/stakeholders/read";
+import type {
+  NdaStatusFilter,
+  StakeholderListResult,
+  StakeholderSortField,
+  StakeholderStatusFilter,
+} from "@/modules/stakeholders/read";
 
-type SectorOption = { id: string; code: string; name: string };
-type SectorResponse = { data: SectorOption[] };
+type SectorResponse = { data: Array<{ id: string; code: string; name: string }> };
 
 const pageSize = 20;
+const statusLabels: Record<StakeholderStatusFilter, string> = {
+  active: "Aktif",
+  expired: "Kadaluwarsa",
+  in_progress: "Proses",
+  queued: "Antrian",
+  interested: "Minat",
+};
+const ndaLabels: Record<NdaStatusFilter, string> = {
+  active: "Aktif",
+  expired: "Kadaluwarsa",
+  missing: "Belum ada",
+  pending: "Proses",
+};
+
+function formatDate(value: string | null): string {
+  return value
+    ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(value))
+    : "—";
+}
 
 export function StakeholderList() {
   const [result, setResult] = useState<StakeholderListResult | null>(null);
-  const [sectors, setSectors] = useState<SectorOption[]>([]);
+  const [sectors, setSectors] = useState<SectorResponse["data"]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [sectorId, setSectorId] = useState("");
+  const [status, setStatus] = useState("");
+  const [ndaStatus, setNdaStatus] = useState("");
   const [sort, setSort] = useState<StakeholderSortField>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -46,14 +71,15 @@ export function StakeholderList() {
       });
       if (search) query.set("search", search);
       if (sectorId) query.set("sector_id", sectorId);
+      if (status) query.set("stakeholder_status", status);
+      if (ndaStatus) query.set("nda_status", ndaStatus);
 
       const [stakeholderResponse, sectorResponse] = await Promise.all([
         fetch(`/api/v1/stakeholders?${query.toString()}`, { signal, cache: "no-store" }),
         fetch("/api/v1/stakeholders/sectors", { signal, cache: "no-store" }),
       ]);
-      if (!stakeholderResponse.ok || !sectorResponse.ok) {
-        throw new Error("Stakeholder data request failed.");
-      }
+      if (!stakeholderResponse.ok || !sectorResponse.ok) throw new Error("Stakeholder data request failed.");
+
       const [stakeholders, sectorData] = await Promise.all([
         stakeholderResponse.json() as Promise<StakeholderListResult>,
         sectorResponse.json() as Promise<SectorResponse>,
@@ -63,15 +89,11 @@ export function StakeholderList() {
         setSectors(sectorData.data);
       }
     } catch {
-      if (!signal.aborted) {
-        setError(true);
-      }
+      if (!signal.aborted) setError(true);
     } finally {
-      if (!signal.aborted) {
-        setLoading(false);
-      }
+      if (!signal.aborted) setLoading(false);
     }
-  }, [order, page, search, sectorId, sort]);
+  }, [ndaStatus, order, page, search, sectorId, sort, status]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,75 +103,115 @@ export function StakeholderList() {
 
   const totalPages = result ? Math.max(1, Math.ceil(result.meta.total / pageSize)) : 1;
   const setSortField = (field: StakeholderSortField) => {
-    if (sort === field) {
-      setOrder((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
+    if (sort === field) setOrder((current) => (current === "asc" ? "desc" : "asc"));
+    else {
       setSort(field);
       setOrder("asc");
     }
     setPage(1);
   };
+  const resetFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setSectorId("");
+    setStatus("");
+    setNdaStatus("");
+    setPage(1);
+  };
+  const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus);
+  const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
 
   return (
     <>
+      {result ? (
+        <section aria-label="Ringkasan stakeholder" className="stakeholder-summary">
+          <article className="stakeholder-total-card">
+            <span className="stakeholder-summary-eyebrow">DIREKTORI CTIS</span>
+            <h2>Jumlah Stakeholder</h2>
+            <strong>{result.summary.total}</strong>
+            <span>entitas terdaftar</span>
+          </article>
+          <div aria-label="Jumlah berdasarkan status" className="stakeholder-status-cards">
+            {(["active", "expired", "in_progress", "queued"] as const).map((key) => (
+              <article className={`stakeholder-mini-card stakeholder-status-${key}`} key={key}>
+                <span>{statusLabels[key]}</span>
+                <strong>{count(key)}</strong>
+              </article>
+            ))}
+          </div>
+          <section aria-labelledby="stakeholder-sector-chart-title" className="panel stakeholder-sector-chart">
+            <div className="panel-head">
+              <div>
+                <h2 id="stakeholder-sector-chart-title">Jumlah Stakeholder pada Sektor</h2>
+                <p>Distribusi berdasarkan sektor pada tabel</p>
+              </div>
+            </div>
+            <ul className="stakeholder-sector-bars">
+              {result.summary.sectors.map((sector) => {
+                const max = Math.max(1, ...result.summary.sectors.map((item) => item.count));
+                return (
+                  <li key={sector.sector_id ?? sector.sector_code}>
+                    <span title={sector.sector_name}>{sector.sector_name}</span>
+                    <span aria-hidden="true" className="stakeholder-sector-track">
+                      <i style={{ width: `${Math.max(3, (sector.count / max) * 100)}%` }} />
+                    </span>
+                    <strong>{sector.count}</strong>
+                  </li>
+                );
+              })}
+              {result.summary.sectors.length === 0 ? <li className="text-muted">Belum ada data sektor</li> : null}
+            </ul>
+          </section>
+        </section>
+      ) : null}
+
       <section aria-label="Filter daftar stakeholder" className="page-tools stakeholder-tools">
-        <label className="search-field">
-          <span className="visually-hidden">Cari nama atau kode stakeholder</span>
+        <label className="search-field stakeholder-search">
+          <span className="visually-hidden">Cari stakeholder, domain, atau PIC</span>
           <input
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Cari nama atau kode stakeholder"
+            placeholder="Cari stakeholder, domain, atau PIC"
             type="search"
             value={searchInput}
           />
         </label>
         <label className="stakeholder-sector-filter">
           <span className="visually-hidden">Filter sektor</span>
-          <select
-            className="pill-select"
-            onChange={(event) => {
-              setSectorId(event.target.value);
-              setPage(1);
-            }}
-            value={sectorId}
-          >
+          <select className="pill-select" onChange={(event) => { setSectorId(event.target.value); setPage(1); }} value={sectorId}>
             <option value="">Semua sektor</option>
-            {sectors.map((sector) => (
-              <option key={sector.id} value={sector.id}>
-                {sector.name}
-              </option>
-            ))}
+            {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
         </label>
-        {(searchInput || sectorId) && (
-          <button
-            className="action-button secondary"
-            onClick={() => {
-              setSearchInput("");
-              setSearch("");
-              setSectorId("");
-              setPage(1);
-            }}
-            type="button"
+        <label className="stakeholder-filter">
+          <span className="visually-hidden">Filter status stakeholder</span>
+          <select className="pill-select" onChange={(event) => { setStatus(event.target.value); setPage(1); }} value={status}>
+            <option value="">Semua status</option>
+            {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label className="stakeholder-filter">
+          <span className="visually-hidden">Filter status NDA</span>
+          <select
+            className="pill-select"
+            disabled={Boolean(result && !result.access.nda)}
+            onChange={(event) => { setNdaStatus(event.target.value); setPage(1); }}
+            title={result && !result.access.nda ? "Memerlukan permission stakeholder-nda:read" : undefined}
+            value={ndaStatus}
           >
-            Reset filter
-          </button>
-        )}
+            <option value="">{result && !result.access.nda ? "NDA terbatas" : "Semua NDA"}</option>
+            {result?.access.nda ? Object.entries(ndaLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>) : null}
+          </select>
+        </label>
+        {hasFilters ? <button className="action-button secondary" onClick={resetFilters} type="button">Reset filter</button> : null}
       </section>
 
       {loading ? <LoadingState label="Memuat daftar stakeholder" lines={5} /> : null}
       {error ? (
-        <ErrorState
-          description="Daftar stakeholder tidak dapat dimuat. Silakan coba kembali."
-          onRetry={() => setRetry((current) => current + 1)}
-        />
+        <ErrorState description="Daftar stakeholder tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} />
       ) : null}
       {!loading && !error && result?.data.length === 0 ? (
         <EmptyState
-          description={
-            search || sectorId
-              ? "Tidak ada stakeholder yang cocok dengan pencarian atau filter."
-              : "Belum ada data stakeholder yang tersedia."
-          }
+          description={hasFilters ? "Tidak ada stakeholder yang cocok dengan pencarian atau filter." : "Belum ada data stakeholder yang tersedia."}
           title="Stakeholder tidak ditemukan"
         />
       ) : null}
@@ -157,10 +219,7 @@ export function StakeholderList() {
       {!loading && !error && result && result.data.length > 0 ? (
         <section aria-labelledby="stakeholder-table-title" className="panel stakeholder-panel">
           <div className="panel-head">
-            <div>
-              <h2 id="stakeholder-table-title">DAFTAR STAKEHOLDER</h2>
-              <p>{result.meta.total} data sesuai filter</p>
-            </div>
+            <div><h2 id="stakeholder-table-title">DAFTAR STAKEHOLDER</h2><p>{result.meta.total} data sesuai filter</p></div>
           </div>
           <div className="table-wrap">
             <table className="data-table stakeholder-table">
@@ -168,33 +227,19 @@ export function StakeholderList() {
                 <tr>
                   <th scope="col">#</th>
                   <th aria-sort={sort === "name" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
-                    <button className="table-sort" onClick={() => setSortField("name")} type="button">
-                      Stakeholder
-                    </button>
-                  </th>
-                  <th
-                    aria-sort={sort === "code" ? (order === "asc" ? "ascending" : "descending") : "none"}
-                    scope="col"
-                  >
-                    <button className="table-sort" onClick={() => setSortField("code")} type="button">
-                      Kode
-                    </button>
+                    <button className="table-sort" onClick={() => setSortField("name")} type="button">Stakeholder</button>
                   </th>
                   <th scope="col">Sektor</th>
-                  <th scope="col">Tipe</th>
+                  <th scope="col">PIC</th>
+                  <th scope="col">Aset Whitelist</th>
+                  <th aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
+                    <button className="table-sort" onClick={() => setSortField("created_at")} type="button">Pengajuan</button>
+                  </th>
+                  <th scope="col">Mulai implementasi</th>
                   <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
-                    <button className="table-sort" onClick={() => setSortField("status")} type="button">
-                      Status
-                    </button>
+                    <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
                   </th>
-                  <th
-                    aria-sort={sort === "updated_at" ? (order === "asc" ? "ascending" : "descending") : "none"}
-                    scope="col"
-                  >
-                    <button className="table-sort" onClick={() => setSortField("updated_at")} type="button">
-                      Diperbarui
-                    </button>
-                  </th>
+                  <th scope="col">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,38 +248,25 @@ export function StakeholderList() {
                     <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
                     <td className="td-primary">
                       <Link href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>{stakeholder.name}</Link>
+                      <small className="stakeholder-code">{stakeholder.stakeholder_code}</small>
                     </td>
-                    <td>{stakeholder.stakeholder_code}</td>
                     <td>{stakeholder.sector?.name ?? <span className="text-muted">Belum ditetapkan</span>}</td>
-                    <td>{stakeholder.stakeholder_type ?? <span className="text-muted">—</span>}</td>
-                    <td><span className="status-chip">{stakeholder.status}</span></td>
-                    <td>{new Date(stakeholder.updated_at).toLocaleDateString("id-ID")}</td>
+                    <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td>
+                    <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td>
+                    <td>{formatDate(stakeholder.submitted_at)}</td>
+                    <td>{formatDate(stakeholder.implemented_at)}</td>
+                    <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td>
+                    <td><Link className="stakeholder-view-action" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>Lihat</Link></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <nav aria-label="Halaman daftar stakeholder" className="stakeholder-pagination">
-            <span>
-              Halaman {page} dari {totalPages}
-            </span>
+            <span>Halaman {page} dari {totalPages}</span>
             <div>
-              <button
-                className="tiny-button"
-                disabled={page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                type="button"
-              >
-                Sebelumnya
-              </button>
-              <button
-                className="tiny-button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                type="button"
-              >
-                Berikutnya
-              </button>
+              <button className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">Sebelumnya</button>
+              <button className="tiny-button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} type="button">Berikutnya</button>
             </div>
           </nav>
         </section>

@@ -8,23 +8,25 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  fullName  String
-  displayName String?
-  avatarUrl String?
-  isActive  Boolean  @default(true)
-  passwordHash  String?
+  id             String   @id @default(cuid())
+  email          String   @unique
+  fullName       String
+  displayName    String?
+  avatarUrl      String?
+  isActive       Boolean  @default(true)
+  passwordHash   String?
   sessionVersion Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
 
-  roles                   UserRole[]
-  createdStakeholders     Stakeholder[]               @relation("StakeholderCreatedBy")
-  createdMilestones       StakeholderMilestone[]      @relation("StakeholderMilestoneCreatedBy")
-  workflowInstances       StakeholderWorkflowInstance[] @relation("StakeholderWorkflowInstanceCreatedBy")
-  stageEvents             StakeholderStageEvent[]     @relation("StakeholderStageEventActor")
-  auditLogs               AuditLog[]                  @relation("AuditLogActor")
+  roles               UserRole[]
+  createdStakeholders Stakeholder[]                 @relation("StakeholderCreatedBy")
+  createdMilestones   StakeholderMilestone[]        @relation("StakeholderMilestoneCreatedBy")
+  workflowInstances   StakeholderWorkflowInstance[] @relation("StakeholderWorkflowInstanceCreatedBy")
+  stageEvents         StakeholderStageEvent[]       @relation("StakeholderStageEventActor")
+  auditLogs           AuditLog[]                    @relation("AuditLogActor")
+  ndaApprovals        StakeholderNdaApproval[]      @relation("StakeholderNdaApprovalReviewer")
+  whitelistRequests   StakeholderWhitelistRequest[] @relation("StakeholderWhitelistReviewer")
 
   @@map("users")
 }
@@ -38,7 +40,7 @@ model Role {
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 
-  users      UserRole[]
+  users       UserRole[]
   permissions RolePermission[]
 
   @@map("roles")
@@ -98,26 +100,35 @@ model Sector {
 }
 
 model Stakeholder {
-  id              String   @id @default(cuid())
-  code            String   @unique
+  id              String    @id @default(cuid())
+  code            String    @unique
   name            String
   legalName       String?
-  stakeholderType String?  @default("organization")
+  stakeholderType String?   @default("organization")
   sectorId        String?
   primaryContact  String?
   email           String?
   phone           String?
   website         String?
-  status          String   @default("active")
+  status          String    @default("active")
   notes           String?
+  picName         String?
+  isDemo          Boolean   @default(false)
+  submittedAt     DateTime? @db.Date
+  implementedAt   DateTime? @db.Date
+  archivedAt      DateTime? @db.Timestamptz(6)
   createdById     String?
-  createdAt       DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
 
-  sector             Sector?                     @relation(fields: [sectorId], references: [id])
-  createdBy          User?                       @relation("StakeholderCreatedBy", fields: [createdById], references: [id])
-  milestones         StakeholderMilestone[]
-  workflowInstances  StakeholderWorkflowInstance[]
+  sector            Sector?                       @relation(fields: [sectorId], references: [id])
+  createdBy         User?                         @relation("StakeholderCreatedBy", fields: [createdById], references: [id])
+  milestones        StakeholderMilestone[]
+  workflowInstances StakeholderWorkflowInstance[]
+  ndas              StakeholderNda[]
+  ipAssets          StakeholderIpAsset[]
+  csirt             StakeholderCsirt?
+  activities        StakeholderActivity[]
 
   @@map("stakeholders")
 }
@@ -128,6 +139,7 @@ model StakeholderMilestone {
   title         String
   description   String?
   status        String    @default("planned")
+  isDemo        Boolean   @default(false)
   dueAt         DateTime? @db.Timestamptz(6)
   completedAt   DateTime? @db.Timestamptz(6)
   createdById   String?
@@ -138,6 +150,131 @@ model StakeholderMilestone {
   createdBy   User?       @relation("StakeholderMilestoneCreatedBy", fields: [createdById], references: [id])
 
   @@map("stakeholder_milestones")
+}
+
+model StakeholderNda {
+  id                  String    @id @default(cuid())
+  stakeholderId       String
+  ndaNumber           String
+  signedAt            DateTime? @db.Date
+  effectiveAt         DateTime? @db.Date
+  expiresAt           DateTime? @db.Date
+  status              String    @default("recorded")
+  classification      String?
+  ownerName           String?
+  documentReference   String?
+  notes               String?
+  previousAgreementId String?
+  isDemo              Boolean   @default(false)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(6)
+
+  stakeholder       Stakeholder              @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  previousAgreement StakeholderNda?          @relation("StakeholderNdaRenewal", fields: [previousAgreementId], references: [id])
+  renewals          StakeholderNda[]         @relation("StakeholderNdaRenewal")
+  approvals         StakeholderNdaApproval[]
+
+  @@unique([stakeholderId, ndaNumber])
+  @@index([stakeholderId, expiresAt])
+  @@map("stakeholder_ndas")
+}
+
+model StakeholderNdaApproval {
+  id         String    @id @default(cuid())
+  ndaId      String
+  action     String
+  decision   String
+  reviewerId String?
+  comment    String?
+  decidedAt  DateTime? @db.Timestamptz(6)
+  isDemo     Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  nda      StakeholderNda @relation(fields: [ndaId], references: [id], onDelete: Cascade)
+  reviewer User?          @relation("StakeholderNdaApprovalReviewer", fields: [reviewerId], references: [id])
+
+  @@index([ndaId, createdAt])
+  @@map("stakeholder_nda_approvals")
+}
+
+model StakeholderIpAsset {
+  id             String    @id @default(cuid())
+  stakeholderId  String
+  ipCidr         String
+  domainName     String?
+  label          String
+  environment    String?
+  verifiedAt     DateTime? @db.Timestamptz(6)
+  classification String?
+  notes          String?
+  isDemo         Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  stakeholder Stakeholder                   @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  requests    StakeholderWhitelistRequest[]
+
+  @@unique([stakeholderId, ipCidr])
+  @@index([stakeholderId, createdAt])
+  @@map("stakeholder_ip_assets")
+}
+
+model StakeholderWhitelistRequest {
+  id           String    @id @default(cuid())
+  ipAssetId    String
+  status       String    @default("pending")
+  purpose      String?
+  requestedAt  DateTime  @default(now()) @db.Timestamptz(6)
+  decidedAt    DateTime? @db.Timestamptz(6)
+  validFrom    DateTime? @db.Timestamptz(6)
+  validUntil   DateTime? @db.Timestamptz(6)
+  reviewerId   String?
+  decisionNote String?
+  isDemo       Boolean   @default(false)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  ipAsset  StakeholderIpAsset @relation(fields: [ipAssetId], references: [id], onDelete: Cascade)
+  reviewer User?              @relation("StakeholderWhitelistReviewer", fields: [reviewerId], references: [id])
+
+  @@index([ipAssetId, createdAt])
+  @@index([status, validUntil])
+  @@map("stakeholder_whitelist_requests")
+}
+
+model StakeholderCsirt {
+  id             String    @id @default(cuid())
+  stakeholderId  String    @unique
+  teamName       String
+  status         String    @default("unverified")
+  contactName    String?
+  contactEmail   String?
+  website        String?
+  lastVerifiedAt DateTime? @db.Timestamptz(6)
+  notes          String?
+  isDemo         Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  @@map("stakeholder_csirts")
+}
+
+model StakeholderActivity {
+  id            String   @id @default(cuid())
+  stakeholderId String
+  category      String
+  description   String
+  actorLabel    String?
+  details       Json?
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  @@index([stakeholderId, createdAt])
+  @@map("stakeholder_activities")
 }
 
 model WorkflowDefinition {
@@ -155,19 +292,19 @@ model WorkflowDefinition {
 }
 
 model WorkflowVersion {
-  id                  String   @id @default(cuid())
+  id                   String   @id @default(cuid())
   workflowDefinitionId String
-  version             String
-  name                String?
-  description         String?
-  isPublished         Boolean  @default(false)
-  createdAt           DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime @updatedAt @db.Timestamptz(6)
+  version              String
+  name                 String?
+  description          String?
+  isPublished          Boolean  @default(false)
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
 
-  workflowDefinition WorkflowDefinition                 @relation(fields: [workflowDefinitionId], references: [id], onDelete: Cascade)
-  stages            WorkflowStage[]
-  transitions       WorkflowTransition[]
-  workflowInstances StakeholderWorkflowInstance[]
+  workflowDefinition WorkflowDefinition            @relation(fields: [workflowDefinitionId], references: [id], onDelete: Cascade)
+  stages             WorkflowStage[]
+  transitions        WorkflowTransition[]
+  workflowInstances  StakeholderWorkflowInstance[]
 
   @@unique([workflowDefinitionId, version])
   @@map("workflow_versions")
@@ -183,10 +320,10 @@ model WorkflowStage {
   createdAt         DateTime @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @db.Timestamptz(6)
 
-  workflowVersion      WorkflowVersion          @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
-  fromTransitions      WorkflowTransition[]     @relation("WorkflowTransitionFromStage")
-  toTransitions        WorkflowTransition[]     @relation("WorkflowTransitionToStage")
-  stageEvents          StakeholderStageEvent[]
+  workflowVersion          WorkflowVersion               @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  fromTransitions          WorkflowTransition[]          @relation("WorkflowTransitionFromStage")
+  toTransitions            WorkflowTransition[]          @relation("WorkflowTransitionToStage")
+  stageEvents              StakeholderStageEvent[]
   currentWorkflowInstances StakeholderWorkflowInstance[] @relation("WorkflowInstanceCurrentStage")
 
   @@unique([workflowVersionId, code])
@@ -222,23 +359,23 @@ model StakeholderWorkflowInstance {
   createdAt         DateTime @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @db.Timestamptz(6)
 
-  stakeholder     Stakeholder           @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
-  workflowVersion WorkflowVersion       @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
-  currentStage    WorkflowStage?        @relation("WorkflowInstanceCurrentStage", fields: [currentStageId], references: [id])
-  createdBy       User?                 @relation("StakeholderWorkflowInstanceCreatedBy", fields: [createdById], references: [id])
+  stakeholder     Stakeholder             @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  workflowVersion WorkflowVersion         @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  currentStage    WorkflowStage?          @relation("WorkflowInstanceCurrentStage", fields: [currentStageId], references: [id])
+  createdBy       User?                   @relation("StakeholderWorkflowInstanceCreatedBy", fields: [createdById], references: [id])
   stageEvents     StakeholderStageEvent[]
 
   @@map("stakeholder_workflow_instances")
 }
 
 model StakeholderStageEvent {
-  id                String   @id @default(cuid())
+  id                 String   @id @default(cuid())
   workflowInstanceId String
-  stageId           String
-  actorId           String?
-  action            String
-  details           Json?
-  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  stageId            String
+  actorId            String?
+  action             String
+  details            Json?
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
 
   workflowInstance StakeholderWorkflowInstance @relation(fields: [workflowInstanceId], references: [id], onDelete: Cascade)
   stage            WorkflowStage               @relation(fields: [stageId], references: [id], onDelete: Cascade)

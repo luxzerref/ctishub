@@ -95,29 +95,30 @@ describe("isolated synthetic demo seed", () => {
   it("creates 25 synthetic stakeholders and is idempotent without overwriting records", async () => {
     const first = await seedDemoData(prisma, namespace);
     expect(first).toMatchObject({
-      sectorsCreated: 5,
+      sectorsCreated: 10,
       stakeholdersCreated: 25,
       workflowCreated: true,
       versionCreated: true,
       stagesCreated: 4,
       instancesCreated: 25,
+      milestonesCreated: 75,
+      ndasCreated: 20,
+      approvalsCreated: 20,
+      ipAssetsCreated: 25,
+      whitelistRequestsCreated: 25,
+      csirtsCreated: 9,
+      activitiesCreated: 50,
     });
 
     const second = await seedDemoData(prisma, namespace);
-    expect(second).toEqual({
-      sectorsCreated: 0,
-      stakeholdersCreated: 0,
-      workflowCreated: false,
-      versionCreated: false,
-      stagesCreated: 0,
-      instancesCreated: 0,
-    });
+    expect(Object.values(second).every((value) => value === 0 || value === false)).toBe(true);
 
     const stakeholders = await prisma.stakeholder.findMany({
       where: { code: { startsWith: `${namespace}-STAKEHOLDER-` } },
       select: {
         code: true,
         name: true,
+        status: true,
         notes: true,
         sector: { select: { code: true } },
         workflowInstances: {
@@ -132,7 +133,10 @@ describe("isolated synthetic demo seed", () => {
     });
 
     expect(stakeholders).toHaveLength(25);
-    expect(new Set(stakeholders.map(({ sector }) => sector?.code)).size).toBe(5);
+    expect(new Set(stakeholders.map(({ sector }) => sector?.code)).size).toBe(10);
+    expect(new Set(stakeholders.map(({ status }) => status))).toEqual(
+      new Set(["active", "expired", "in_progress", "queued", "interested"]),
+    );
     expect(stakeholders.every(({ notes }) => notes?.includes("Fictional demo record"))).toBe(true);
     expect(
       stakeholders.every(({ workflowInstances }) => {
@@ -152,6 +156,18 @@ describe("isolated synthetic demo seed", () => {
       await prisma.role.findUnique({ where: { code: `${namespace}-ROLE` } }),
     ).toBeNull();
     expect(await prisma.permission.count({ where: { code: { startsWith: namespace } } })).toBe(0);
+    expect(await prisma.stakeholderNda.count({
+      where: { stakeholder: { code: { startsWith: `${namespace}-STAKEHOLDER-` } } },
+    })).toBe(20);
+    expect(await prisma.stakeholderIpAsset.count({
+      where: { stakeholder: { code: { startsWith: `${namespace}-STAKEHOLDER-` } } },
+    })).toBe(25);
+    expect(await prisma.stakeholderCsirt.count({
+      where: { stakeholder: { code: { startsWith: `${namespace}-STAKEHOLDER-` } } },
+    })).toBe(9);
+    expect(await prisma.stakeholderActivity.count({
+      where: { stakeholder: { code: { startsWith: `${namespace}-STAKEHOLDER-` } } },
+    })).toBe(50);
 
     const sectorId = await prisma.sector.findUniqueOrThrow({
       where: { code: `${namespace}-SECTOR-01` },
@@ -161,19 +177,19 @@ describe("isolated synthetic demo seed", () => {
       { sectorId: sectorId.id, stakeholderId: null, stageId: null, workflowVersionId: null },
       prisma,
     );
-    expect(summary.stakeholders?.total).toBe(5);
+    expect(summary.stakeholders?.total).toBe(3);
     expect(summary.stakeholders?.by_sector).toEqual([
       {
         sector_id: sectorId.id,
         sector_code: `${namespace}-SECTOR-01`,
-        sector_name: `${namespace} Demo Sector - Aurora`,
-        count: 5,
+        sector_name: `${namespace} Keuangan`,
+        count: 3,
       },
     ]);
     expect(
       summary.stakeholders?.workflow_progress.find(({ workflow_code }) => workflow_code === `${namespace}-WORKFLOW`)
         ?.stages.reduce((total, stage) => total + stage.stakeholder_count, 0),
-    ).toBe(5);
+    ).toBe(3);
 
     const firstStakeholder = await prisma.stakeholder.findUniqueOrThrow({
       where: { code: `${namespace}-STAKEHOLDER-001` },
@@ -186,6 +202,8 @@ describe("isolated synthetic demo seed", () => {
       current_stage: { label: `${namespace} DEMO - Intake` },
       events: [{ action: "demo_seed_initialized", stage_label: `${namespace} DEMO - Intake` }],
     });
+    expect(progress?.milestones).toHaveLength(3);
+    expect(progress?.milestones.every(({ is_demo }) => is_demo)).toBe(true);
     expect(progress?.workflow_instances[0]?.events[0]).not.toHaveProperty("details");
   });
 
