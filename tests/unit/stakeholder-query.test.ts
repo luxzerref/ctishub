@@ -18,6 +18,7 @@ describe("Stakeholder list query validation", () => {
       stakeholderStatus: null,
       implementationStageId: null,
       ndaStatus: null,
+      includeArchived: false,
       sort: "updated_at",
       order: "desc",
     });
@@ -31,9 +32,16 @@ describe("Stakeholder list query validation", () => {
     ["order=random", "order"],
     ["sector_id=not/a/cuid", "sector_id"],
     ["implementation_year=2026", "implementation_year"],
+    ["include_archived=1", "include_archived"],
   ])("rejects unsupported or invalid query %s", (query, field) => {
     expect(() => parseStakeholderListQuery(new URLSearchParams(query))).toThrowError(
       expect.objectContaining<Partial<StakeholderQueryError>>({ field }),
     );
+  });
+
+  it("requires a supported archive-view flag", () => {
+    expect(parseStakeholderListQuery(new URLSearchParams("include_archived=true"))).toMatchObject({
+      includeArchived: true,
+    });
   });
 });

@@ -20,14 +20,24 @@ export type DashboardWorkflowSummary = {
 
 export type DashboardStakeholderSummary = {
   total: number;
+  by_status: Array<{ status: string; count: number }>;
   by_sector: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
   workflow_progress: DashboardWorkflowSummary[];
 };
+
+export type DashboardActivitySummary = {
+  id: string;
+  stakeholder_name: string;
+  description: string;
+  category: string;
+  created_at: string;
+}[];
 
 export type DashboardSummary = {
   generated_at: string;
   stakeholder_metrics_available: boolean;
   stakeholders: DashboardStakeholderSummary | null;
+  recent_activity: DashboardActivitySummary | null;
   unavailable_metrics: string[];
 };
 
@@ -73,6 +83,7 @@ function buildStakeholderWhere(filters: DashboardFilters): Prisma.StakeholderWhe
       : {};
 
   return {
+    archivedAt: null,
     status: { not: "archived" },
     ...(filters.sectorId ? { sectorId: filters.sectorId } : {}),
     ...(filters.stakeholderId ? { id: filters.stakeholderId } : {}),
@@ -98,11 +109,17 @@ export async function getDashboardSummary(
   client: PrismaClient = prisma,
 ): Promise<DashboardSummary> {
   const where = buildStakeholderWhere(filters);
-  const [total, sectorGroups, sectors, definitions] = await client.$transaction([
+  const [total, sectorGroups, statusGroups, sectors, definitions] = await client.$transaction([
     client.stakeholder.count({ where }),
     client.stakeholder.groupBy({
       by: ["sectorId"],
       orderBy: { sectorId: "asc" },
+      where,
+      _count: { _all: true },
+    }),
+    client.stakeholder.groupBy({
+      by: ["status"],
+      orderBy: { status: "asc" },
       where,
       _count: { _all: true },
     }),
@@ -197,11 +214,49 @@ export async function getDashboardSummary(
     stakeholder_metrics_available: true,
     stakeholders: {
       total,
+      by_status: statusGroups.map(({ status, _count }) => ({
+        status,
+        count: readAggregateCount(_count),
+      })),
       by_sector: bySector.sort((left, right) => right.count - left.count || left.sector_name.localeCompare(right.sector_name)),
       workflow_progress: workflowProgress,
     },
-    unavailable_metrics: ["Tahun implementasi", "NDA", "IP & whitelist", "CSIRT", "Kegiatan", "Health infrastruktur"],
+    recent_activity: null,
+    unavailable_metrics: [
+      "Tahun implementasi",
+      "NDA",
+      "IP & whitelist",
+      "CSIRT",
+      "Kegiatan",
+      "Total dan status inventaris VM",
+      "Aktivitas terbaru",
+      "Health infrastruktur",
+    ],
   };
+}
+
+export async function getRecentStakeholderActivity(
+  client: PrismaClient = prisma,
+): Promise<NonNullable<DashboardSummary["recent_activity"]>> {
+  const records = await client.stakeholderActivity.findMany({
+    where: { stakeholder: { archivedAt: null } },
+    orderBy: { createdAt: "desc" },
+    take: 8,
+    select: {
+      id: true,
+      category: true,
+      description: true,
+      createdAt: true,
+      stakeholder: { select: { name: true } },
+    },
+  });
+  return records.map((record) => ({
+    id: record.id,
+    stakeholder_name: record.stakeholder.name,
+    description: record.description,
+    category: record.category,
+    created_at: record.createdAt.toISOString(),
+  }));
 }
 
 export function stakeholderMetricsUnavailable(): DashboardSummary {
@@ -209,6 +264,7 @@ export function stakeholderMetricsUnavailable(): DashboardSummary {
     generated_at: new Date().toISOString(),
     stakeholder_metrics_available: false,
     stakeholders: null,
+    recent_activity: null,
     unavailable_metrics: [
       "Statistik Stakeholder memerlukan stakeholders:read",
       "Tahun implementasi",
@@ -216,6 +272,8 @@ export function stakeholderMetricsUnavailable(): DashboardSummary {
       "IP & whitelist",
       "CSIRT",
       "Kegiatan",
+      "Total dan status inventaris VM",
+      "Aktivitas terbaru",
       "Health infrastruktur",
     ],
   };

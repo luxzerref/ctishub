@@ -1,0 +1,351 @@
+import { Prisma } from "@prisma/client";
+
+import { prisma } from "@/lib/prisma";
+import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
+
+export const stakeholderMutationStatuses = stakeholderStatuses;
+
+export type StakeholderMutationInput = {
+  code?: string;
+  name?: string;
+  legalName?: string | null;
+  stakeholderType?: string | null;
+  sectorId?: string | null;
+  primaryContact?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  status?: StakeholderStatus;
+  notes?: string | null;
+  picName?: string | null;
+  submittedAt?: Date | null;
+  implementedAt?: Date | null;
+};
+
+export class StakeholderMutationError extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409,
+    readonly code: string,
+    readonly field?: string,
+  ) {
+    super(code);
+  }
+}
+
+function validateDateOrder(submittedAt: Date | null, implementedAt: Date | null): void {
+  if (submittedAt && implementedAt && implementedAt < submittedAt) {
+    throw new StakeholderMutationError(400, "INVALID_DATE_ORDER", "implemented_at");
+  }
+}
+
+const allowedFields = new Set([
+  "code",
+  "name",
+  "legal_name",
+  "stakeholder_type",
+  "sector_id",
+  "primary_contact",
+  "email",
+  "phone",
+  "website",
+  "status",
+  "notes",
+  "pic_name",
+  "submitted_at",
+  "implemented_at",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readText(
+  value: unknown,
+  field: string,
+  maximum: number,
+  nullable = false,
+): string | null | undefined {
+  if (value === null && nullable) return null;
+  if (typeof value !== "string") throw new StakeholderMutationError(400, "INVALID_FIELD", field);
+  const normalized = value.trim();
+  if (!normalized && nullable) return null;
+  if (!normalized || normalized.length > maximum) {
+    throw new StakeholderMutationError(400, "INVALID_FIELD", field);
+  }
+  return normalized;
+}
+
+function readDate(value: unknown, field: string): Date | null {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new StakeholderMutationError(400, "INVALID_FIELD", field);
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new StakeholderMutationError(400, "INVALID_FIELD", field);
+  }
+  return date;
+}
+
+export function parseStakeholderMutation(value: unknown, partial = false): StakeholderMutationInput {
+  if (!isRecord(value)) throw new StakeholderMutationError(400, "INVALID_BODY");
+  for (const key of Object.keys(value)) {
+    if (!allowedFields.has(key)) throw new StakeholderMutationError(400, "INVALID_FIELD", key);
+  }
+  if (!partial && (!("code" in value) || !("name" in value) || !("status" in value))) {
+    throw new StakeholderMutationError(400, "REQUIRED_FIELD");
+  }
+  if (partial && Object.keys(value).length === 0) {
+    throw new StakeholderMutationError(400, "EMPTY_UPDATE");
+  }
+
+  const input: StakeholderMutationInput = {};
+  if ("code" in value) {
+    const code = readText(value.code, "code", 64);
+    if (!code || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(code)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "code");
+    }
+    input.code = code;
+  }
+  if ("name" in value) input.name = readText(value.name, "name", 160) ?? undefined;
+  if ("legal_name" in value) input.legalName = readText(value.legal_name, "legal_name", 200, true);
+  if ("stakeholder_type" in value) input.stakeholderType = readText(value.stakeholder_type, "stakeholder_type", 80, true);
+  if ("sector_id" in value) {
+    input.sectorId =
+      value.sector_id === null || value.sector_id === ""
+        ? null
+        : readText(value.sector_id, "sector_id", 64) ?? null;
+  }
+  if ("primary_contact" in value) input.primaryContact = readText(value.primary_contact, "primary_contact", 160, true);
+  if ("email" in value) {
+    const email = readText(value.email, "email", 254, true);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "email");
+    }
+    input.email = email;
+  }
+  if ("phone" in value) input.phone = readText(value.phone, "phone", 48, true);
+  if ("website" in value) {
+    const website = readText(value.website, "website", 2048, true);
+    if (website) {
+      try {
+        const url = new URL(website);
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid URL protocol.");
+      } catch {
+        throw new StakeholderMutationError(400, "INVALID_FIELD", "website");
+      }
+    }
+    input.website = website;
+  }
+  if ("status" in value) {
+    if (
+      typeof value.status !== "string" ||
+      !(stakeholderStatuses as readonly string[]).includes(value.status)
+    ) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "status");
+    }
+    input.status = value.status as StakeholderStatus;
+  }
+  if ("notes" in value) input.notes = readText(value.notes, "notes", 4000, true);
+  if ("pic_name" in value) input.picName = readText(value.pic_name, "pic_name", 160, true);
+  if ("submitted_at" in value) input.submittedAt = readDate(value.submitted_at, "submitted_at");
+  if ("implemented_at" in value) input.implementedAt = readDate(value.implemented_at, "implemented_at");
+  if ("submitted_at" in value && "implemented_at" in value) {
+    validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
+  }
+
+  return input;
+}
+
+function duplicateError(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    throw new StakeholderMutationError(409, "DUPLICATE_STAKEHOLDER");
+  }
+  throw error;
+}
+
+async function assertUniqueStakeholder(
+  transaction: Prisma.TransactionClient,
+  input: StakeholderMutationInput,
+  exceptId?: string,
+): Promise<void> {
+  if (input.sectorId) {
+    const sector = await transaction.sector.findFirst({
+      where: { id: input.sectorId, isActive: true },
+      select: { id: true },
+    });
+    if (!sector) throw new StakeholderMutationError(400, "INVALID_SECTOR", "sector_id");
+  }
+  if (input.code) {
+    const duplicateCode = await transaction.stakeholder.findFirst({
+      where: { code: input.code, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      select: { id: true },
+    });
+    if (duplicateCode) throw new StakeholderMutationError(409, "DUPLICATE_CODE", "code");
+  }
+  if (input.name) {
+    const duplicateName = await transaction.stakeholder.findFirst({
+      where: {
+        name: { equals: input.name, mode: "insensitive" },
+        archivedAt: null,
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (duplicateName) throw new StakeholderMutationError(409, "DUPLICATE_NAME", "name");
+  }
+}
+
+function auditDetails(input: StakeholderMutationInput) {
+  return { changed_fields: Object.keys(input).sort() };
+}
+
+export async function createStakeholder(input: StakeholderMutationInput, actorId: string): Promise<string> {
+  const code = input.code;
+  const name = input.name;
+  const status = input.status;
+  if (!code || !name || !status) {
+    throw new StakeholderMutationError(400, "REQUIRED_FIELD");
+  }
+  validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      await assertUniqueStakeholder(transaction, input);
+      const stakeholder = await transaction.stakeholder.create({
+        data: {
+          code,
+          name,
+          status,
+          legalName: input.legalName ?? null,
+          stakeholderType: input.stakeholderType ?? "organization",
+          sectorId: input.sectorId ?? null,
+          primaryContact: input.primaryContact ?? null,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
+          website: input.website ?? null,
+          notes: input.notes ?? null,
+          picName: input.picName ?? null,
+          submittedAt: input.submittedAt ?? null,
+          implementedAt: input.implementedAt ?? null,
+          createdById: actorId,
+        },
+        select: { id: true },
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId,
+          action: "stakeholder.created",
+          entityType: "stakeholder",
+          entityId: stakeholder.id,
+          message: "Stakeholder record created.",
+          details: auditDetails(input),
+        },
+      });
+      await transaction.stakeholderActivity.create({
+        data: {
+          stakeholderId: stakeholder.id,
+          category: "stakeholder",
+          description: "Profil stakeholder dibuat.",
+        },
+      });
+      return stakeholder.id;
+    });
+  } catch (error) {
+    duplicateError(error);
+  }
+}
+
+export async function updateStakeholder(
+  id: string,
+  input: StakeholderMutationInput,
+  actorId: string,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.stakeholder.findFirst({
+        where: { id, archivedAt: null },
+        select: { id: true, submittedAt: true, implementedAt: true },
+      });
+      if (!existing) return false;
+      validateDateOrder(
+        input.submittedAt === undefined ? existing.submittedAt : input.submittedAt,
+        input.implementedAt === undefined ? existing.implementedAt : input.implementedAt,
+      );
+      await assertUniqueStakeholder(transaction, input, id);
+
+      const data: Prisma.StakeholderUncheckedUpdateInput = {};
+      if (input.code !== undefined) data.code = input.code;
+      if (input.name !== undefined) data.name = input.name;
+      if (input.legalName !== undefined) data.legalName = input.legalName;
+      if (input.stakeholderType !== undefined) data.stakeholderType = input.stakeholderType;
+      if (input.sectorId !== undefined) data.sectorId = input.sectorId;
+      if (input.primaryContact !== undefined) data.primaryContact = input.primaryContact;
+      if (input.email !== undefined) data.email = input.email;
+      if (input.phone !== undefined) data.phone = input.phone;
+      if (input.website !== undefined) data.website = input.website;
+      if (input.status !== undefined) data.status = input.status;
+      if (input.notes !== undefined) data.notes = input.notes;
+      if (input.picName !== undefined) data.picName = input.picName;
+      if (input.submittedAt !== undefined) data.submittedAt = input.submittedAt;
+      if (input.implementedAt !== undefined) data.implementedAt = input.implementedAt;
+
+      await transaction.stakeholder.update({ where: { id }, data });
+      await transaction.auditLog.create({
+        data: {
+          actorId,
+          action: "stakeholder.updated",
+          entityType: "stakeholder",
+          entityId: id,
+          message: "Stakeholder record updated.",
+          details: auditDetails(input),
+        },
+      });
+      await transaction.stakeholderActivity.create({
+        data: {
+          stakeholderId: id,
+          category: "stakeholder",
+          description: "Informasi stakeholder diperbarui.",
+        },
+      });
+      return true;
+    });
+  } catch (error) {
+    duplicateError(error);
+  }
+}
+
+export async function setStakeholderArchived(
+  id: string,
+  archived: boolean,
+  actorId: string,
+): Promise<boolean> {
+  return prisma.$transaction(async (transaction) => {
+    const existing = await transaction.stakeholder.findUnique({
+      where: { id },
+      select: { id: true, archivedAt: true },
+    });
+    if (!existing || Boolean(existing.archivedAt) === archived) return Boolean(existing);
+
+    await transaction.stakeholder.update({
+      where: { id },
+      data: { archivedAt: archived ? new Date() : null },
+    });
+    await transaction.auditLog.create({
+      data: {
+        actorId,
+        action: archived ? "stakeholder.archived" : "stakeholder.restored",
+        entityType: "stakeholder",
+        entityId: id,
+        message: archived ? "Stakeholder record archived." : "Stakeholder record restored.",
+      },
+    });
+    await transaction.stakeholderActivity.create({
+      data: {
+        stakeholderId: id,
+        category: "stakeholder",
+        description: archived ? "Stakeholder diarsipkan." : "Stakeholder dipulihkan dari arsip.",
+      },
+    });
+    return true;
+  });
+}

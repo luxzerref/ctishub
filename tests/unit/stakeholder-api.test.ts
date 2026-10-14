@@ -4,6 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/modules/auth/authorization", () => ({
   requireServerPermission: vi.fn(),
 }));
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/modules/stakeholders/mutations", () => ({
+  createStakeholder: vi.fn(),
+  parseStakeholderMutation: vi.fn(),
+  setStakeholderArchived: vi.fn(),
+  StakeholderMutationError: class StakeholderMutationError extends Error {
+    constructor(readonly status: number, readonly code: string, readonly field?: string) {
+      super(code);
+    }
+  },
+  updateStakeholder: vi.fn(),
+}));
 vi.mock("@/modules/stakeholders/read", () => ({
   listStakeholders: vi.fn(),
   parseStakeholderListQuery: vi.fn(() => ({
@@ -11,6 +23,10 @@ vi.mock("@/modules/stakeholders/read", () => ({
     pageSize: 20,
     search: "",
     sectorId: null,
+    stakeholderStatus: null,
+    implementationStageId: null,
+    ndaStatus: null,
+    includeArchived: false,
     sort: "name",
     order: "asc",
   })),

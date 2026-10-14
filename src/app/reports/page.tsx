@@ -1,11 +1,12 @@
 import { PermissionPage } from "@/components/auth/permission-page";
-import { ModulePlaceholder } from "@/components/layout/module-placeholder";
+import { ComingSoon } from "@/components/layout/coming-soon";
 
 export default function ReportsPage() {
   return (
     <PermissionPage permission="reports:read">
-      <ModulePlaceholder
-        description="Modul pelaporan belum tersedia pada tahap routing ini."
+      <ComingSoon
+        description="Rekap dan ekspor berizin belum masuk rangkaian MVP saat ini."
+        icon="chart"
         title="Pelaporan"
       />
     </PermissionPage>

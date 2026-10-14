@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
+import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
 import type {
   NdaStatusFilter,
   StakeholderListResult,
@@ -36,7 +37,15 @@ function formatDate(value: string | null): string {
     : "—";
 }
 
-export function StakeholderList() {
+export function StakeholderList({
+  canCreate = false,
+  canArchive = false,
+  canRestore = false,
+}: {
+  canCreate?: boolean;
+  canArchive?: boolean;
+  canRestore?: boolean;
+}) {
   const [result, setResult] = useState<StakeholderListResult | null>(null);
   const [sectors, setSectors] = useState<SectorResponse["data"]>([]);
   const [searchInput, setSearchInput] = useState("");
@@ -50,6 +59,10 @@ export function StakeholderList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState("");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -73,6 +86,7 @@ export function StakeholderList() {
       if (sectorId) query.set("sector_id", sectorId);
       if (status) query.set("stakeholder_status", status);
       if (ndaStatus) query.set("nda_status", ndaStatus);
+      if (includeArchived) query.set("include_archived", "true");
 
       const [stakeholderResponse, sectorResponse] = await Promise.all([
         fetch(`/api/v1/stakeholders?${query.toString()}`, { signal, cache: "no-store" }),
@@ -93,7 +107,7 @@ export function StakeholderList() {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [ndaStatus, order, page, search, sectorId, sort, status]);
+  }, [includeArchived, ndaStatus, order, page, search, sectorId, sort, status]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,13 +130,61 @@ export function StakeholderList() {
     setSectorId("");
     setStatus("");
     setNdaStatus("");
+    setIncludeArchived(false);
     setPage(1);
   };
-  const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus);
+  const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || includeArchived);
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
+
+  async function changeArchiveState(id: string, archived: boolean) {
+    const confirmation = archived
+      ? "Arsipkan stakeholder ini? Data tidak akan dihapus."
+      : "Pulihkan stakeholder ini dari arsip?";
+    if (!window.confirm(confirmation)) return;
+    setMutatingId(id);
+    setMutationError("");
+    try {
+      const response = await fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}/archive`, {
+        method: archived ? "POST" : "DELETE",
+      });
+      if (!response.ok) {
+        setMutationError(response.status === 403
+          ? "Akun Anda belum memiliki akses untuk mengubah status arsip."
+          : "Status arsip belum berhasil diubah.");
+        return;
+      }
+      setRetry((current) => current + 1);
+    } catch {
+      setMutationError("Layanan tidak dapat dijangkau. Coba kembali.");
+    } finally {
+      setMutatingId(null);
+    }
+  }
 
   return (
     <>
+      {canCreate ? (
+        <div className="stakeholder-create-action">
+          <button
+            aria-expanded={createOpen}
+            className="action-button"
+            onClick={() => setCreateOpen((current) => !current)}
+            type="button"
+          >
+            {createOpen ? "Tutup form" : "+ Tambah Stakeholder"}
+          </button>
+        </div>
+      ) : null}
+      {createOpen ? (
+        <StakeholderCreateForm
+          onCancel={() => setCreateOpen(false)}
+          onCreated={() => {
+            setCreateOpen(false);
+            setRetry((current) => current + 1);
+          }}
+          sectors={sectors}
+        />
+      ) : null}
       {result ? (
         <section aria-label="Ringkasan stakeholder" className="stakeholder-summary">
           <article className="stakeholder-total-card">
@@ -202,9 +264,20 @@ export function StakeholderList() {
             {result?.access.nda ? Object.entries(ndaLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>) : null}
           </select>
         </label>
+        {canRestore ? (
+          <label className="stakeholder-archived-filter">
+            <input
+              checked={includeArchived}
+              onChange={(event) => { setIncludeArchived(event.target.checked); setPage(1); }}
+              type="checkbox"
+            />
+            <span>Tampilkan arsip</span>
+          </label>
+        ) : null}
         {hasFilters ? <button className="action-button secondary" onClick={resetFilters} type="button">Reset filter</button> : null}
       </section>
 
+      {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
       {loading ? <LoadingState label="Memuat daftar stakeholder" lines={5} /> : null}
       {error ? (
         <ErrorState description="Daftar stakeholder tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} />
@@ -256,7 +329,33 @@ export function StakeholderList() {
                     <td>{formatDate(stakeholder.submitted_at)}</td>
                     <td>{formatDate(stakeholder.implemented_at)}</td>
                     <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td>
-                    <td><Link className="stakeholder-view-action" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>Lihat</Link></td>
+                    <td>
+                      <div className="stakeholder-row-actions">
+                        <Link className="stakeholder-view-action" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>Lihat</Link>
+                        {!includeArchived && canArchive ? (
+                          <button
+                            aria-label={`Arsipkan ${stakeholder.name}`}
+                            className="stakeholder-row-action-button"
+                            disabled={mutatingId === stakeholder.id}
+                            onClick={() => void changeArchiveState(stakeholder.id, true)}
+                            type="button"
+                          >
+                            Arsipkan
+                          </button>
+                        ) : null}
+                        {includeArchived && canRestore ? (
+                          <button
+                            aria-label={`Pulihkan ${stakeholder.name}`}
+                            className="stakeholder-row-action-button"
+                            disabled={mutatingId === stakeholder.id}
+                            onClick={() => void changeArchiveState(stakeholder.id, false)}
+                            type="button"
+                          >
+                            Pulihkan
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

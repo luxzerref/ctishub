@@ -6,6 +6,13 @@ import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboa
 import { Icon } from "@/components/ui/icon";
 
 type DashboardResponse = { data: DashboardSummaryData };
+const stakeholderStatusLabels: Record<string, string> = {
+  active: "Aktif",
+  expired: "Kadaluwarsa",
+  in_progress: "Proses",
+  queued: "Antrian",
+  interested: "Minat",
+};
 
 function queryString(filters: { sectorId: string; stageId: string }): string {
   const params = new URLSearchParams();
@@ -211,6 +218,55 @@ export function DashboardSummary() {
                   ))}
                 </div>
               ) : <p className="empty-state">Belum ada workflow aktif yang dipublikasikan.</p>}
+            </section>
+          </div>
+
+          <div className="dashboard-domain-summaries">
+            <section aria-labelledby="dashboard-status-title" className="panel">
+              <div className="panel-head">
+                <div className="panel-head-left">
+                  <span className="panel-icon"><Icon name="users" /></span>
+                  <div><h2 id="dashboard-status-title">STATUS STAKEHOLDER</h2><p>Jumlah record aktif dalam scope saat ini.</p></div>
+                </div>
+              </div>
+              {summary.stakeholders.by_status.length ? (
+                <ul className="dashboard-status-list">
+                  {summary.stakeholders.by_status.map(({ status, count }) => (
+                    <li key={status}>
+                      <span>{stakeholderStatusLabels[status] ?? status}</span>
+                      <strong>{count}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="empty-state">Belum ada status stakeholder.</p>}
+            </section>
+
+            <section aria-labelledby="dashboard-recent-activity-title" className="panel">
+              <div className="panel-head">
+                <div className="panel-head-left">
+                  <span className="panel-icon cyan"><Icon name="activity" /></span>
+                  <div><h2 id="dashboard-recent-activity-title">AKTIVITAS TERBARU</h2><p>Riwayat stakeholder sesuai izin akun.</p></div>
+                </div>
+              </div>
+              {summary.recent_activity === null ? (
+                <p className="dashboard-permission-note">Aktivitas memerlukan permission stakeholder-activity:read.</p>
+              ) : summary.recent_activity.length ? (
+                <ol className="dashboard-recent-activity">
+                  {summary.recent_activity.map((item) => (
+                    <li key={item.id}>
+                      <strong>{item.stakeholder_name}</strong>
+                      <span>{item.description}</span>
+                      <time dateTime={item.created_at}>
+                        {new Intl.DateTimeFormat("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                          timeZone: "Asia/Jakarta",
+                        }).format(new Date(item.created_at))}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="empty-state">Belum ada aktivitas tercatat.</p>}
             </section>
           </div>
 

@@ -1,9 +1,10 @@
 import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
-export const stakeholderStatusFilters = ["active", "expired", "in_progress", "queued", "interested"] as const;
+export const stakeholderStatusFilters = stakeholderStatuses;
 export const ndaStatusFilters = ["active", "expired", "missing", "pending"] as const;
 
 export type StakeholderSortField = (typeof stakeholderSortFields)[number];
@@ -19,6 +20,7 @@ export type StakeholderListQuery = {
   stakeholderStatus: StakeholderStatusFilter | null;
   implementationStageId: string | null;
   ndaStatus: NdaStatusFilter | null;
+  includeArchived: boolean;
   sort: StakeholderSortField;
   order: SortOrder;
 };
@@ -129,6 +131,7 @@ export type StakeholderOverviewDto = StakeholderReadDto & {
   pic_name: string | null;
   submitted_at: string | null;
   implemented_at: string | null;
+  archived_at: string | null;
   is_demo: boolean;
   csirt: {
     team_name: string;
@@ -194,6 +197,7 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     "stakeholder_status",
     "implementation_stage_id",
     "nda_status",
+    "include_archived",
     "sort",
     "order",
   ]);
@@ -208,6 +212,10 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
   if (!(stakeholderSortFields as readonly string[]).includes(sort)) throw new StakeholderQueryError("sort");
   const order = params.get("order") ?? "asc";
   if (order !== "asc" && order !== "desc") throw new StakeholderQueryError("order");
+  const includeArchivedValue = params.get("include_archived") ?? "false";
+  if (includeArchivedValue !== "true" && includeArchivedValue !== "false") {
+    throw new StakeholderQueryError("include_archived");
+  }
 
   return {
     page: readInteger(params, "page", 1, 1_000_000),
@@ -217,6 +225,7 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     stakeholderStatus: readEnum(params, "stakeholder_status", stakeholderStatusFilters),
     implementationStageId: readOpaqueId(params, "implementation_stage_id"),
     ndaStatus: readEnum(params, "nda_status", ndaStatusFilters),
+    includeArchived: includeArchivedValue === "true",
     sort: sort as StakeholderSortField,
     order,
   };
@@ -252,7 +261,7 @@ function buildWhere(
   access: { ip: boolean },
 ): Prisma.StakeholderWhereInput {
   const where: Prisma.StakeholderWhereInput = {
-    archivedAt: null,
+    archivedAt: query.includeArchived ? { not: null } : null,
     ...(query.sectorId ? { sectorId: query.sectorId } : {}),
     ...(query.stakeholderStatus ? { status: query.stakeholderStatus } : {}),
     ...(query.implementationStageId
@@ -457,7 +466,7 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
 
 export async function getStakeholderOverview(id: string, access: { csirt: boolean }): Promise<StakeholderOverviewDto | null> {
   const record = await prisma.stakeholder.findFirst({
-    where: { id, archivedAt: null },
+    where: { id },
     select: {
       id: true,
       code: true,
@@ -471,6 +480,8 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       picName: true,
       submittedAt: true,
       implementedAt: true,
+      archivedAt: true,
+      notes: true,
       isDemo: true,
       sector: { select: { id: true, code: true, name: true } },
       ...(access.csirt ? {
@@ -492,10 +503,11 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
 
   return {
     ...toStakeholderReadDto(record),
-    description: null,
+    description: record.notes,
     pic_name: record.picName,
     submitted_at: record.submittedAt?.toISOString() ?? null,
     implemented_at: record.implementedAt?.toISOString() ?? null,
+    archived_at: record.archivedAt?.toISOString() ?? null,
     is_demo: record.isDemo,
     csirt: access.csirt && record.csirt ? {
       team_name: record.csirt.teamName,
@@ -512,7 +524,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
 
 export async function getStakeholderProgress(id: string): Promise<StakeholderProgressDto | null> {
   const stakeholder = await prisma.stakeholder.findFirst({
-    where: { id, archivedAt: null },
+    where: { id },
     select: { id: true },
   });
   if (!stakeholder) return null;
@@ -572,7 +584,7 @@ export async function getStakeholderProgress(id: string): Promise<StakeholderPro
 }
 
 export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[] | null> {
-  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  const exists = await prisma.stakeholder.findFirst({ where: { id }, select: { id: true } });
   if (!exists) return null;
   const now = new Date();
   const ndas = await prisma.stakeholderNda.findMany({
@@ -597,7 +609,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
 }
 
 export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpAssetDto[] | null> {
-  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  const exists = await prisma.stakeholder.findFirst({ where: { id }, select: { id: true } });
   if (!exists) return null;
   const now = new Date();
   const assets = await prisma.stakeholderIpAsset.findMany({
@@ -630,7 +642,7 @@ export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpA
 }
 
 export async function getStakeholderActivities(id: string): Promise<StakeholderActivityDto[] | null> {
-  const exists = await prisma.stakeholder.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+  const exists = await prisma.stakeholder.findFirst({ where: { id }, select: { id: true } });
   if (!exists) return null;
   const activities = await prisma.stakeholderActivity.findMany({
     where: { stakeholderId: id },

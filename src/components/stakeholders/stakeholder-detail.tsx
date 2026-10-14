@@ -7,6 +7,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
+import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
+import {
+  StakeholderIpAssetForm,
+  StakeholderMilestoneForm,
+  StakeholderNdaForm,
+} from "@/components/stakeholders/stakeholder-related-forms";
 import type {
   StakeholderActivityDto,
   StakeholderIpAssetDto,
@@ -94,7 +100,27 @@ function ResourcePanel<T>({
   return <>{children(state.value)}</>;
 }
 
-export function StakeholderDetail({ id }: { id: string }) {
+export function StakeholderDetail({
+  id,
+  canUpdate = false,
+  canArchive = false,
+  canRestore = false,
+  canManageProgress = false,
+  canCreateNda = false,
+  canUpdateNda = false,
+  canCreateIpAsset = false,
+  canUpdateIpAsset = false,
+}: {
+  id: string;
+  canUpdate?: boolean;
+  canArchive?: boolean;
+  canRestore?: boolean;
+  canManageProgress?: boolean;
+  canCreateNda?: boolean;
+  canUpdateNda?: boolean;
+  canCreateIpAsset?: boolean;
+  canUpdateIpAsset?: boolean;
+}) {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const activeTab: TabId = detailTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
@@ -106,6 +132,9 @@ export function StakeholderDetail({ id }: { id: string }) {
   const [assets, retryAssets] = useStakeholderResource<StakeholderIpAssetDto[]>(id, "ip-assets", activeTab === "assets");
   const [activities, retryActivities] = useStakeholderResource<StakeholderActivityDto[]>(id, "activities", activeTab === "activities");
   const [notFound, setNotFound] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
+  const [archiveBusy, setArchiveBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,6 +166,31 @@ export function StakeholderDetail({ id }: { id: string }) {
     return <EmptyState description="Data mungkin telah diarsipkan atau tidak tersedia." title="Stakeholder tidak ditemukan" />;
   }
   const stakeholder = stakeholderState.value;
+  async function changeArchiveState(archived: boolean) {
+    const confirmation = archived
+      ? "Arsipkan stakeholder ini? Data tidak akan dihapus."
+      : "Pulihkan stakeholder ini dari arsip?";
+    if (!window.confirm(confirmation)) return;
+
+    setArchiveBusy(true);
+    setArchiveError("");
+    try {
+      const response = await fetch(`/api/v1/stakeholders/${encodeURIComponent(id)}/archive`, {
+        method: archived ? "POST" : "DELETE",
+      });
+      if (!response.ok) {
+        setArchiveError(response.status === 403
+          ? "Akun Anda belum memiliki akses untuk mengubah status arsip."
+          : "Status arsip belum berhasil diubah.");
+        return;
+      }
+      setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }));
+    } catch {
+      setArchiveError("Layanan tidak dapat dijangkau. Coba kembali.");
+    } finally {
+      setArchiveBusy(false);
+    }
+  }
 
   return (
     <>
@@ -148,8 +202,37 @@ export function StakeholderDetail({ id }: { id: string }) {
           <p>{stakeholder.description || stakeholder.legal_name || "Profil stakeholder pada direktori CTIS."}</p>
           {stakeholder.is_demo ? <span className="stakeholder-demo-label">DATA SINTETIS · DEMO</span> : null}
         </div>
-        <span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span>
+        <div className="stakeholder-identity-actions">
+          <span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span>
+          {!stakeholder.archived_at && canUpdate ? (
+            <button className="action-button secondary" onClick={() => setEditOpen((current) => !current)} type="button">
+              {editOpen ? "Tutup edit" : "Edit"}
+            </button>
+          ) : null}
+          {!stakeholder.archived_at && canArchive ? (
+            <button className="action-button danger" disabled={archiveBusy} onClick={() => void changeArchiveState(true)} type="button">
+              Arsipkan
+            </button>
+          ) : null}
+          {stakeholder.archived_at && canRestore ? (
+            <button className="action-button" disabled={archiveBusy} onClick={() => void changeArchiveState(false)} type="button">
+              Pulihkan
+            </button>
+          ) : null}
+        </div>
       </section>
+      {stakeholder.archived_at ? <p className="stakeholder-archive-notice" role="status">Stakeholder ini berada di arsip.</p> : null}
+      {archiveError ? <p className="form-error" role="alert">{archiveError}</p> : null}
+      {editOpen && canUpdate && !stakeholder.archived_at ? (
+        <StakeholderEditForm
+          onCancel={() => setEditOpen(false)}
+          onUpdated={() => {
+            setEditOpen(false);
+            setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }));
+          }}
+          stakeholder={stakeholder}
+        />
+      ) : null}
       <nav aria-label="Bagian stakeholder" className="stakeholder-tabs">
         {detailTabs.map((tab) => (
           <Link
@@ -206,22 +289,33 @@ export function StakeholderDetail({ id }: { id: string }) {
 
       {activeTab === "progress" ? (
         <ResourcePanel state={progress} label="Memuat timeline implementasi" retry={retryProgress}>
-          {(data) => data.workflow_instances.length || data.milestones.length ? (
+          {(data) => data.workflow_instances.length || data.milestones.length || canManageProgress ? (
             <section aria-labelledby="stakeholder-progress-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-progress-title">Timeline Progres Implementasi</h2><p>Stage berasal dari workflow berversi; status demo ditandai dengan jelas.</p></div></div>
+              {canManageProgress && !stakeholder.archived_at ? (
+                <StakeholderMilestoneForm key={`new-${progress.retry}`} onSaved={retryProgress} stakeholderId={id} />
+              ) : null}
               {data.milestones.length ? (
                 <article className="stakeholder-workflow-card">
                   <h3>Milestone implementasi</h3>
                   <ol className="stakeholder-timeline">
                     {data.milestones.map((milestone) => (
-                      <li key={milestone.id}>
+                      <li key={`${milestone.id}-${progress.retry}`}>
                         <span className={`stakeholder-timeline-dot ${milestone.status === "completed" ? "complete" : "milestone"}`} />
-                        <div>
+                        <div className="stakeholder-timeline-content">
                           <strong>{milestone.title}</strong>
                           <p>{milestone.description ?? statusLabel(milestone.status)}{milestone.is_demo ? " · DEMO ONLY" : ""}</p>
                           <time dateTime={milestone.completed_at ?? milestone.due_at ?? undefined}>
                             {milestone.completed_at ? `Selesai ${formatDate(milestone.completed_at)}` : milestone.due_at ? `Target ${formatDate(milestone.due_at)}` : statusLabel(milestone.status)}
                           </time>
+                          {canManageProgress && !stakeholder.archived_at ? (
+                            <StakeholderMilestoneForm
+                              key={`${milestone.id}-${progress.retry}`}
+                              milestone={milestone}
+                              onSaved={retryProgress}
+                              stakeholderId={id}
+                            />
+                          ) : null}
                         </div>
                       </li>
                     ))}
@@ -253,12 +347,14 @@ export function StakeholderDetail({ id }: { id: string }) {
           {(data) => (
             <section aria-labelledby="stakeholder-nda-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-nda-title">NDA & Persetujuan</h2><p>Dokumen dan keputusan yang tercatat</p></div></div>
+              {canCreateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`new-${ndas.retry}`} onSaved={retryNdas} stakeholderId={id} /> : null}
               {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
-                <article className="stakeholder-record-card" key={nda.id}>
+                <article className="stakeholder-record-card" key={`${nda.id}-${ndas.retry}`}>
                   <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><span className={`status-chip stakeholder-badge stakeholder-badge-${nda.status}`}>{statusLabel(nda.status)}</span></div>
                   <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div></dl>
                   <h4>Persetujuan</h4>
                   {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
+                  {canUpdateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`${nda.id}-${ndas.retry}`} nda={nda} onSaved={retryNdas} stakeholderId={id} /> : null}
                 </article>
               ))}</div> : <EmptyState description="Belum ada NDA yang tercatat untuk stakeholder ini." title="Data NDA kosong" />}
             </section>
@@ -271,7 +367,8 @@ export function StakeholderDetail({ id }: { id: string }) {
           {(data) => (
             <section aria-labelledby="stakeholder-assets-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-assets-title">Aset Whitelist</h2><p>Inventaris aset; tidak mengubah firewall atau kontrol jaringan.</p></div></div>
-              {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th></tr></thead><tbody>{data.map((asset) => <tr key={asset.id}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small></td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
+              {canCreateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm key={`new-${assets.retry}`} onSaved={retryAssets} stakeholderId={id} /> : null}
+              {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th><th scope="col">Aksi</th></tr></thead><tbody>{data.map((asset) => <tr key={`${asset.id}-${assets.retry}`}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small></td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td><td>{canUpdateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm asset={asset} onSaved={retryAssets} stakeholderId={id} /> : "—"}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
             </section>
           )}
         </ResourcePanel>

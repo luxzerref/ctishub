@@ -1,0 +1,103 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
+
+const statusLabels: Record<StakeholderStatusFilter, string> = {
+  active: "Aktif",
+  expired: "Kadaluwarsa",
+  in_progress: "Proses",
+  queued: "Antrian",
+  interested: "Minat",
+};
+
+export type StakeholderFormSector = { id: string; name: string };
+
+export function StakeholderCreateForm({
+  sectors,
+  onCancel,
+  onCreated,
+}: {
+  sectors: StakeholderFormSector[];
+  onCancel: () => void;
+  onCreated: () => void;
+}) {
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      code: String(form.get("code") ?? ""),
+      name: String(form.get("name") ?? ""),
+      sector_id: String(form.get("sector_id") ?? "") || null,
+      pic_name: String(form.get("pic_name") ?? "") || null,
+      status: String(form.get("status") ?? ""),
+    };
+
+    try {
+      const response = await fetch("/api/v1/stakeholders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        setError(response.status === 409
+          ? "Kode atau nama stakeholder sudah digunakan."
+          : response.status === 403
+            ? "Akun Anda belum memiliki akses untuk menambah stakeholder."
+            : "Stakeholder belum berhasil disimpan. Periksa isian dan coba lagi.");
+        return;
+      }
+      onCreated();
+    } catch {
+      setError("Layanan tidak dapat dijangkau. Coba kembali.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="stakeholder-create-title" className="panel stakeholder-create-panel">
+      <div className="panel-head">
+        <div><h2 id="stakeholder-create-title">Tambah stakeholder</h2><p>Isian divalidasi dan dicatat di riwayat.</p></div>
+      </div>
+      <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
+        <label className="field">
+          Kode stakeholder
+          <input autoComplete="off" maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
+        </label>
+        <label className="field">
+          Nama stakeholder
+          <input maxLength={160} name="name" required />
+        </label>
+        <label className="field">
+          Sektor
+          <select defaultValue="" name="sector_id">
+            <option value="">Belum ditetapkan</option>
+            {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          PIC
+          <input maxLength={160} name="pic_name" />
+        </label>
+        <label className="field">
+          Status
+          <select defaultValue="interested" name="status" required>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        <div className="form-actions">
+          <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
+          <button className="action-button" disabled={saving} type="submit">{saving ? "Menyimpan…" : "Simpan stakeholder"}</button>
+        </div>
+      </form>
+    </section>
+  );
+}

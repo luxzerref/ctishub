@@ -10,12 +10,13 @@ vi.mock("@/modules/dashboard/summary", async (importOriginal) => {
   return {
     ...actual,
     getDashboardSummary: vi.fn(),
+    getRecentStakeholderActivity: vi.fn(),
   };
 });
 
 import { GET } from "@/app/api/v1/dashboard/summary/route";
 import { requireServerPermission } from "@/modules/auth/authorization";
-import { getDashboardSummary } from "@/modules/dashboard/summary";
+import { getDashboardSummary, getRecentStakeholderActivity } from "@/modules/dashboard/summary";
 
 const actor = {
   id: "user-id",
@@ -28,6 +29,7 @@ describe("dashboard summary API authorization", () => {
   beforeEach(() => {
     vi.mocked(requireServerPermission).mockReset();
     vi.mocked(getDashboardSummary).mockReset();
+    vi.mocked(getRecentStakeholderActivity).mockReset();
   });
 
   it("returns 401 without a valid session", async () => {
@@ -62,13 +64,16 @@ describe("dashboard summary API authorization", () => {
   it("queries only after dashboard and stakeholder permissions succeed", async () => {
     vi.mocked(requireServerPermission)
       .mockResolvedValueOnce({ ok: true, actor })
+      .mockResolvedValueOnce({ ok: true, actor })
       .mockResolvedValueOnce({ ok: true, actor });
     vi.mocked(getDashboardSummary).mockResolvedValue({
       generated_at: "2026-10-13T00:00:00.000Z",
       stakeholder_metrics_available: true,
-      stakeholders: { total: 0, by_sector: [], workflow_progress: [] },
+      stakeholders: { total: 0, by_status: [], by_sector: [], workflow_progress: [] },
+      recent_activity: null,
       unavailable_metrics: [],
     });
+    vi.mocked(getRecentStakeholderActivity).mockResolvedValue([]);
     const response = await GET(
       new NextRequest("http://localhost/api/v1/dashboard/summary?sector_id=sector-1"),
     );
@@ -76,11 +81,35 @@ describe("dashboard summary API authorization", () => {
     expect(response.status).toBe(200);
     expect(requireServerPermission).toHaveBeenNthCalledWith(1, "dashboard:read");
     expect(requireServerPermission).toHaveBeenNthCalledWith(2, "stakeholders:read");
+    expect(requireServerPermission).toHaveBeenNthCalledWith(3, "stakeholder-activity:read");
     expect(getDashboardSummary).toHaveBeenCalledWith({
       sectorId: "sector-1",
       stakeholderId: null,
       stageId: null,
       workflowVersionId: null,
+    });
+    expect(getRecentStakeholderActivity).toHaveBeenCalledOnce();
+    expect(await response.json()).toMatchObject({ data: { recent_activity: [] } });
+  });
+
+  it("omits recent activity when the separate activity permission is missing", async () => {
+    vi.mocked(requireServerPermission)
+      .mockResolvedValueOnce({ ok: true, actor })
+      .mockResolvedValueOnce({ ok: true, actor })
+      .mockResolvedValueOnce({ ok: false, status: 403 });
+    vi.mocked(getDashboardSummary).mockResolvedValue({
+      generated_at: "2026-10-13T00:00:00.000Z",
+      stakeholder_metrics_available: true,
+      stakeholders: { total: 0, by_status: [], by_sector: [], workflow_progress: [] },
+      recent_activity: null,
+      unavailable_metrics: ["Aktivitas terbaru"],
+    });
+    const response = await GET(new NextRequest("http://localhost/api/v1/dashboard/summary"));
+
+    expect(response.status).toBe(200);
+    expect(getRecentStakeholderActivity).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({
+      data: { recent_activity: null, unavailable_metrics: ["Aktivitas terbaru"] },
     });
   });
 

@@ -4,6 +4,7 @@ import { stakeholderApiError } from "@/modules/stakeholders/http";
 import { requireServerPermission } from "@/modules/auth/authorization";
 import {
   DashboardQueryError,
+  getRecentStakeholderActivity,
   getDashboardSummary,
   parseDashboardFilters,
   stakeholderMetricsUnavailable,
@@ -31,8 +32,25 @@ export async function GET(request: NextRequest) {
     return stakeholderApiError(401, "UNAUTHORIZED", "Dashboard access is not allowed.");
   }
 
-  const summary = stakeholderAuthorization.ok
-    ? await getDashboardSummary(filters)
-    : stakeholderMetricsUnavailable();
-  return NextResponse.json({ data: summary });
+  if (!stakeholderAuthorization.ok) {
+    return NextResponse.json({ data: stakeholderMetricsUnavailable() });
+  }
+
+  const activityAuthorization = await requireServerPermission("stakeholder-activity:read");
+  if (!activityAuthorization.ok && activityAuthorization.status === 401) {
+    return stakeholderApiError(401, "UNAUTHORIZED", "Dashboard access is not allowed.");
+  }
+
+  const summary = await getDashboardSummary(filters);
+  const recentActivity = activityAuthorization.ok ? await getRecentStakeholderActivity() : null;
+  const unavailableMetrics = activityAuthorization.ok
+    ? summary.unavailable_metrics.filter((metric) => metric !== "Aktivitas terbaru")
+    : summary.unavailable_metrics;
+  return NextResponse.json({
+    data: {
+      ...summary,
+      recent_activity: recentActivity,
+      unavailable_metrics: unavailableMetrics,
+    },
+  });
 }

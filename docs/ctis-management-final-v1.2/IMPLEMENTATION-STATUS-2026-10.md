@@ -1,57 +1,60 @@
-# CTIS V1.2 implementation checkpoint — 13 October 2026
+# CTIS V1.2 implementation checkpoint — 14 October 2026
 
-This checkpoint records the safe capabilities implemented against the current Prisma schema. It
-does not imply business sign-off, complete V1 acceptance, or production readiness.
+This checkpoint records the implementation that can be exercised against the current schema.
+It does not imply business sign-off, complete V1 acceptance, or production readiness.
 
-## Stakeholder and workflow
+## Stakeholder
 
-- The Stakeholder list and detail remain read-only and server-authorized by `stakeholders:read`.
-- List search, sector filter, sorting, and pagination use fields available in the current schema.
-- Detail has URL-addressable tabs for Profile, Progress, NDA & Persuratan, Aset IP & Whitelist,
-  Feeds, CSIRT, Kegiatan, and Riwayat. Workflow progress is read-only and its labels come from
-  versioned database records; private event details are not returned.
-- Dashboard workflow summaries read published, versioned workflow data. Labels are not hardcoded.
-- Workflow transitions and official progress semantics remain disabled until SOP-001 and the
-  access matrix are approved.
-- Create, update, archive/restore, import, and export are not enabled. The current Stakeholder
-  model has no archive timestamp or submission/implementation dates, and no approved action
-  permission matrix is available.
+- The existing list/detail UI and read APIs remain in place. List filtering, sorting,
+  pagination, and sector summaries use PostgreSQL.
+- Create and edit APIs validate fields server-side, check duplicate active names and unique
+  codes, and write the Stakeholder mutation, AuditLog, and activity history in one transaction.
+- Archive/restore uses the existing `archivedAt` field. Archived rows require
+  `stakeholders:restore` for list visibility; archive and restore are separately authorized.
+- Detail editing includes status, sector, PIC, dates, and notes. Status codes are limited to the
+  established active, expired, in-progress, queued, and interested values.
+- NDA metadata create/update is available behind distinct database permissions. NDA numbers
+  remain operator-supplied; approval actions and private document storage are not implemented.
+- IP asset metadata create/update is available behind distinct database permissions. IP/CIDR
+  values are validated server-side. New assets create a pending whitelist request only; there
+  is no approval action, firewall integration, or asset archive field in the current schema.
+- Custom stakeholder milestones can be created/edited with audit history. They are not official
+  SOP stages; workflow stage transitions remain disabled pending SOP-001.
+- CSIRT remains read-only. CSV/XLSX import, export, and asset archival are not implemented.
+- Mutating APIs require explicit permissions such as `stakeholders:create`,
+  `stakeholders:update`, `stakeholders:archive`, `stakeholders:restore`,
+  `stakeholder-progress:update`, `stakeholder-nda:create/update`, and
+  `stakeholder-ip:create/update`. This work did not create users, grant permissions, or modify
+  permission records.
 
 ## Dashboard
 
-- `GET /api/v1/dashboard/summary` requires `dashboard:read`. It queries Stakeholder aggregates
-  only when the same current user also passes the database-backed `stakeholders:read` check.
-- Available metrics are database-backed counts by Stakeholder, sector, and published workflow
-  version. Workflow summaries are shown separately by version; counts across workflow versions
-  are not added together.
-- Unsupported implementation-year, NDA, IP/whitelist, CSIRT, activity, and infrastructure
-  metrics are explicitly reported as unavailable instead of displaying preview fixtures.
-- The current schema has no implementation-date field, so the implementation-year filter is
-  rejected with a validation error rather than silently ignored.
-- A dashboard-only user receives no Stakeholder aggregates unless the separate, current
-  `stakeholders:read` permission check also succeeds.
+- `GET /api/v1/dashboard/summary` requires `dashboard:read`. Stakeholder aggregates require
+  the same current user to pass the separate database-backed `stakeholders:read` check.
+- Total, sector, status, and published versioned-workflow summaries come from PostgreSQL.
+- Recent Stakeholder activity is queried only when `stakeholder-activity:read` also succeeds.
+- Upcoming activities, VM inventory/status, implementation-year, and other unavailable
+  metrics remain explicitly unavailable; no dummy operational counts are rendered.
+- Official progress semantics remain blocked pending SOP-001.
 
-## Synthetic demo data
+## Other modules
 
-Run `npm run db:seed:demo` only after an operator has separately provisioned and migrated a
-dedicated local `ctis_management_demo` database. The CLI refuses test/production mode, non-loopback
-hosts, any other database name, and non-interactive execution. It previews its contents and
-requires the exact interactive confirmation `SEED CTIS DEMO DATA`.
+- Documents/NDA register, Finance, Reports, and advanced Administration routes show an
+  accessible Coming Soon state; they expose no fake business APIs.
+- Activities/calendar and VM inventory require additive schema design. Repository governance
+  requires architect/integrator review before schema or migration changes. A read-only
+  architecture review identified activity cardinality and legacy activity-history semantics
+  that need resolution; no schema or migration was changed in this work.
+- VM password entry/reveal remains disabled. No credential encryption provider, HTTPS
+  enforcement, or step-up authentication was added.
 
-The repeatable seed creates 25 fictional Stakeholders, five synthetic sectors, and one explicitly
-DEMO-only versioned workflow with synthetic stages. Stable DEMO-prefixed identifiers are used;
-existing records are never updated. A collision aborts the entire transaction. It creates no
-users, roles, permissions, NDA, CSIRT, IP asset, or whitelist records. Seed behavior is tested
-only in `ctis_management_test`; it was not run against any development/demo database.
+## Synthetic demo data and database safety
 
-## Blocked domain capabilities
-
-NDA/correspondence/document storage, IP assets and whitelist request history, and CSIRT records
-are not represented by the current Prisma schema. Their implementation requires an additive
-schema/migration review, approved classification and access rules, document-storage policy, and
-domain-specific API acceptance. The read-only progress API is a provisional extension not yet
-listed in `API_CONTRACT.yaml`; it must be ratified before production use. The seed therefore does
-not claim to provide the related PRD demo records.
-
-No permission was granted, no development database was migrated or seeded, and no operational
-Stakeholder, NDA, IP, or CSIRT data was created.
+- The existing repeatable seed uses fictional data and has a dedicated target guard. It creates
+  no privileged users and grants no permissions.
+- The demo preview setup previously populated `ctis_management_demo`; this implementation
+  did not rerun migration, seed, bootstrap, or grant commands.
+- No development, test, demo, or production database was modified during this implementation.
+- Integration tests require `CTIS_TEST_DATABASE_URL` and verify that the actual target is
+  `ctis_management_test`. That environment variable was unavailable, so database integration
+  tests were not run.

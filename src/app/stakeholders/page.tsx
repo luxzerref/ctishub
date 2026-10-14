@@ -1,7 +1,14 @@
 import { PermissionPage } from "@/components/auth/permission-page";
 import { StakeholderList } from "@/components/stakeholders/stakeholder-list";
+import { requireServerPermission } from "@/modules/auth/authorization";
 
-export default function StakeholdersPage() {
+export default async function StakeholdersPage() {
+  const [createAuthorization, archiveAuthorization, restoreAuthorization] = await Promise.all([
+    requireServerPermission("stakeholders:create"),
+    requireServerPermission("stakeholders:archive"),
+    requireServerPermission("stakeholders:restore"),
+  ]);
+
   return (
     <PermissionPage permission="stakeholders:read">
       <section className="section-heading">
@@ -11,7 +18,11 @@ export default function StakeholdersPage() {
           <p>Daftar stakeholder dari basis data CTIS.</p>
         </div>
       </section>
-      <StakeholderList />
+      <StakeholderList
+        canArchive={archiveAuthorization.ok}
+        canCreate={createAuthorization.ok}
+        canRestore={restoreAuthorization.ok}
+      />
     </PermissionPage>
   );
 }
