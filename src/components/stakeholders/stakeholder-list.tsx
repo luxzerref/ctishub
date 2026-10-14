@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
+import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
 import type {
   NdaStatusFilter,
   StakeholderListResult,
@@ -41,10 +42,12 @@ export function StakeholderList({
   canCreate = false,
   canArchive = false,
   canRestore = false,
+  canImport = false,
 }: {
   canCreate?: boolean;
   canArchive?: boolean;
   canRestore?: boolean;
+  canImport?: boolean;
 }) {
   const [result, setResult] = useState<StakeholderListResult | null>(null);
   const [sectors, setSectors] = useState<SectorResponse["data"]>([]);
@@ -60,6 +63,7 @@ export function StakeholderList({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState("");
@@ -163,16 +167,28 @@ export function StakeholderList({
 
   return (
     <>
-      {canCreate ? (
+      {canCreate || canImport ? (
         <div className="stakeholder-create-action">
-          <button
-            aria-expanded={createOpen}
-            className="action-button"
-            onClick={() => setCreateOpen((current) => !current)}
-            type="button"
-          >
-            {createOpen ? "Tutup form" : "+ Tambah Stakeholder"}
-          </button>
+          {canCreate ? (
+            <button
+              aria-expanded={createOpen}
+              className="action-button"
+              onClick={() => setCreateOpen((current) => !current)}
+              type="button"
+            >
+              {createOpen ? "Tutup form" : "+ Tambah Stakeholder"}
+            </button>
+          ) : null}
+          {canImport ? (
+            <button
+              aria-expanded={importOpen}
+              className="action-button secondary"
+              onClick={() => setImportOpen((current) => !current)}
+              type="button"
+            >
+              {importOpen ? "Tutup import" : "Import CSV/XLSX"}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {createOpen ? (
@@ -184,6 +200,9 @@ export function StakeholderList({
           }}
           sectors={sectors}
         />
+      ) : null}
+      {importOpen && canImport ? (
+        <StakeholderImportForm onImported={() => setRetry((current) => current + 1)} />
       ) : null}
       {result ? (
         <section aria-label="Ringkasan stakeholder" className="stakeholder-summary">

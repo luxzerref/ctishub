@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type {
   StakeholderIpAssetDto,
   StakeholderNdaDto,
+  StakeholderOverviewDto,
   StakeholderProgressDto,
 } from "@/modules/stakeholders/read";
 
@@ -107,6 +108,88 @@ export function StakeholderMilestoneForm({
   );
 }
 
+export function StakeholderStatusSummaryForm({
+  stakeholder,
+  onSaved,
+}: {
+  stakeholder: StakeholderOverviewDto;
+  onSaved: () => void;
+}) {
+  return (
+    <MutationForm
+      endpoint={`/api/v1/stakeholders/${encodeURIComponent(stakeholder.id)}`}
+      method="PATCH"
+      onSaved={onSaved}
+      title="Edit ringkasan status"
+    >
+      <label className="field">
+        Status stakeholder
+        <select defaultValue={stakeholder.status} name="status" required>
+          <option value="active">Aktif</option>
+          <option value="expired">Kadaluwarsa</option>
+          <option value="in_progress">Proses</option>
+          <option value="queued">Antrian</option>
+          <option value="interested">Minat</option>
+        </select>
+      </label>
+      <label className="field">Tanggal pengajuan<input defaultValue={shortDate(stakeholder.submitted_at)} name="submitted_at" type="date" /></label>
+      <label className="field">Implementasi dimulai<input defaultValue={shortDate(stakeholder.implemented_at)} name="implemented_at" type="date" /></label>
+    </MutationForm>
+  );
+}
+
+export function StakeholderCsirtForm({
+  stakeholderId,
+  csirt,
+  onSaved,
+}: {
+  stakeholderId: string;
+  csirt: StakeholderOverviewDto["csirt"];
+  onSaved: () => void;
+}) {
+  const knownStatuses = ["unverified", "verified", "formed", "not_formed", "verified_demo", "unverified_demo"];
+  return (
+    <MutationForm
+      endpoint={`/api/v1/stakeholders/${encodeURIComponent(stakeholderId)}/csirt`}
+      method="PATCH"
+      onSaved={onSaved}
+      title={csirt ? "Edit informasi CSIRT" : "Tambah informasi CSIRT"}
+    >
+      <label className="field">Nama tim CSIRT<input defaultValue={csirt?.team_name ?? ""} maxLength={160} name="team_name" required={!csirt} /></label>
+      {csirt && knownStatuses.includes(csirt.status) ? (
+        <label className="field">
+          Status CSIRT
+          <select defaultValue={csirt.status} name="status">
+            <option value="unverified">Belum terverifikasi</option>
+            <option value="verified">Terverifikasi</option>
+            <option value="formed">Sudah terbentuk</option>
+            <option value="not_formed">Belum terbentuk</option>
+            {csirt.is_demo ? <option value="verified_demo">Terverifikasi · DEMO</option> : null}
+            {csirt.is_demo ? <option value="unverified_demo">Belum terverifikasi · DEMO</option> : null}
+          </select>
+        </label>
+      ) : null}
+      {csirt && !knownStatuses.includes(csirt.status) ? <p className="stakeholder-readonly-note">Status tersimpan: {csirt.status}. Nilai ini tidak diubah oleh form agar status yang belum distandardisasi tetap utuh.</p> : null}
+      {!csirt ? (
+        <label className="field">
+          Status CSIRT
+          <select defaultValue="unverified" name="status">
+            <option value="unverified">Belum terverifikasi</option>
+            <option value="verified">Terverifikasi</option>
+            <option value="formed">Sudah terbentuk</option>
+            <option value="not_formed">Belum terbentuk</option>
+          </select>
+        </label>
+      ) : null}
+      <label className="field">Kontak koordinasi<input defaultValue={csirt?.contact_name ?? ""} maxLength={160} name="contact_name" /></label>
+      <label className="field">Email kontak<input defaultValue={csirt?.contact_email ?? ""} maxLength={254} name="contact_email" type="email" /></label>
+      <label className="field">Website<input defaultValue={csirt?.website ?? ""} maxLength={2048} name="website" type="url" /></label>
+      <label className="field">Verifikasi terakhir<input defaultValue={shortDate(csirt?.last_verified_at)} name="last_verified_at" type="date" /></label>
+      <label className="field">Catatan CSIRT<textarea defaultValue={csirt?.notes ?? ""} maxLength={2000} name="notes" /></label>
+    </MutationForm>
+  );
+}
+
 export function StakeholderNdaForm({
   stakeholderId,
   nda,
@@ -127,6 +210,8 @@ export function StakeholderNdaForm({
       <label className="field">Berlaku hingga<input defaultValue={shortDate(nda?.expires_at)} name="expires_at" type="date" /></label>
       <label className="field">Pemilik metadata<input defaultValue={nda?.owner_name ?? ""} maxLength={160} name="owner_name" /></label>
       <label className="field">Referensi dokumen<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>
+      <label className="field">Klasifikasi<input defaultValue={nda?.classification ?? ""} maxLength={80} name="classification" /></label>
+      <label className="field">Catatan<textarea defaultValue={nda?.notes ?? ""} maxLength={2000} name="notes" /></label>
     </MutationForm>
   );
 }
@@ -144,11 +229,14 @@ export function StakeholderIpAssetForm({
     ? `/api/v1/stakeholders/${encodeURIComponent(stakeholderId)}/ip-assets/${encodeURIComponent(asset.id)}`
     : `/api/v1/stakeholders/${encodeURIComponent(stakeholderId)}/ip-assets`;
   return (
-    <MutationForm endpoint={endpoint} method={asset ? "PATCH" : "POST"} onSaved={onSaved} title={asset ? "Edit metadata aset" : "Tambah aset IP"}>
+    <MutationForm endpoint={endpoint} method={asset ? "PATCH" : "POST"} onSaved={onSaved} title={asset ? "Edit metadata aset" : "Tambah aset whitelist"}>
       <label className="field">Alamat IP / CIDR<input defaultValue={asset?.ip_cidr ?? ""} maxLength={50} name="ip_cidr" required /></label>
       <label className="field">Domain terkait<input defaultValue={asset?.domain_name ?? ""} maxLength={253} name="domain_name" /></label>
       <label className="field">Nama aset<input defaultValue={asset?.label ?? ""} maxLength={160} name="label" required /></label>
       <label className="field">Lingkungan<input defaultValue={asset?.environment ?? ""} maxLength={80} name="environment" /></label>
+      <label className="field">Klasifikasi<input defaultValue={asset?.classification ?? ""} maxLength={80} name="classification" /></label>
+      <label className="field">Verifikasi aset<input defaultValue={shortDate(asset?.verified_at)} name="verified_at" type="date" /></label>
+      <label className="field">Catatan aset<textarea defaultValue={asset?.notes ?? ""} maxLength={2000} name="notes" /></label>
       {!asset ? <label className="field">Tujuan pengajuan whitelist<textarea maxLength={500} name="purpose" /></label> : null}
     </MutationForm>
   );

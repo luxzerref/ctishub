@@ -9,9 +9,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import {
+  StakeholderCsirtForm,
   StakeholderIpAssetForm,
   StakeholderMilestoneForm,
   StakeholderNdaForm,
+  StakeholderStatusSummaryForm,
 } from "@/components/stakeholders/stakeholder-related-forms";
 import type {
   StakeholderActivityDto,
@@ -73,6 +75,9 @@ function statusLabel(status: string): string {
     interested: "Minat",
     formed: "Sudah terbentuk",
     not_formed: "Belum terbentuk",
+    verified: "Terverifikasi",
+    verified_demo: "Terverifikasi · DEMO",
+    unverified_demo: "Belum terverifikasi · DEMO",
     pending: "Menunggu",
     approved: "Disetujui",
     rejected: "Ditolak",
@@ -110,6 +115,7 @@ export function StakeholderDetail({
   canUpdateNda = false,
   canCreateIpAsset = false,
   canUpdateIpAsset = false,
+  canUpdateCsirt = false,
 }: {
   id: string;
   canUpdate?: boolean;
@@ -120,6 +126,7 @@ export function StakeholderDetail({
   canUpdateNda?: boolean;
   canCreateIpAsset?: boolean;
   canUpdateIpAsset?: boolean;
+  canUpdateCsirt?: boolean;
 }) {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -268,20 +275,37 @@ export function StakeholderDetail({
                 <div><dt>Tanggal pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
                 <div><dt>Implementasi dimulai</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
               </dl>
-              <p className="stakeholder-readonly-note">Perubahan status memerlukan alur persetujuan dan permission yang sesuai.</p>
+              {canUpdate && !stakeholder.archived_at ? (
+                <StakeholderStatusSummaryForm
+                  key={`status-${stakeholderState.retry}`}
+                  onSaved={() => setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }))}
+                  stakeholder={stakeholder}
+                />
+              ) : <p className="stakeholder-readonly-note">Perubahan memerlukan permission stakeholders:update.</p>}
             </section>
             <section aria-labelledby="stakeholder-csirt-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-csirt-title">CSIRT</h2><p>Status kesiapan tim</p></div></div>
               {stakeholder.access.csirt ? (
                 stakeholder.csirt ? (
-                  <dl className="stakeholder-status-summary">
-                    <div><dt>Tim</dt><dd>{stakeholder.csirt.team_name}</dd></div>
-                    <div><dt>Status</dt><dd>{statusLabel(stakeholder.csirt.status)}</dd></div>
-                    <div><dt>Kontak</dt><dd>{stakeholder.csirt.contact_name ?? "—"}</dd></div>
-                    <div><dt>Verifikasi terakhir</dt><dd>{formatDate(stakeholder.csirt.last_verified_at)}</dd></div>
-                  </dl>
+                  <>
+                    <dl className="stakeholder-status-summary">
+                      <div><dt>Tim</dt><dd>{stakeholder.csirt.team_name}</dd></div>
+                      <div><dt>Status</dt><dd>{statusLabel(stakeholder.csirt.status)}</dd></div>
+                      <div><dt>Kontak</dt><dd>{stakeholder.csirt.contact_name ?? "—"}</dd></div>
+                      <div><dt>Verifikasi terakhir</dt><dd>{formatDate(stakeholder.csirt.last_verified_at)}</dd></div>
+                    </dl>
+                    {stakeholder.csirt.notes ? <p>{stakeholder.csirt.notes}</p> : null}
+                  </>
                 ) : <p className="stakeholder-empty-inline">Belum ada informasi CSIRT.</p>
               ) : <p className="stakeholder-readonly-note">Informasi CSIRT memerlukan permission stakeholder-csirt:read.</p>}
+              {stakeholder.access.csirt && canUpdateCsirt && !stakeholder.archived_at ? (
+                <StakeholderCsirtForm
+                  key={`csirt-${stakeholderState.retry}`}
+                  csirt={stakeholder.csirt}
+                  onSaved={() => setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }))}
+                  stakeholderId={id}
+                />
+              ) : null}
             </section>
           </aside>
         </div>
@@ -351,7 +375,8 @@ export function StakeholderDetail({
               {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
                 <article className="stakeholder-record-card" key={`${nda.id}-${ndas.retry}`}>
                   <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><span className={`status-chip stakeholder-badge stakeholder-badge-${nda.status}`}>{statusLabel(nda.status)}</span></div>
-                  <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div></dl>
+                  <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div><div><dt>Klasifikasi</dt><dd>{nda.classification ?? "—"}</dd></div></dl>
+                  {nda.notes ? <p>{nda.notes}</p> : null}
                   <h4>Persetujuan</h4>
                   {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
                   {canUpdateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`${nda.id}-${ndas.retry}`} nda={nda} onSaved={retryNdas} stakeholderId={id} /> : null}
@@ -368,7 +393,7 @@ export function StakeholderDetail({
             <section aria-labelledby="stakeholder-assets-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-assets-title">Aset Whitelist</h2><p>Inventaris aset; tidak mengubah firewall atau kontrol jaringan.</p></div></div>
               {canCreateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm key={`new-${assets.retry}`} onSaved={retryAssets} stakeholderId={id} /> : null}
-              {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th><th scope="col">Aksi</th></tr></thead><tbody>{data.map((asset) => <tr key={`${asset.id}-${assets.retry}`}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small></td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td><td>{canUpdateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm asset={asset} onSaved={retryAssets} stakeholderId={id} /> : "—"}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
+              {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Klasifikasi</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th><th scope="col">Aksi</th></tr></thead><tbody>{data.map((asset) => <tr key={`${asset.id}-${assets.retry}`}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small>{asset.notes ? <small className="stakeholder-code">{asset.notes}</small> : null}</td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td>{asset.classification ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td><td>{canUpdateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm asset={asset} onSaved={retryAssets} stakeholderId={id} /> : "—"}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
             </section>
           )}
         </ResourcePanel>

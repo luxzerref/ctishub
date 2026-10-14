@@ -1,0 +1,301 @@
+import ExcelJS from "exceljs";
+import { Readable } from "node:stream";
+
+import { prisma } from "@/lib/prisma";
+import { parseStakeholderMutation, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
+
+const maximumRows = 500;
+const maximumFileBytes = 2 * 1024 * 1024;
+const templateHeaders = [
+  "code",
+  "name",
+  "status",
+  "sector_code",
+  "legal_name",
+  "stakeholder_type",
+  "pic_name",
+  "submitted_at",
+  "implemented_at",
+  "notes",
+] as const;
+
+const importAliases: Record<string, string> = {
+  stakeholder_code: "code",
+  stakeholder_name: "name",
+  sector: "sector_code",
+  pic: "pic_name",
+  submission_date: "submitted_at",
+  implementation_date: "implemented_at",
+};
+
+export class StakeholderImportError extends Error {
+  constructor(readonly status: 400 | 409 | 413 | 422, readonly code: string) {
+    super(code);
+  }
+}
+
+export type StakeholderImportRowResult = {
+  row: number;
+  code: string | null;
+  name: string | null;
+  errors: string[];
+};
+
+type ParsedImportRow = {
+  row: number;
+  input: StakeholderMutationInput;
+  code: string;
+  name: string;
+};
+
+type ImportPreview = {
+  rows: StakeholderImportRowResult[];
+  validRows: ParsedImportRow[];
+};
+
+function cellText(value: unknown, dateField: boolean, date1904: boolean): string {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return dateField ? value.toISOString().slice(0, 10) : value.toISOString();
+  if (dateField && typeof value === "number") {
+    const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+    const date = new Date(epoch + value * 86_400_000);
+    if (Number.isNaN(date.getTime())) throw new StakeholderImportError(400, "INVALID_CELL_VALUE");
+    return date.toISOString().slice(0, 10);
+  }
+  if (typeof value === "object") throw new StakeholderImportError(400, "INVALID_CELL_VALUE");
+  return String(value).trim();
+}
+
+async function readRows(buffer: Buffer, filename: string): Promise<Array<{ row: number; values: Record<string, string> }>> {
+  if (buffer.length > maximumFileBytes) throw new StakeholderImportError(413, "FILE_TOO_LARGE");
+  const extension = filename.toLowerCase().split(".").pop();
+  if (extension !== "csv" && extension !== "xlsx") throw new StakeholderImportError(400, "UNSUPPORTED_FILE");
+
+  const workbook = new ExcelJS.Workbook();
+  let worksheet: ExcelJS.Worksheet;
+  try {
+    worksheet = extension === "csv"
+      ? await workbook.csv.read(Readable.from([buffer]))
+      : (await workbook.xlsx.read(Readable.from([buffer]))).worksheets[0]!;
+  } catch {
+    throw new StakeholderImportError(400, "INVALID_FILE");
+  }
+  if (!worksheet) throw new StakeholderImportError(400, "EMPTY_FILE");
+  if (worksheet.rowCount > maximumRows + 1 || worksheet.columnCount > templateHeaders.length) {
+    throw new StakeholderImportError(413, "IMPORT_DIMENSIONS_EXCEEDED");
+  }
+  const headerRow = worksheet.getRow(1);
+  if (Array.from({ length: headerRow.cellCount }, (_, index) => headerRow.getCell(index + 1))
+    .some((cell) => cell.type === ExcelJS.ValueType.Formula)) {
+    throw new StakeholderImportError(400, "FORMULAS_NOT_ALLOWED");
+  }
+  const originalHeaders = Array.from({ length: headerRow.cellCount }, (_, index) =>
+    cellText(headerRow.getCell(index + 1).value, false, workbook.properties.date1904)
+      .replace(/^\uFEFF/, "")
+      .toLowerCase(),
+  );
+  const headers = originalHeaders.map((header) => importAliases[header] ?? header);
+  if (headers.some((header) => !templateHeaders.includes(header as (typeof templateHeaders)[number]))) {
+    throw new StakeholderImportError(400, "UNSUPPORTED_COLUMN");
+  }
+  if (new Set(headers).size !== headers.length) throw new StakeholderImportError(400, "DUPLICATE_COLUMN");
+  for (const required of ["code", "name", "status"]) {
+    if (!headers.includes(required)) throw new StakeholderImportError(400, "REQUIRED_COLUMN_MISSING");
+  }
+
+  const rows: Array<{ row: number; values: Record<string, string> }> = [];
+  for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+    const source = worksheet.getRow(rowNumber);
+    if (Array.from({ length: source.cellCount }, (_, index) => source.getCell(index + 1))
+      .some((cell) => cell.type === ExcelJS.ValueType.Formula)) {
+      throw new StakeholderImportError(400, "FORMULAS_NOT_ALLOWED");
+    }
+    const values = Object.fromEntries(headers.map((header, index) => [
+      header,
+      cellText(source.getCell(index + 1).value, header === "submitted_at" || header === "implemented_at", workbook.properties.date1904),
+    ]));
+    if (Object.values(values).every((value) => value === "")) continue;
+    rows.push({ row: rowNumber, values });
+    if (rows.length > maximumRows) throw new StakeholderImportError(413, "TOO_MANY_ROWS");
+  }
+  if (!rows.length) throw new StakeholderImportError(400, "EMPTY_FILE");
+  return rows;
+}
+
+function toMutationInput(
+  values: Record<string, string>,
+  sectorId: string | null,
+): StakeholderMutationInput {
+  return parseStakeholderMutation({
+    code: values.code,
+    name: values.name,
+    status: values.status,
+    sector_id: sectorId,
+    legal_name: values.legal_name || null,
+    stakeholder_type: values.stakeholder_type || null,
+    pic_name: values.pic_name || null,
+    submitted_at: values.submitted_at || null,
+    implemented_at: values.implemented_at || null,
+    notes: values.notes || null,
+  });
+}
+
+async function createPreview(rows: Array<{ row: number; values: Record<string, string> }>): Promise<ImportPreview> {
+  const sectors = await prisma.sector.findMany({
+    where: { isActive: true },
+    select: { id: true, code: true },
+  });
+  const sectorIds = new Map(sectors.map((sector) => [sector.code.toLowerCase(), sector.id]));
+
+  const results: StakeholderImportRowResult[] = [];
+  const validRows: ParsedImportRow[] = [];
+  const incomingCodes = new Set<string>();
+  const incomingNames = new Set<string>();
+  const candidates: Array<{ row: number; values: Record<string, string>; input: StakeholderMutationInput }> = [];
+
+  for (const { row, values } of rows) {
+    const code = values.code || null;
+    const name = values.name || null;
+    const errors: string[] = [];
+    const sectorCode = values.sector_code?.toLowerCase();
+    const sectorId = sectorCode ? sectorIds.get(sectorCode) : null;
+    if (sectorCode && !sectorId) errors.push("INVALID_SECTOR");
+    try {
+      const input = toMutationInput(values, sectorId ?? null);
+      if (!input.code || !input.name) throw new Error("REQUIRED_FIELD");
+      if (incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
+      if (incomingNames.has(input.name.toLowerCase())) errors.push("DUPLICATE_FILE_NAME");
+      incomingCodes.add(input.code.toLowerCase());
+      incomingNames.add(input.name.toLowerCase());
+      candidates.push({ row, values, input });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "INVALID_ROW";
+      errors.push(code);
+    }
+    results.push({ row, code, name, errors: [...new Set(errors)] });
+  }
+
+  const codes = [...new Set(candidates.map(({ input }) => input.code).filter((value): value is string => Boolean(value)))];
+  const names = [...new Set(candidates.map(({ input }) => input.name).filter((value): value is string => Boolean(value)))];
+  const existing = codes.length || names.length
+    ? await prisma.stakeholder.findMany({
+        where: {
+          OR: [
+            ...(codes.length ? [{ code: { in: codes } }] : []),
+            ...(names.length ? [{ name: { in: names, mode: "insensitive" as const }, archivedAt: null }] : []),
+          ],
+        },
+        select: { code: true, name: true, archivedAt: true },
+      })
+    : [];
+  const existingCodes = new Set(existing.map(({ code }) => code.toLowerCase()));
+  const existingNames = new Set(existing.filter(({ archivedAt }) => !archivedAt).map(({ name }) => name.toLowerCase()));
+
+  for (const candidate of candidates) {
+    const result = results.find((item) => item.row === candidate.row);
+    if (!result) continue;
+    if (existingCodes.has(candidate.input.code!.toLowerCase())) result.errors.push("DUPLICATE_CODE");
+    if (existingNames.has(candidate.input.name!.toLowerCase())) result.errors.push("DUPLICATE_NAME");
+    if (!result.errors.length) {
+      validRows.push({
+        row: candidate.row,
+        input: candidate.input,
+        code: candidate.input.code!,
+        name: candidate.input.name!,
+      });
+    }
+  }
+  return { rows: results, validRows };
+}
+
+export async function previewStakeholderImport(
+  buffer: Buffer,
+  filename: string,
+): Promise<{ rows: StakeholderImportRowResult[]; valid: number; invalid: number }> {
+  const preview = await createPreview(await readRows(buffer, filename));
+  return {
+    rows: preview.rows,
+    valid: preview.validRows.length,
+    invalid: preview.rows.length - preview.validRows.length,
+  };
+}
+
+export async function importStakeholders(
+  buffer: Buffer,
+  filename: string,
+  actorId: string,
+): Promise<{ rows: StakeholderImportRowResult[]; created: number; skipped: number }> {
+  const preview = await createPreview(await readRows(buffer, filename));
+  await prisma.$transaction(async (transaction) => {
+    const codes = preview.validRows.map(({ code }) => code);
+    const names = preview.validRows.map(({ name }) => name);
+    if (codes.length) {
+      const conflicts = await transaction.stakeholder.findMany({
+        where: {
+          OR: [
+            { code: { in: codes } },
+            { name: { in: names, mode: "insensitive" }, archivedAt: null },
+          ],
+        },
+        select: { id: true },
+        take: 1,
+      });
+      if (conflicts.length) throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+    }
+    const sectorIds = [...new Set(preview.validRows.map(({ input }) => input.sectorId).filter((id): id is string => Boolean(id)))];
+    if (sectorIds.length) {
+      const activeSectorCount = await transaction.sector.count({
+        where: { id: { in: sectorIds }, isActive: true },
+      });
+      if (activeSectorCount !== sectorIds.length) throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+    }
+    for (const row of preview.validRows) {
+      const input = row.input;
+      if (!input.status) throw new StakeholderImportError(422, "INVALID_ROW");
+      const stakeholder = await transaction.stakeholder.create({
+        data: {
+          code: row.code,
+          name: row.name,
+          status: input.status,
+          legalName: input.legalName ?? null,
+          stakeholderType: input.stakeholderType ?? "organization",
+          sectorId: input.sectorId ?? null,
+          picName: input.picName ?? null,
+          submittedAt: input.submittedAt ?? null,
+          implementedAt: input.implementedAt ?? null,
+          notes: input.notes ?? null,
+          createdById: actorId,
+        },
+        select: { id: true },
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId,
+          action: "stakeholder.imported",
+          entityType: "stakeholder",
+          entityId: stakeholder.id,
+          message: "Stakeholder record imported.",
+          details: { source_row: row.row, changed_fields: Object.keys(input).sort() },
+        },
+      });
+      await transaction.stakeholderActivity.create({
+        data: { stakeholderId: stakeholder.id, category: "stakeholder", description: "Profil stakeholder diimpor." },
+      });
+    }
+  }, { isolationLevel: "Serializable", maxWait: 5_000, timeout: 30_000 });
+  return {
+    rows: preview.rows,
+    created: preview.validRows.length,
+    skipped: preview.rows.length - preview.validRows.length,
+  };
+}
+
+export async function createStakeholderImportTemplate(format: "csv" | "xlsx"): Promise<Buffer> {
+  if (format === "csv") {
+    return Buffer.from(`${templateHeaders.join(",")}\r\n`, "utf8");
+  }
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Stakeholders");
+  worksheet.addRow([...templateHeaders]);
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}

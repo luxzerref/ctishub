@@ -13,18 +13,30 @@ It does not imply business sign-off, complete V1 acceptance, or production readi
   `stakeholders:restore` for list visibility; archive and restore are separately authorized.
 - Detail editing includes status, sector, PIC, dates, and notes. Status codes are limited to the
   established active, expired, in-progress, queued, and interested values.
+- Ringkasan Status can edit stakeholder status and dates with `stakeholders:update`; the
+  server validates and audits the mutation.
 - NDA metadata create/update is available behind distinct database permissions. NDA numbers
-  remain operator-supplied; approval actions and private document storage are not implemented.
+  remain operator-supplied; effective dates, owner, document reference, classification, and
+  notes are editable. Approval actions and private document storage are not implemented.
 - IP asset metadata create/update is available behind distinct database permissions. IP/CIDR
-  values are validated server-side. New assets create a pending whitelist request only; there
-  is no approval action, firewall integration, or asset archive field in the current schema.
+  values are validated server-side. Classification, verification date, and notes are editable.
+  New assets create a pending whitelist request only; there is no approval action, firewall
+  integration, or asset archive field in the current schema.
 - Custom stakeholder milestones can be created/edited with audit history. They are not official
   SOP stages; workflow stage transitions remain disabled pending SOP-001.
-- CSIRT remains read-only. CSV/XLSX import, export, and asset archival are not implemented.
+- CSIRT overview metadata/status can be created or edited with `stakeholder-csirt:update`,
+  independently of the `stakeholder-csirt:read` permission. Nonstandard stored statuses are
+  preserved rather than silently rewritten.
+- CSV/XLSX import provides downloadable templates, preview/dry-run, row validation and duplicate
+  reporting. Only valid rows are imported; repeats are reported as duplicates rather than
+  overwriting records. Imports are bounded to 500 rows/2 MB and write records, activity, and
+  AuditLog entries transactionally under `stakeholders:import`.
+- CSV/XLSX export and asset archival are not implemented.
 - Mutating APIs require explicit permissions such as `stakeholders:create`,
   `stakeholders:update`, `stakeholders:archive`, `stakeholders:restore`,
   `stakeholder-progress:update`, `stakeholder-nda:create/update`, and
-  `stakeholder-ip:create/update`. This work did not create users, grant permissions, or modify
+  `stakeholder-ip:create/update`, `stakeholder-csirt:update`, and `stakeholders:import`.
+  Permissions remain default-deny; this work did not create users, grant permissions, or modify
   permission records.
 
 ## Dashboard

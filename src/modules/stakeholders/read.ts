@@ -110,6 +110,8 @@ export type StakeholderNdaDto = {
   status: "active" | "expired" | "pending";
   owner_name: string | null;
   document_reference: string | null;
+  classification: string | null;
+  notes: string | null;
   is_demo: boolean;
   approvals: Array<{ id: string; action: string; decision: string; comment: string | null; created_at: string }>;
 };
@@ -120,6 +122,8 @@ export type StakeholderIpAssetDto = {
   domain_name: string | null;
   label: string;
   environment: string | null;
+  classification: string | null;
+  notes: string | null;
   verified_at: string | null;
   is_demo: boolean;
   whitelist_status: "approved" | "pending" | "expired" | "not_requested";
@@ -140,6 +144,7 @@ export type StakeholderOverviewDto = StakeholderReadDto & {
     contact_email: string | null;
     website: string | null;
     last_verified_at: string | null;
+    notes: string | null;
     is_demo: boolean;
   } | null;
   access: { csirt: boolean };
@@ -493,6 +498,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
             contactEmail: true,
             website: true,
             lastVerifiedAt: true,
+            notes: true,
             isDemo: true,
           },
         },
@@ -516,6 +522,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       contact_email: record.csirt.contactEmail,
       website: record.csirt.website,
       last_verified_at: record.csirt.lastVerifiedAt?.toISOString() ?? null,
+      notes: record.csirt.notes,
       is_demo: record.csirt.isDemo,
     } : null,
     access,
@@ -592,7 +599,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     orderBy: [{ expiresAt: "desc" }, { createdAt: "desc" }],
     select: {
       id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true,
-      documentReference: true, isDemo: true,
+      documentReference: true, classification: true, notes: true, isDemo: true,
       approvals: { orderBy: { createdAt: "desc" }, select: { id: true, action: true, decision: true, comment: true, createdAt: true } },
     },
   });
@@ -600,7 +607,8 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     id: nda.id, nda_number: nda.ndaNumber, signed_at: nda.signedAt?.toISOString() ?? null,
     effective_at: nda.effectiveAt?.toISOString() ?? null, expires_at: nda.expiresAt?.toISOString() ?? null,
     status: nda.effectiveAt && nda.effectiveAt > now ? "pending" : nda.expiresAt && nda.expiresAt < now ? "expired" : "active",
-    owner_name: nda.ownerName, document_reference: nda.documentReference, is_demo: nda.isDemo,
+    owner_name: nda.ownerName, document_reference: nda.documentReference, classification: nda.classification,
+    notes: nda.notes, is_demo: nda.isDemo,
     approvals: nda.approvals.map((approval) => ({
       id: approval.id, action: approval.action, decision: approval.decision, comment: approval.comment,
       created_at: approval.createdAt.toISOString(),
@@ -616,7 +624,8 @@ export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpA
     where: { stakeholderId: id },
     orderBy: { createdAt: "desc" },
     select: {
-      id: true, ipCidr: true, domainName: true, label: true, environment: true, verifiedAt: true, isDemo: true,
+      id: true, ipCidr: true, domainName: true, label: true, environment: true, verifiedAt: true,
+      classification: true, notes: true, isDemo: true,
       requests: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, validUntil: true } },
     },
   });
@@ -633,6 +642,8 @@ export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpA
       domain_name: asset.domainName,
       label: asset.label,
       environment: asset.environment,
+      classification: asset.classification,
+      notes: asset.notes,
       verified_at: asset.verifiedAt?.toISOString() ?? null,
       is_demo: asset.isDemo,
       whitelist_status: whitelistStatus,

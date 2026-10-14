@@ -23,6 +23,7 @@ export default async function StakeholderDetailPage({
     ndaUpdateAuthorization,
     ipCreateAuthorization,
     ipUpdateAuthorization,
+    csirtUpdateAuthorization,
   ] = await Promise.all([
     requireServerPermission("stakeholders:update"),
     requireServerPermission("stakeholders:archive"),
@@ -32,6 +33,7 @@ export default async function StakeholderDetailPage({
     requireServerPermission("stakeholder-nda:update"),
     requireServerPermission("stakeholder-ip:create"),
     requireServerPermission("stakeholder-ip:update"),
+    requireServerPermission("stakeholder-csirt:update"),
   ]);
 
   return (
@@ -50,6 +52,7 @@ export default async function StakeholderDetailPage({
         canManageProgress={progressAuthorization.ok}
         canRestore={restoreAuthorization.ok}
         canUpdate={updateAuthorization.ok}
+        canUpdateCsirt={csirtUpdateAuthorization.ok}
         canUpdateIpAsset={ipUpdateAuthorization.ok}
         canUpdateNda={ndaUpdateAuthorization.ok}
         id={id}

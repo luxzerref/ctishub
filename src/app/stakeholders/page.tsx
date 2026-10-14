@@ -3,10 +3,11 @@ import { StakeholderList } from "@/components/stakeholders/stakeholder-list";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
 export default async function StakeholdersPage() {
-  const [createAuthorization, archiveAuthorization, restoreAuthorization] = await Promise.all([
+  const [createAuthorization, archiveAuthorization, restoreAuthorization, importAuthorization] = await Promise.all([
     requireServerPermission("stakeholders:create"),
     requireServerPermission("stakeholders:archive"),
     requireServerPermission("stakeholders:restore"),
+    requireServerPermission("stakeholders:import"),
   ]);
 
   return (
@@ -21,6 +22,7 @@ export default async function StakeholdersPage() {
       <StakeholderList
         canArchive={archiveAuthorization.ok}
         canCreate={createAuthorization.ok}
+        canImport={importAuthorization.ok}
         canRestore={restoreAuthorization.ok}
       />
     </PermissionPage>

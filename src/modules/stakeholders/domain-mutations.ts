@@ -29,6 +29,8 @@ type NdaInput = {
   expiresAt?: Date | null;
   ownerName?: string | null;
   documentReference?: string | null;
+  classification?: string | null;
+  notes?: string | null;
 };
 
 type IpAssetInput = {
@@ -37,6 +39,19 @@ type IpAssetInput = {
   label?: string;
   environment?: string | null;
   purpose?: string | null;
+  verifiedAt?: Date | null;
+  classification?: string | null;
+  notes?: string | null;
+};
+
+type CsirtInput = {
+  teamName?: string;
+  status?: "unverified" | "verified" | "formed" | "not_formed" | "verified_demo" | "unverified_demo";
+  contactName?: string | null;
+  contactEmail?: string | null;
+  website?: string | null;
+  lastVerifiedAt?: Date | null;
+  notes?: string | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -193,7 +208,7 @@ export async function updateStakeholderMilestone(
 
 export function parseNdaInput(value: unknown, partial = false): NdaInput {
   if (!isRecord(value)) throw new StakeholderDomainMutationError(400, "INVALID_BODY");
-  validateKeys(value, ["nda_number", "signed_at", "effective_at", "expires_at", "owner_name", "document_reference"], partial);
+  validateKeys(value, ["nda_number", "signed_at", "effective_at", "expires_at", "owner_name", "document_reference", "classification", "notes"], partial);
   if (!partial && !("nda_number" in value)) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
   const result: NdaInput = {};
   if ("nda_number" in value) result.ndaNumber = readRequiredText(value.nda_number, "nda_number", 120);
@@ -202,6 +217,8 @@ export function parseNdaInput(value: unknown, partial = false): NdaInput {
   if ("expires_at" in value) result.expiresAt = readDate(value.expires_at, "expires_at");
   if ("owner_name" in value) result.ownerName = readText(value.owner_name, "owner_name", 160, true);
   if ("document_reference" in value) result.documentReference = readText(value.document_reference, "document_reference", 240, true);
+  if ("classification" in value) result.classification = readText(value.classification, "classification", 80, true);
+  if ("notes" in value) result.notes = readText(value.notes, "notes", 2000, true);
   if (result.effectiveAt && result.expiresAt && result.expiresAt < result.effectiveAt) {
     throw new StakeholderDomainMutationError(400, "INVALID_DATE_ORDER", "expires_at");
   }
@@ -231,6 +248,8 @@ export async function createStakeholderNda(
           expiresAt: input.expiresAt ?? null,
           ownerName: input.ownerName ?? null,
           documentReference: input.documentReference ?? null,
+          classification: input.classification ?? null,
+          notes: input.notes ?? null,
         },
         select: { id: true },
       });
@@ -289,6 +308,8 @@ export async function updateStakeholderNda(
       if (input.expiresAt !== undefined) data.expiresAt = input.expiresAt;
       if (input.ownerName !== undefined) data.ownerName = input.ownerName;
       if (input.documentReference !== undefined) data.documentReference = input.documentReference;
+      if (input.classification !== undefined) data.classification = input.classification;
+      if (input.notes !== undefined) data.notes = input.notes;
       await transaction.stakeholderNda.update({ where: { id: ndaId }, data });
       await transaction.auditLog.create({
         data: {
@@ -340,7 +361,9 @@ export function parseIpAssetInput(value: unknown, partial = false): IpAssetInput
   if (!isRecord(value)) throw new StakeholderDomainMutationError(400, "INVALID_BODY");
   validateKeys(
     value,
-    partial ? ["ip_cidr", "domain_name", "label", "environment"] : ["ip_cidr", "domain_name", "label", "environment", "purpose"],
+    partial
+      ? ["ip_cidr", "domain_name", "label", "environment", "verified_at", "classification", "notes"]
+      : ["ip_cidr", "domain_name", "label", "environment", "purpose", "verified_at", "classification", "notes"],
     partial,
   );
   if (!partial && (!("ip_cidr" in value) || !("label" in value))) {
@@ -355,6 +378,9 @@ export function parseIpAssetInput(value: unknown, partial = false): IpAssetInput
   if ("label" in value) result.label = readRequiredText(value.label, "label", 160);
   if ("environment" in value) result.environment = readText(value.environment, "environment", 80, true);
   if ("purpose" in value) result.purpose = readText(value.purpose, "purpose", 500, true);
+  if ("verified_at" in value) result.verifiedAt = readDate(value.verified_at, "verified_at");
+  if ("classification" in value) result.classification = readText(value.classification, "classification", 80, true);
+  if ("notes" in value) result.notes = readText(value.notes, "notes", 2000, true);
   return result;
 }
 
@@ -380,6 +406,9 @@ export async function createStakeholderIpAsset(
           domainName: input.domainName ?? null,
           label,
           environment: input.environment ?? null,
+          verifiedAt: input.verifiedAt ?? null,
+          classification: input.classification ?? null,
+          notes: input.notes ?? null,
         },
         select: { id: true },
       });
@@ -428,6 +457,9 @@ export async function updateStakeholderIpAsset(
       if (input.domainName !== undefined) data.domainName = input.domainName;
       if (input.label !== undefined) data.label = input.label;
       if (input.environment !== undefined) data.environment = input.environment;
+      if (input.verifiedAt !== undefined) data.verifiedAt = input.verifiedAt;
+      if (input.classification !== undefined) data.classification = input.classification;
+      if (input.notes !== undefined) data.notes = input.notes;
       await transaction.stakeholderIpAsset.update({ where: { id: assetId }, data });
       await transaction.auditLog.create({
         data: {
@@ -450,4 +482,117 @@ export async function updateStakeholderIpAsset(
     }
     throw error;
   }
+}
+
+export function parseCsirtInput(value: unknown, partial = false): CsirtInput {
+  if (!isRecord(value)) throw new StakeholderDomainMutationError(400, "INVALID_BODY");
+  validateKeys(value, [
+    "team_name",
+    "status",
+    "contact_name",
+    "contact_email",
+    "website",
+    "last_verified_at",
+    "notes",
+  ], partial);
+  if (!partial && !("team_name" in value)) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
+
+  const result: CsirtInput = {};
+  if ("team_name" in value) result.teamName = readRequiredText(value.team_name, "team_name", 160);
+  if ("status" in value) {
+    if (!["unverified", "verified", "formed", "not_formed", "verified_demo", "unverified_demo"].includes(String(value.status))) {
+      throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "status");
+    }
+    result.status = value.status as NonNullable<CsirtInput["status"]>;
+  }
+  if ("contact_name" in value) result.contactName = readText(value.contact_name, "contact_name", 160, true);
+  if ("contact_email" in value) {
+    const email = readText(value.contact_email, "contact_email", 254, true);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "contact_email");
+    }
+    result.contactEmail = email;
+  }
+  if ("website" in value) {
+    const website = readText(value.website, "website", 2048, true);
+    if (website) {
+      try {
+        const url = new URL(website);
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid URL protocol.");
+      } catch {
+        throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "website");
+      }
+    }
+    result.website = website;
+  }
+  if ("last_verified_at" in value) result.lastVerifiedAt = readDate(value.last_verified_at, "last_verified_at");
+  if ("notes" in value) result.notes = readText(value.notes, "notes", 2000, true);
+  return result;
+}
+
+export async function saveStakeholderCsirt(
+  stakeholderId: string,
+  input: CsirtInput,
+  actorId: string,
+): Promise<boolean> {
+  return prisma.$transaction(async (transaction) => {
+    await assertStakeholderExists(transaction, stakeholderId);
+    const existing = await transaction.stakeholderCsirt.findUnique({
+      where: { stakeholderId },
+      select: { id: true, isDemo: true },
+    });
+    if (!existing && !input.teamName) {
+      throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD", "team_name");
+    }
+    if (input.status?.endsWith("_demo") && !existing?.isDemo) {
+      throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "status");
+    }
+
+    const changedFields = Object.keys(input).sort();
+    if (existing) {
+      const data: Prisma.StakeholderCsirtUncheckedUpdateInput = {};
+      if (input.teamName !== undefined) data.teamName = input.teamName;
+      if (input.status !== undefined) data.status = input.status;
+      if (input.contactName !== undefined) data.contactName = input.contactName;
+      if (input.contactEmail !== undefined) data.contactEmail = input.contactEmail;
+      if (input.website !== undefined) data.website = input.website;
+      if (input.lastVerifiedAt !== undefined) data.lastVerifiedAt = input.lastVerifiedAt;
+      if (input.notes !== undefined) data.notes = input.notes;
+      await transaction.stakeholderCsirt.update({ where: { stakeholderId }, data });
+    } else {
+      const teamName = input.teamName;
+      if (!teamName) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD", "team_name");
+      await transaction.stakeholderCsirt.create({
+        data: {
+          stakeholderId,
+          teamName,
+          status: input.status ?? "unverified",
+          contactName: input.contactName ?? null,
+          contactEmail: input.contactEmail ?? null,
+          website: input.website ?? null,
+          lastVerifiedAt: input.lastVerifiedAt ?? null,
+          notes: input.notes ?? null,
+        },
+      });
+    }
+
+    await transaction.auditLog.create({
+      data: {
+        actorId,
+        action: existing ? "stakeholder.csirt.updated" : "stakeholder.csirt.created",
+        entityType: "stakeholder_csirt",
+        entityId: stakeholderId,
+        message: existing ? "Stakeholder CSIRT record updated." : "Stakeholder CSIRT record created.",
+        details: { changed_fields: changedFields },
+      },
+    });
+    await transaction.stakeholderActivity.create({
+      data: {
+        stakeholderId,
+        category: "csirt",
+        description: existing ? "Informasi CSIRT diperbarui." : "Informasi CSIRT ditambahkan.",
+      },
+    });
+    return true;
+  });
 }
