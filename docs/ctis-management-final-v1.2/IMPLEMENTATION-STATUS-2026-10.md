@@ -53,10 +53,13 @@ It does not imply business sign-off, complete V1 acceptance, or production readi
 
 - Documents/NDA register, Finance, Reports, and advanced Administration routes show an
   accessible Coming Soon state; they expose no fake business APIs.
-- Activities/calendar and VM inventory require additive schema design. Repository governance
-  requires architect/integrator review before schema or migration changes. A read-only
-  architecture review identified activity cardinality and legacy activity-history semantics
-  that need resolution; no schema or migration was changed in this work.
+- Activities and Calendar now use an additive `CtisActivity` model and
+  `CtisActivityStakeholder` junction, separate from Stakeholder Activity History and AuditLog.
+  List/detail/create/edit/cancel/archive/restore and month/week calendar APIs and UI are
+  implemented with server-side permissions and transactional audit writes. The migration is
+  authored but has not been applied; the five `activities:*` permission records still require
+  operator registration and assignment. Manual UAT is pending.
+- VM inventory still requires separate additive schema design and architect/integrator review.
 - VM password entry/reveal remains disabled. No credential encryption provider, HTTPS
   enforcement, or step-up authentication was added.
 

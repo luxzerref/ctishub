@@ -129,6 +129,7 @@ model Stakeholder {
   ipAssets          StakeholderIpAsset[]
   csirt             StakeholderCsirt?
   activities        StakeholderActivity[]
+  ctisActivities     CtisActivityStakeholder[]
 
   @@map("stakeholders")
 }
@@ -275,6 +276,44 @@ model StakeholderActivity {
 
   @@index([stakeholderId, createdAt])
   @@map("stakeholder_activities")
+}
+
+model CtisActivity {
+  id           String    @id @default(cuid())
+  title        String
+  activityType String
+  description  String?
+  startsAt     DateTime  @db.Timestamptz(6)
+  endsAt       DateTime  @db.Timestamptz(6)
+  picName      String
+  method       String
+  location     String?
+  meetingUrl   String?
+  status       String   @default("SCHEDULED")
+  resultNotes  String?
+  archivedAt   DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  stakeholders CtisActivityStakeholder[]
+
+  @@index([startsAt, endsAt])
+  @@index([status, startsAt])
+  @@index([archivedAt, startsAt])
+  @@map("ctis_activities")
+}
+
+model CtisActivityStakeholder {
+  activityId   String
+  stakeholderId String
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  activity    CtisActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  stakeholder Stakeholder  @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, stakeholderId])
+  @@index([stakeholderId, activityId])
+  @@map("ctis_activity_stakeholders")
 }
 
 model WorkflowDefinition {

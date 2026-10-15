@@ -4,6 +4,7 @@ export type NavigationHref =
   | "/dashboard"
   | "/stakeholders"
   | "/activities"
+  | "/calendar"
   | "/documents"
   | "/finance"
   | "/infrastructure"
@@ -45,6 +46,7 @@ export const navigationGroups: NavigationGroup[] = [
       { label: "Dashboard", href: "/dashboard", icon: "house", requiredPermission: "dashboard:read" },
       { label: "Stakeholder", href: "/stakeholders", icon: "users", requiredPermission: "stakeholders:read" },
       { label: "Kegiatan & Tim", href: "/activities", icon: "grid", requiredPermission: "activities:read" },
+      { label: "Kalender", href: "/calendar", icon: "activity", requiredPermission: "activities:read" },
       { label: "Dokumen & NDA", href: "/documents", icon: "file", requiredPermission: "documents:read" },
     ],
   },
