@@ -448,3 +448,53 @@ model AuthLoginAttempt {
   @@index([blockedUntil])
   @@map("auth_login_attempts")
 }
+
+model VmAsset {
+  id              String    @id @default(cuid())
+  assetCode       String    @unique
+  name            String
+  hostname        String?
+  ipAddress       String?
+  username        String?
+  operatingSystem String?
+  hypervisor      String?
+  environment     String?
+  vCPU            Int?
+  ramGB           Decimal?  @db.Decimal(10, 2)
+  storageGB       Decimal?  @db.Decimal(10, 2)
+  status          String    @default("active")
+  notes           String?
+  location        String?
+  owner           String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  archivedAt      DateTime? @db.Timestamptz(6)
+
+  credentials VmCredential[]
+
+  @@index([status, archivedAt])
+  @@index([environment, archivedAt])
+  @@map("vm_assets")
+}
+
+model VmCredential {
+  id                String   @id @default(cuid())
+  vmAssetId         String
+  label             String
+  username          String?
+  encryptedPassword Bytes
+  passwordNonce     Bytes
+  passwordAuthTag   Bytes
+  wrappedDek        Bytes
+  wrapNonce         Bytes
+  wrapAuthTag       Bytes
+  keyVersion        Int
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  vmAsset VmAsset @relation(fields: [vmAssetId], references: [id], onDelete: Restrict)
+
+  @@unique([vmAssetId, label])
+  @@index([vmAssetId, createdAt])
+  @@map("vm_credentials")
+}
