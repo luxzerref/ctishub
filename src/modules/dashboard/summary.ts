@@ -1,10 +1,14 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { activityStatuses } from "@/modules/activities/contract";
+import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 
 export type DashboardFilters = {
   sectorId: string | null;
+  sectorUnassigned: boolean;
   stakeholderId: string | null;
+  stakeholderStatus: string | null;
   stageId: string | null;
   workflowVersionId: string | null;
 };
@@ -22,10 +26,41 @@ export type DashboardStakeholderSummary = {
   total: number;
   by_status: Array<{ status: string; count: number }>;
   by_sector: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
+  sector_options: Array<{ sector_id: string | null; sector_name: string }>;
+  by_sector_status: Array<{
+    sector_id: string | null;
+    sector_code: string;
+    sector_name: string;
+    status: string;
+    count: number;
+  }>;
+  data_updated_at: string | null;
   workflow_progress: DashboardWorkflowSummary[];
 };
 
+export type DashboardUpcomingActivity = {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  pic_name: string;
+  status: string;
+};
+
 export type DashboardActivitySummary = {
+  upcoming: DashboardUpcomingActivity[];
+  data_updated_at: string | null;
+};
+
+export type DashboardVmSummary = {
+  total: number;
+  active_total: number;
+  by_status: Array<{ status: string; count: number }>;
+  by_environment: Array<{ environment: string | null; count: number }>;
+  data_updated_at: string | null;
+};
+
+export type DashboardRecentActivitySummary = {
   id: string;
   stakeholder_name: string;
   description: string;
@@ -35,9 +70,12 @@ export type DashboardActivitySummary = {
 
 export type DashboardSummary = {
   generated_at: string;
+  data_updated_at: string | null;
   stakeholder_metrics_available: boolean;
   stakeholders: DashboardStakeholderSummary | null;
-  recent_activity: DashboardActivitySummary | null;
+  activities: DashboardActivitySummary | null;
+  vm_inventory: DashboardVmSummary | null;
+  recent_activity: DashboardRecentActivitySummary | null;
   unavailable_metrics: string[];
 };
 
@@ -60,9 +98,16 @@ export function parseDashboardFilters(params: URLSearchParams): DashboardFilters
     throw new DashboardQueryError("implementation_year");
   }
 
+  const stakeholderStatus = params.get("stakeholder_status");
+  if (stakeholderStatus !== null && !(stakeholderStatuses as readonly string[]).includes(stakeholderStatus)) {
+    throw new DashboardQueryError("stakeholder_status");
+  }
+
   return {
     sectorId: readOpaqueId("sector_id"),
+    sectorUnassigned: params.get("sector_id") === unassignedSectorFilter,
     stakeholderId: readOpaqueId("stakeholder_id"),
+    stakeholderStatus,
     stageId: readOpaqueId("stage_id"),
     workflowVersionId: readOpaqueId("workflow_version_id"),
   };
@@ -84,8 +129,12 @@ function buildStakeholderWhere(filters: DashboardFilters): Prisma.StakeholderWhe
 
   return {
     archivedAt: null,
-    status: { not: "archived" },
-    ...(filters.sectorId ? { sectorId: filters.sectorId } : {}),
+    ...(filters.sectorUnassigned
+      ? { sectorId: null }
+      : filters.sectorId
+        ? { sectorId: filters.sectorId }
+        : {}),
+    ...(filters.stakeholderStatus ? { status: filters.stakeholderStatus } : {}),
     ...(filters.stakeholderId ? { id: filters.stakeholderId } : {}),
     ...workflowInstanceFilter,
   };
@@ -109,7 +158,7 @@ export async function getDashboardSummary(
   client: PrismaClient = prisma,
 ): Promise<DashboardSummary> {
   const where = buildStakeholderWhere(filters);
-  const [total, sectorGroups, statusGroups, sectors, definitions] = await client.$transaction([
+  const [total, sectorGroups, statusGroups, sectorStatusGroups, stakeholderAggregate, sectors, definitions] = await client.$transaction([
     client.stakeholder.count({ where }),
     client.stakeholder.groupBy({
       by: ["sectorId"],
@@ -123,6 +172,13 @@ export async function getDashboardSummary(
       where,
       _count: { _all: true },
     }),
+    client.stakeholder.groupBy({
+      by: ["sectorId", "status"],
+      orderBy: [{ sectorId: "asc" }, { status: "asc" }],
+      where,
+      _count: { _all: true },
+    }),
+    client.stakeholder.aggregate({ where, _max: { updatedAt: true } }),
     client.sector.findMany({
       select: { id: true, code: true, name: true },
     }),
@@ -159,18 +215,50 @@ export async function getDashboardSummary(
         },
       },
     }),
-  ]);
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
-  const bySector = sectorGroups.map(({ sectorId, _count }) => {
+  const sectorCounts = new Map(
+    sectorGroups.map(({ sectorId, _count }) => [sectorId ?? unassignedSectorFilter, readAggregateCount(_count)]),
+  );
+  const selectedSectors = filters.sectorId && !filters.sectorUnassigned
+    ? sectors.filter(({ id }) => id === filters.sectorId)
+    : filters.sectorUnassigned
+      ? []
+      : sectors;
+  const bySector = [
+    ...selectedSectors.map((sector) => ({
+      sector_id: sector.id,
+      sector_code: sector.code,
+      sector_name: sector.name,
+      count: sectorCounts.get(sector.id) ?? 0,
+    })),
+    ...(!filters.sectorId || filters.sectorUnassigned
+      ? [{
+          sector_id: null,
+          sector_code: "UNASSIGNED",
+          sector_name: "Belum ditetapkan",
+          count: sectorCounts.get(unassignedSectorFilter) ?? 0,
+        }]
+      : []),
+  ];
+  const bySectorStatus = sectorStatusGroups.map(({ sectorId, status, _count }) => {
     const sector = sectorId ? sectorById.get(sectorId) : undefined;
     return {
       sector_id: sectorId,
       sector_code: sector?.code ?? "UNASSIGNED",
       sector_name: sector?.name ?? "Belum ditetapkan",
+      status,
       count: readAggregateCount(_count),
     };
   });
+  if (
+    sumCounts(bySector) !== total ||
+    sumCounts(statusGroups.map(({ _count }) => ({ count: readAggregateCount(_count) }))) !== total ||
+    sumCounts(bySectorStatus) !== total
+  ) {
+    throw new Error("Dashboard Stakeholder aggregates do not reconcile to the total.");
+  }
 
   const workflowProgress: DashboardWorkflowSummary[] = [];
   for (const definition of definitions) {
@@ -211,6 +299,7 @@ export async function getDashboardSummary(
 
   return {
     generated_at: new Date().toISOString(),
+    data_updated_at: stakeholderAggregate._max.updatedAt?.toISOString() ?? null,
     stakeholder_metrics_available: true,
     stakeholders: {
       total,
@@ -219,20 +308,120 @@ export async function getDashboardSummary(
         count: readAggregateCount(_count),
       })),
       by_sector: bySector.sort((left, right) => right.count - left.count || left.sector_name.localeCompare(right.sector_name)),
+      sector_options: [
+        ...sectors.map((sector) => ({ sector_id: sector.id, sector_name: sector.name })),
+        { sector_id: null, sector_name: "Belum ditetapkan" },
+      ],
+      by_sector_status: bySectorStatus,
+      data_updated_at: stakeholderAggregate._max.updatedAt?.toISOString() ?? null,
       workflow_progress: workflowProgress,
     },
+    activities: null,
+    vm_inventory: null,
     recent_activity: null,
     unavailable_metrics: [
       "Tahun implementasi",
       "NDA",
       "IP & whitelist",
       "CSIRT",
-      "Kegiatan",
+      "Agenda Kegiatan",
       "Total dan status inventaris VM",
       "Aktivitas terbaru",
       "Health infrastruktur",
     ],
   };
+}
+
+export async function getDashboardActivitySummary(
+  client: PrismaClient = prisma,
+  now = new Date(),
+): Promise<DashboardActivitySummary> {
+  const upcomingStatuses = activityStatuses.filter((status) => status === "SCHEDULED" || status === "ONGOING");
+  const where = {
+    archivedAt: null,
+    startsAt: { gte: now },
+    status: { in: upcomingStatuses },
+  };
+  const [records, aggregate] = await client.$transaction([
+    client.ctisActivity.findMany({
+      where,
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      take: 5,
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        endsAt: true,
+        picName: true,
+        status: true,
+      },
+    }),
+    client.ctisActivity.aggregate({
+      where: { archivedAt: null },
+      _max: { updatedAt: true },
+    }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+
+  return {
+    upcoming: records.map((record) => ({
+      id: record.id,
+      title: record.title,
+      starts_at: record.startsAt.toISOString(),
+      ends_at: record.endsAt.toISOString(),
+      pic_name: record.picName,
+      status: record.status,
+    })),
+    data_updated_at: aggregate._max.updatedAt?.toISOString() ?? null,
+  };
+}
+
+export async function getDashboardVmSummary(
+  client: PrismaClient = prisma,
+): Promise<DashboardVmSummary> {
+  const where = { archivedAt: null };
+  const [total, activeTotal, statusGroups, environmentGroups, aggregate] = await client.$transaction([
+    client.vmAsset.count({ where }),
+    client.vmAsset.count({ where: { ...where, status: "active" } }),
+    client.vmAsset.groupBy({
+      by: ["status"],
+      orderBy: { status: "asc" },
+      where,
+      _count: { _all: true },
+    }),
+    client.vmAsset.groupBy({
+      by: ["environment"],
+      orderBy: { environment: "asc" },
+      where,
+      _count: { _all: true },
+    }),
+    client.vmAsset.aggregate({ where, _max: { updatedAt: true } }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const byStatus = statusGroups.map(({ status, _count }) => ({
+    status,
+    count: readAggregateCount(_count),
+  }));
+  const byEnvironment = environmentGroups.map(({ environment, _count }) => ({
+    environment,
+    count: readAggregateCount(_count),
+  }));
+  if (
+    sumCounts(byStatus) !== total ||
+    sumCounts(byEnvironment) !== total ||
+    activeTotal !== (byStatus.find(({ status }) => status === "active")?.count ?? 0)
+  ) {
+    throw new Error("Dashboard VM aggregates do not reconcile to the total.");
+  }
+  return {
+    total,
+    active_total: activeTotal,
+    by_status: byStatus,
+    by_environment: byEnvironment,
+    data_updated_at: aggregate._max.updatedAt?.toISOString() ?? null,
+  };
+}
+
+function sumCounts(counts: Array<{ count: number }>): number {
+  return counts.reduce((total, item) => total + item.count, 0);
 }
 
 export async function getRecentStakeholderActivity(
@@ -262,8 +451,11 @@ export async function getRecentStakeholderActivity(
 export function stakeholderMetricsUnavailable(): DashboardSummary {
   return {
     generated_at: new Date().toISOString(),
+    data_updated_at: null,
     stakeholder_metrics_available: false,
     stakeholders: null,
+    activities: null,
+    vm_inventory: null,
     recent_activity: null,
     unavailable_metrics: [
       "Statistik Stakeholder memerlukan stakeholders:read",
@@ -271,7 +463,7 @@ export function stakeholderMetricsUnavailable(): DashboardSummary {
       "NDA",
       "IP & whitelist",
       "CSIRT",
-      "Kegiatan",
+      "Agenda Kegiatan",
       "Total dan status inventaris VM",
       "Aktivitas terbaru",
       "Health infrastruktur",

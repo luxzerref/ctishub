@@ -44,4 +44,10 @@ describe("Stakeholder list query validation", () => {
       includeArchived: true,
     });
   });
+
+  it("accepts the dashboard's explicit unassigned-sector filter", () => {
+    expect(parseStakeholderListQuery(new URLSearchParams("sector_id=__unassigned__"))).toMatchObject({
+      sectorId: "__unassigned__",
+    });
+  });
 });

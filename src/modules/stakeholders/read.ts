@@ -1,7 +1,7 @@
 import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { stakeholderStatuses } from "@/modules/stakeholders/contract";
+import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
@@ -267,7 +267,9 @@ function buildWhere(
 ): Prisma.StakeholderWhereInput {
   const where: Prisma.StakeholderWhereInput = {
     archivedAt: query.includeArchived ? { not: null } : null,
-    ...(query.sectorId ? { sectorId: query.sectorId } : {}),
+    ...(query.sectorId
+      ? { sectorId: query.sectorId === unassignedSectorFilter ? null : query.sectorId }
+      : {}),
     ...(query.stakeholderStatus ? { status: query.stakeholderStatus } : {}),
     ...(query.implementationStageId
       ? { workflowInstances: { some: { status: "active", currentStageId: query.implementationStageId } } }

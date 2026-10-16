@@ -12,14 +12,26 @@ describe("dashboard filter validation and authorization shape", () => {
   it("accepts only supported opaque filters", () => {
     expect(
       parseDashboardFilters(
-        new URLSearchParams("sector_id=sector_01&stage_id=stage-01&workflow_version_id=version_01"),
+        new URLSearchParams("sector_id=sector_01&stakeholder_status=active&stage_id=stage-01&workflow_version_id=version_01"),
       ),
     ).toEqual({
       sectorId: "sector_01",
+      sectorUnassigned: false,
       stakeholderId: null,
+      stakeholderStatus: "active",
       stageId: "stage-01",
       workflowVersionId: "version_01",
     });
+  });
+
+  it("supports explicit unassigned-sector and validates stakeholder status filters", () => {
+    expect(parseDashboardFilters(new URLSearchParams("sector_id=__unassigned__"))).toMatchObject({
+      sectorId: "__unassigned__",
+      sectorUnassigned: true,
+    });
+    expect(() => parseDashboardFilters(new URLSearchParams("stakeholder_status=complete"))).toThrow(
+      DashboardQueryError,
+    );
   });
 
   it("rejects unsupported implementation year instead of silently ignoring it", () => {

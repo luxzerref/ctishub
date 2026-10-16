@@ -174,7 +174,14 @@ describe("isolated synthetic demo seed", () => {
       select: { id: true },
     });
     const summary = await getDashboardSummary(
-      { sectorId: sectorId.id, stakeholderId: null, stageId: null, workflowVersionId: null },
+      {
+        sectorId: sectorId.id,
+        sectorUnassigned: false,
+        stakeholderId: null,
+        stakeholderStatus: null,
+        stageId: null,
+        workflowVersionId: null,
+      },
       prisma,
     );
     expect(summary.stakeholders?.total).toBe(3);

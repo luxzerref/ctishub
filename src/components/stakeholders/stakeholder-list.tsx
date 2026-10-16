@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
+import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import type {
   NdaStatusFilter,
   StakeholderListResult,
@@ -43,18 +44,22 @@ export function StakeholderList({
   canArchive = false,
   canRestore = false,
   canImport = false,
+  initialSectorId = "",
+  initialStatus = "",
 }: {
   canCreate?: boolean;
   canArchive?: boolean;
   canRestore?: boolean;
   canImport?: boolean;
+  initialSectorId?: string;
+  initialStatus?: StakeholderStatusFilter | "";
 }) {
   const [result, setResult] = useState<StakeholderListResult | null>(null);
   const [sectors, setSectors] = useState<SectorResponse["data"]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [sectorId, setSectorId] = useState("");
-  const [status, setStatus] = useState("");
+  const [sectorId, setSectorId] = useState(initialSectorId);
+  const [status, setStatus] = useState(initialStatus);
   const [ndaStatus, setNdaStatus] = useState("");
   const [sort, setSort] = useState<StakeholderSortField>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
@@ -260,12 +265,17 @@ export function StakeholderList({
           <span className="visually-hidden">Filter sektor</span>
           <select className="pill-select" onChange={(event) => { setSectorId(event.target.value); setPage(1); }} value={sectorId}>
             <option value="">Semua sektor</option>
+            {sectorId === unassignedSectorFilter ? <option value={unassignedSectorFilter}>Belum ditetapkan</option> : null}
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
         </label>
         <label className="stakeholder-filter">
           <span className="visually-hidden">Filter status stakeholder</span>
-          <select className="pill-select" onChange={(event) => { setStatus(event.target.value); setPage(1); }} value={status}>
+          <select className="pill-select" onChange={(event) => {
+            const value = event.target.value;
+            setStatus(stakeholderStatuses.find((item) => item === value) ?? "");
+            setPage(1);
+          }} value={status}>
             <option value="">Semua status</option>
             {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
