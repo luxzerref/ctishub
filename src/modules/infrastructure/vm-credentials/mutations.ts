@@ -6,6 +6,13 @@ import {
   type KeyProvider,
 } from "@/modules/infrastructure/vm-credentials/crypto";
 
+function toPrismaBytes(value: Buffer): Uint8Array<ArrayBuffer> {
+  const buffer = new ArrayBuffer(value.byteLength);
+  const bytes = new Uint8Array(buffer);
+  bytes.set(value);
+  return bytes;
+}
+
 export class VmCredentialMutationError extends Error {
   constructor(readonly code: "INVALID_INPUT" | "VM_ASSET_NOT_FOUND" | "CREDENTIAL_NOT_FOUND") {
     super(code);
@@ -69,12 +76,12 @@ export async function createVmCredential(
         vmAssetId,
         label: input.label,
         username: input.username,
-        encryptedPassword: encrypted.ciphertext,
-        passwordNonce: encrypted.passwordNonce,
-        passwordAuthTag: encrypted.passwordAuthTag,
-        wrappedDek: encrypted.wrappedDek,
-        wrapNonce: encrypted.wrapNonce,
-        wrapAuthTag: encrypted.wrapAuthTag,
+        encryptedPassword: toPrismaBytes(encrypted.ciphertext),
+        passwordNonce: toPrismaBytes(encrypted.passwordNonce),
+        passwordAuthTag: toPrismaBytes(encrypted.passwordAuthTag),
+        wrappedDek: toPrismaBytes(encrypted.wrappedDek),
+        wrapNonce: toPrismaBytes(encrypted.wrapNonce),
+        wrapAuthTag: toPrismaBytes(encrypted.wrapAuthTag),
         keyVersion: encrypted.keyVersion,
       },
       select: { id: true },
@@ -117,12 +124,12 @@ export async function rotateVmCredential(
       data: {
         label: input.label,
         username: input.username,
-        encryptedPassword: encrypted.ciphertext,
-        passwordNonce: encrypted.passwordNonce,
-        passwordAuthTag: encrypted.passwordAuthTag,
-        wrappedDek: encrypted.wrappedDek,
-        wrapNonce: encrypted.wrapNonce,
-        wrapAuthTag: encrypted.wrapAuthTag,
+        encryptedPassword: toPrismaBytes(encrypted.ciphertext),
+        passwordNonce: toPrismaBytes(encrypted.passwordNonce),
+        passwordAuthTag: toPrismaBytes(encrypted.passwordAuthTag),
+        wrappedDek: toPrismaBytes(encrypted.wrappedDek),
+        wrapNonce: toPrismaBytes(encrypted.wrapNonce),
+        wrapAuthTag: toPrismaBytes(encrypted.wrapAuthTag),
         keyVersion: encrypted.keyVersion,
       },
     });
@@ -170,12 +177,12 @@ export async function revealVmCredential(
   try {
     plaintext = await decryptVmPassword(
       {
-        ciphertext: credential.encryptedPassword,
-        passwordNonce: credential.passwordNonce,
-        passwordAuthTag: credential.passwordAuthTag,
-        wrappedDek: credential.wrappedDek,
-        wrapNonce: credential.wrapNonce,
-        wrapAuthTag: credential.wrapAuthTag,
+        ciphertext: Buffer.from(credential.encryptedPassword),
+        passwordNonce: Buffer.from(credential.passwordNonce),
+        passwordAuthTag: Buffer.from(credential.passwordAuthTag),
+        wrappedDek: Buffer.from(credential.wrappedDek),
+        wrapNonce: Buffer.from(credential.wrapNonce),
+        wrapAuthTag: Buffer.from(credential.wrapAuthTag),
         keyVersion: credential.keyVersion,
       },
       vmAssetId,

@@ -128,7 +128,18 @@ describe("VM credential access controls", () => {
 
     const createData = vi.mocked(prisma.vmCredential.create).mock.calls[0][0].data;
     expect(createData).not.toHaveProperty("password");
-    expect(createData.encryptedPassword.toString("utf8")).not.toContain(password);
+    expect(Buffer.from(createData.encryptedPassword).toString("utf8")).not.toContain(password);
+    for (const field of [
+      "encryptedPassword",
+      "passwordNonce",
+      "passwordAuthTag",
+      "wrappedDek",
+      "wrapNonce",
+      "wrapAuthTag",
+    ] as const) {
+      expect(createData[field]).toBeInstanceOf(Uint8Array);
+      expect(createData[field].buffer).toBeInstanceOf(ArrayBuffer);
+    }
     expect(createData).toMatchObject({
       vmAssetId: "vm-1",
       label: "administrator",
