@@ -21,6 +21,9 @@ import {
   confirmMutationDraft,
   createMutationDraft,
 } from "@/modules/integrations/hermes/drafts";
+import { POST as createMutationDraftRoute } from "@/app/api/v1/integrations/hermes/v1/mutation-drafts/route";
+import { POST as confirmMutationDraftRoute } from "@/app/api/v1/integrations/hermes/v1/mutation-drafts/[id]/confirm/route";
+import { POST as cancelMutationDraftRoute } from "@/app/api/v1/integrations/hermes/v1/mutation-drafts/[id]/cancel/route";
 
 const context: HermesRequestContext = {
   client: { id: "client-id", clientId: "hermes-test", scopes: ["integrations:hermes:mutate"] },
@@ -64,6 +67,54 @@ describe("Hermes security gates", () => {
     );
   });
 
+  it("requires a trusted-proxy attestation and ignores X-Forwarded-Proto", () => {
+    vi.stubEnv("HERMES_INTEGRATION_ENABLED", "true");
+    vi.stubEnv("HERMES_SEC_POLICY_APPROVED", "true");
+    vi.stubEnv("HERMES_INT_APPROVAL_RECEIVED", "true");
+    vi.stubEnv("HERMES_BRIDGE_PROVENANCE_VERIFIED", "true");
+    vi.stubEnv("HERMES_TRANSPORT_MODE", "https");
+    vi.stubEnv("HERMES_TRUSTED_PROXY_TLS_TERMINATION", "true");
+    vi.stubEnv("HERMES_TRUSTED_PROXY_ATTESTATION_SECRET", "synthetic-proxy-attestation");
+    vi.stubEnv("HERMES_GATEWAY_AUDIENCE", "synthetic-audience");
+    vi.stubEnv("HERMES_TELEGRAM_ASSERTION_PUBLIC_KEY", "synthetic-public-key");
+    vi.stubEnv("CTIS_PUBLIC_ORIGIN", "https://ctis.example.invalid");
+
+    expect(() =>
+      assertHermesGatewayAvailable(
+        new Request("http://127.0.0.1:3001/api/v1/integrations/hermes/v1/dashboard/summary", {
+          headers: { "x-forwarded-proto": "https" },
+        }),
+      ),
+    ).toThrow(expect.objectContaining({ status: 503, code: "INTEGRATION_DISABLED" }));
+
+    expect(() =>
+      assertHermesGatewayAvailable(
+        new Request("http://127.0.0.1:3001/api/v1/integrations/hermes/v1/dashboard/summary", {
+          headers: { "x-forwarded-proto": "https", "x-ctis-proxy-attestation": "synthetic-proxy-attestation" },
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it("rejects unsupported mTLS and direct HTTP transport configurations", () => {
+    vi.stubEnv("HERMES_INTEGRATION_ENABLED", "true");
+    vi.stubEnv("HERMES_SEC_POLICY_APPROVED", "true");
+    vi.stubEnv("HERMES_INT_APPROVAL_RECEIVED", "true");
+    vi.stubEnv("HERMES_BRIDGE_PROVENANCE_VERIFIED", "true");
+    vi.stubEnv("HERMES_GATEWAY_AUDIENCE", "synthetic-audience");
+    vi.stubEnv("HERMES_TELEGRAM_ASSERTION_PUBLIC_KEY", "synthetic-public-key");
+    vi.stubEnv("CTIS_PUBLIC_ORIGIN", "https://ctis.example.invalid");
+    vi.stubEnv("HERMES_TRUSTED_PROXY_TLS_TERMINATION", "false");
+    vi.stubEnv("HERMES_TRANSPORT_MODE", "mtls");
+    expect(() => assertHermesGatewayAvailable(new Request("https://ctis.example.invalid"))).toThrow(
+      expect.objectContaining({ status: 503, code: "INTEGRATION_DISABLED" }),
+    );
+    vi.stubEnv("HERMES_TRANSPORT_MODE", "https");
+    expect(() => assertHermesGatewayAvailable(new Request("http://ctis.example.invalid"))).toThrow(
+      expect.objectContaining({ status: 503, code: "INTEGRATION_DISABLED" }),
+    );
+  });
+
   it("denies permissions unless both client scope and user permission are present", () => {
     expect(() =>
       assertHermesPermission(context, "stakeholders:update"),
@@ -99,5 +150,20 @@ describe("Hermes security gates", () => {
     await expect(
       cancelMutationDraft(context, "draft-id", "cancel-key-123"),
     ).rejects.toMatchObject({ status: 503, code: "CALLBACK_BINDING_UNVERIFIED" });
+  });
+
+  it("keeps every HTTP mutation endpoint disabled with 503", async () => {
+    const responses = await Promise.all([
+      createMutationDraftRoute(),
+      confirmMutationDraftRoute(),
+      cancelMutationDraftRoute(),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual([503, 503, 503]);
+    const bodies = await Promise.all(responses.map((response) => response.json()));
+    expect(bodies.map((body) => body.error.code)).toEqual([
+      "POLICY_BLOCKED",
+      "POLICY_BLOCKED",
+      "POLICY_BLOCKED",
+    ]);
   });
 });

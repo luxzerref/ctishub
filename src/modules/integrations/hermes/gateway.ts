@@ -54,28 +54,65 @@ function safeSecretMatch(presented: string, storedHash: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-function verifyGatewayConfiguration(requestUrl: string): { audience: string; publicKey: string } {
+function constantTimeStringMatch(actual: string | null, expected: string): boolean {
+  if (!actual || actual.length > 512) return false;
+  const actualBytes = Buffer.from(actual, "utf8");
+  const expectedBytes = Buffer.from(expected, "utf8");
+  return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+}
+
+function verifyGatewayConfiguration(request: Request): { audience: string; publicKey: string } {
   const transportMode = process.env.HERMES_TRANSPORT_MODE;
   const tlsTerminatedByTrustedProxy = process.env.HERMES_TRUSTED_PROXY_TLS_TERMINATION === "true";
-  const isHttps = new URL(requestUrl).protocol === "https:";
   if (
     process.env.HERMES_INTEGRATION_ENABLED !== "true" ||
     process.env.HERMES_SEC_POLICY_APPROVED !== "true" ||
     process.env.HERMES_INT_APPROVAL_RECEIVED !== "true" ||
     process.env.HERMES_BRIDGE_PROVENANCE_VERIFIED !== "true" ||
-    (transportMode !== "https" && transportMode !== "mtls") ||
-    (!isHttps && !tlsTerminatedByTrustedProxy)
+    transportMode !== "https"
   ) {
     throw new HermesGatewayError(503, "INTEGRATION_DISABLED");
   }
+  const configuredOrigin = process.env.CTIS_PUBLIC_ORIGIN;
+  let publicOrigin: URL;
+  try {
+    publicOrigin = new URL(configuredOrigin ?? "");
+  } catch {
+    throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
+  }
+  if (
+    publicOrigin.protocol !== "https:" ||
+    publicOrigin.origin !== configuredOrigin ||
+    publicOrigin.pathname !== "/" ||
+    publicOrigin.search ||
+    publicOrigin.hash
+  ) {
+    throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
+  }
+
+  if (tlsTerminatedByTrustedProxy) {
+    const attestationSecret = process.env.HERMES_TRUSTED_PROXY_ATTESTATION_SECRET;
+    if (
+      !attestationSecret ||
+      !constantTimeStringMatch(request.headers.get("x-ctis-proxy-attestation"), attestationSecret)
+    ) {
+      throw new HermesGatewayError(503, "INTEGRATION_DISABLED");
+    }
+  } else {
+    const requestUrl = new URL(request.url);
+    if (requestUrl.protocol !== "https:" || requestUrl.origin !== publicOrigin.origin) {
+      throw new HermesGatewayError(503, "INTEGRATION_DISABLED");
+    }
+  }
+
   const audience = process.env.HERMES_GATEWAY_AUDIENCE;
   const publicKey = process.env.HERMES_TELEGRAM_ASSERTION_PUBLIC_KEY;
   if (!audience || !publicKey) throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
-  return { audience, publicKey };
+  return { audience, publicKey: publicKey.replace(/\\n/g, "\n") };
 }
 
 export function assertHermesGatewayAvailable(request: Request): void {
-  verifyGatewayConfiguration(request.url);
+  verifyGatewayConfiguration(request);
 }
 
 function readCredential(value: string | null, maximum: number): string {
@@ -85,7 +122,7 @@ function readCredential(value: string | null, maximum: number): string {
 
 export async function authenticateHermesClient(request: Request): Promise<HermesClientAssertion> {
   const requestId = randomUUID();
-  const { audience, publicKey } = verifyGatewayConfiguration(request.url);
+  const { audience, publicKey } = verifyGatewayConfiguration(request);
   const clientId = readCredential(request.headers.get("x-ctis-client-id"), 128);
   const secret = readCredential(request.headers.get("x-ctis-client-secret"), 512);
   const token = readCredential(request.headers.get("x-ctis-telegram-assertion"), 8192);

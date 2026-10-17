@@ -212,3 +212,61 @@ export async function revokeTelegramLink(linkId: string, userId: string) {
     return { link_id: link.id, revoked_at: now.toISOString() };
   });
 }
+
+export async function getHermesAccountLinkOverview(userId: string) {
+  const client = await prisma.integrationClient.findFirst({
+    where: { clientId: configuredClientId() },
+    select: { id: true, isActive: true, scopes: true },
+  });
+  if (!client) {
+    return { integration_available: false, linked_accounts: [], pending_approvals: [] };
+  }
+
+  const now = new Date();
+  const [links, challenges] = await Promise.all([
+    prisma.telegramIdentityLink.findMany({
+      where: { clientId: client.id, userId, revokedAt: null },
+      orderBy: { linkedAt: "desc" },
+      select: { id: true, linkedAt: true },
+    }),
+    prisma.integrationLinkChallenge.findMany({
+      where: {
+        clientId: client.id,
+        userId,
+        status: "ASSERTED",
+        expiresAt: { gt: now },
+      },
+      orderBy: { assertedAt: "desc" },
+      select: { id: true, expiresAt: true, assertedAt: true },
+    }),
+  ]);
+
+  return {
+    integration_available: client.isActive && client.scopes.includes(linkPermission),
+    linked_accounts: links.map((link) => ({
+      link_id: link.id,
+      linked_at: link.linkedAt.toISOString(),
+    })),
+    pending_approvals: challenges.map((challenge) => ({
+      challenge_id: challenge.id,
+      expires_at: challenge.expiresAt.toISOString(),
+      asserted_at: challenge.assertedAt?.toISOString() ?? null,
+    })),
+  };
+}
+
+export async function getTelegramLinkStatus(authenticated: HermesClientAssertion) {
+  if (!authenticated.client.scopes.includes(linkPermission)) {
+    throw new HermesGatewayError(403, "FORBIDDEN");
+  }
+  const link = await prisma.telegramIdentityLink.findFirst({
+    where: {
+      clientId: authenticated.client.id,
+      telegramUserId: authenticated.assertion.telegram_user_id,
+      revokedAt: null,
+      user: { isActive: true },
+    },
+    select: { id: true },
+  });
+  return { linked: Boolean(link) };
+}

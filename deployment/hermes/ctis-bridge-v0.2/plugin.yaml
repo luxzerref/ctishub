@@ -1,0 +1,7 @@
+name: ctis-bridge
+version: 0.2.0
+description: Read-only CTIS access for a linked Telegram account.
+author: CTIS Integration Team
+kind: standalone
+python_dependencies:
+  - cryptography>=41,<46

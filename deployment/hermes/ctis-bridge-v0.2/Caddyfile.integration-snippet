@@ -1,0 +1,5 @@
+# Merge inside the existing reverse_proxy 127.0.0.1:3001 block.
+# Load HERMES_TRUSTED_PROXY_ATTESTATION_SECRET from a root-readable protected
+# EnvironmentFile on the Caddy service. Never commit the value to this file.
+header_up -X-CTIS-Proxy-Attestation
+header_up X-CTIS-Proxy-Attestation {env.HERMES_TRUSTED_PROXY_ATTESTATION_SECRET}

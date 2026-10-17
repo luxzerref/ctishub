@@ -157,6 +157,32 @@ export async function hermesSessionApi(
   }
 }
 
+export async function hermesSessionReadApi(
+  request: Request,
+  requiredPermission: string,
+  action: string,
+  handler: (userId: string) => Promise<unknown>,
+) {
+  const requestId = randomUUID();
+  let actorId: string | undefined;
+  try {
+    assertHermesGatewayAvailable(request);
+    if (request.headers.has("origin")) assertSameOrigin(request);
+    const authorization = await requireServerPermission(requiredPermission);
+    if (!authorization.ok) {
+      throw new HermesGatewayError(
+        authorization.status,
+        authorization.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN",
+      );
+    }
+    actorId = authorization.actor.id;
+    const data = await handler(actorId);
+    return NextResponse.json({ data }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return handleHermesError(error, { requestId, actorId, action });
+  }
+}
+
 export async function readHermesJson(request: Request): Promise<unknown> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   const contentLength = Number(request.headers.get("content-length") ?? "0");
