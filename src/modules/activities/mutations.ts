@@ -1,6 +1,12 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/lib/prisma";
+import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import { assertUserPermission } from "@/modules/auth/authorization";
+import {
+  assertIntegrationActor,
+  integrationAuditMetadata,
+  type IntegrationMutationContext,
+} from "@/modules/auth/integration-context";
 import {
   activityMethods,
   activityStatuses,
@@ -171,14 +177,25 @@ function auditDetails(input: ActivityMutationInput) {
   return { changed_fields: Object.keys(input).sort() };
 }
 
-export async function createActivity(input: ActivityMutationInput, actorId: string): Promise<string> {
+export async function createActivity(
+  input: ActivityMutationInput,
+  actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
+): Promise<string> {
   const { title, activityType, startsAt, endsAt, picName, method, status } = input;
   if (!title || !activityType || !startsAt || !endsAt || !picName || !method || !status) {
     throw new ActivityMutationError(400, "REQUIRED_FIELD");
   }
   ensureDateOrder(startsAt, endsAt);
 
-  return prisma.$transaction(async (transaction) => {
+  return withPrismaTransaction(transaction, async (transaction) => {
+    if (integration) {
+      await assertIntegrationActor(transaction, actorId, integration);
+      if (input.stakeholderIds?.length) {
+        await assertUserPermission(transaction, actorId, "stakeholders:read");
+      }
+    }
     await assertStakeholdersExist(transaction, input.stakeholderIds ?? []);
     const activity = await transaction.ctisActivity.create({
       data: {
@@ -210,6 +227,7 @@ export async function createActivity(input: ActivityMutationInput, actorId: stri
         action: "activity.created",
         entityType: "ctis_activity",
         entityId: activity.id,
+        ...integrationAuditMetadata(integration),
         message: "Activity record created.",
         details: auditDetails(input),
       },
@@ -218,12 +236,27 @@ export async function createActivity(input: ActivityMutationInput, actorId: stri
   });
 }
 
-export async function updateActivity(id: string, input: ActivityMutationInput, actorId: string): Promise<boolean> {
-  return prisma.$transaction(async (transaction) => {
+export async function updateActivity(
+  id: string,
+  input: ActivityMutationInput,
+  actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
+): Promise<boolean> {
+  return withPrismaTransaction(transaction, async (transaction) => {
+    if (integration) {
+      await assertIntegrationActor(transaction, actorId, integration);
+      if (input.stakeholderIds?.length) {
+        await assertUserPermission(transaction, actorId, "stakeholders:read");
+      }
+    }
     const existing = await transaction.ctisActivity.findFirst({
       where: { id, archivedAt: null },
     });
     if (!existing) return false;
+    if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      throw new ActivityMutationError(409, "VERSION_CONFLICT");
+    }
 
     const startsAt = input.startsAt ?? existing.startsAt;
     const endsAt = input.endsAt ?? existing.endsAt;
@@ -245,7 +278,15 @@ export async function updateActivity(id: string, input: ActivityMutationInput, a
     if (input.status !== undefined) data.status = input.status;
     if (input.resultNotes !== undefined) data.resultNotes = input.resultNotes;
 
-    await transaction.ctisActivity.update({ where: { id }, data });
+    const updated = await transaction.ctisActivity.updateMany({
+      where: {
+        id,
+        archivedAt: null,
+        ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+      },
+      data: { ...data, version: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new ActivityMutationError(409, "VERSION_CONFLICT");
     if (input.stakeholderIds !== undefined) {
       await transaction.ctisActivityStakeholder.deleteMany({ where: { activityId: id } });
       if (input.stakeholderIds.length > 0) {
@@ -260,6 +301,7 @@ export async function updateActivity(id: string, input: ActivityMutationInput, a
         action: "activity.updated",
         entityType: "ctis_activity",
         entityId: id,
+        ...integrationAuditMetadata(integration),
         message: "Activity record updated.",
         details: auditDetails(input),
       },
@@ -268,24 +310,40 @@ export async function updateActivity(id: string, input: ActivityMutationInput, a
   });
 }
 
-export async function setActivityArchived(id: string, archived: boolean, actorId: string): Promise<boolean> {
-  return prisma.$transaction(async (transaction) => {
+export async function setActivityArchived(
+  id: string,
+  archived: boolean,
+  actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
+): Promise<boolean> {
+  return withPrismaTransaction(transaction, async (transaction) => {
+    if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const existing = await transaction.ctisActivity.findUnique({
       where: { id },
-      select: { id: true, archivedAt: true },
+      select: { id: true, archivedAt: true, version: true },
     });
-    if (!existing || Boolean(existing.archivedAt) === archived) return Boolean(existing);
+    if (!existing) return false;
+    if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      throw new ActivityMutationError(409, "VERSION_CONFLICT");
+    }
+    if (Boolean(existing.archivedAt) === archived) return true;
 
-    await transaction.ctisActivity.update({
-      where: { id },
-      data: { archivedAt: archived ? new Date() : null },
+    const updated = await transaction.ctisActivity.updateMany({
+      where: {
+        id,
+        ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+      },
+      data: { archivedAt: archived ? new Date() : null, version: { increment: 1 } },
     });
+    if (updated.count !== 1) throw new ActivityMutationError(409, "VERSION_CONFLICT");
     await transaction.auditLog.create({
       data: {
         actorId,
         action: archived ? "activity.archived" : "activity.restored",
         entityType: "ctis_activity",
         entityId: id,
+        ...integrationAuditMetadata(integration),
         message: archived ? "Activity record archived." : "Activity record restored.",
       },
     });

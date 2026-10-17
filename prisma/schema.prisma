@@ -27,6 +27,10 @@ model User {
   auditLogs           AuditLog[]                    @relation("AuditLogActor")
   ndaApprovals        StakeholderNdaApproval[]      @relation("StakeholderNdaApprovalReviewer")
   whitelistRequests   StakeholderWhitelistRequest[] @relation("StakeholderWhitelistReviewer")
+  telegramIdentityLinks TelegramIdentityLink[]
+  integrationLinkChallenges IntegrationLinkChallenge[]
+  integrationMutationDrafts IntegrationMutationDraft[]
+  integrationIdempotency IntegrationIdempotency[]
 
   @@map("users")
 }
@@ -120,6 +124,7 @@ model Stakeholder {
   createdById     String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  version         Int       @default(1)
 
   sector            Sector?                       @relation(fields: [sectorId], references: [id])
   createdBy         User?                         @relation("StakeholderCreatedBy", fields: [createdById], references: [id])
@@ -294,6 +299,7 @@ model CtisActivity {
   archivedAt   DateTime? @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+  version      Int       @default(1)
 
   stakeholders CtisActivityStakeholder[]
 
@@ -426,6 +432,9 @@ model StakeholderStageEvent {
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?
+  integrationClientId String?
+  integrationRequestId String?
+  source     String?
   action     String
   entityType String
   entityId   String
@@ -434,7 +443,9 @@ model AuditLog {
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
 
   actor User? @relation("AuditLogActor", fields: [actorId], references: [id])
+  integrationClient IntegrationClient? @relation(fields: [integrationClientId], references: [id], onDelete: SetNull)
 
+  @@index([integrationClientId, createdAt])
   @@map("audit_logs")
 }
 
@@ -468,6 +479,7 @@ model VmAsset {
   owner           String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  version         Int       @default(1)
   archivedAt      DateTime? @db.Timestamptz(6)
 
   credentials VmCredential[]
@@ -497,4 +509,132 @@ model VmCredential {
   @@unique([vmAssetId, label])
   @@index([vmAssetId, createdAt])
   @@map("vm_credentials")
+}
+
+model IntegrationClient {
+  id               String   @id @default(cuid())
+  clientId         String   @unique
+  secretHash       String
+  assertionIssuer  String
+  scopes           String[] @default([])
+  isActive         Boolean  @default(false)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+  lastUsedAt       DateTime? @db.Timestamptz(6)
+
+  identityLinks       TelegramIdentityLink[]
+  linkChallenges      IntegrationLinkChallenge[]
+  mutationDrafts      IntegrationMutationDraft[]
+  idempotencyRecords  IntegrationIdempotency[]
+  assertionReplays    IntegrationAssertionReplay[]
+  auditLogs           AuditLog[]
+
+  @@map("integration_clients")
+}
+
+model TelegramIdentityLink {
+  id              String    @id @default(cuid())
+  clientId        String
+  userId          String
+  telegramUserId  String
+  linkedAt        DateTime  @default(now()) @db.Timestamptz(6)
+  revokedAt       DateTime? @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mutationDrafts IntegrationMutationDraft[]
+
+  // The migration adds a partial unique index for one active Telegram link per client.
+  @@index([clientId, telegramUserId, revokedAt])
+  @@index([userId, revokedAt])
+  @@map("telegram_identity_links")
+}
+
+model IntegrationLinkChallenge {
+  id                 String    @id @default(cuid())
+  clientId           String
+  userId             String
+  challengeHash      String    @unique
+  status             String    @default("PENDING")
+  telegramUserId     String?
+  telegramChatId     String?
+  assertedAt         DateTime? @db.Timestamptz(6)
+  expiresAt          DateTime  @db.Timestamptz(6)
+  approvedAt         DateTime? @db.Timestamptz(6)
+  consumedAt         DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, expiresAt])
+  @@index([clientId, telegramUserId, status])
+  @@map("integration_link_challenges")
+}
+
+model IntegrationMutationDraft {
+  id                    String    @id @default(cuid())
+  clientId              String
+  userId                String
+  identityLinkId        String
+  resource              String
+  operation             String
+  targetId              String?
+  targetVersion         Int?
+  normalizedPayload     Json
+  payloadHash           String
+  nonceHash             String
+  telegramUserId        String
+  telegramChatId        String
+  status                String    @default("PENDING")
+  expiresAt             DateTime  @db.Timestamptz(6)
+  confirmedAt           DateTime? @db.Timestamptz(6)
+  cancelledAt           DateTime? @db.Timestamptz(6)
+  resultEntityId        String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+
+  client       IntegrationClient    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identityLink TelegramIdentityLink @relation(fields: [identityLinkId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, expiresAt])
+  @@index([clientId, createdAt])
+  @@map("integration_mutation_drafts")
+}
+
+model IntegrationIdempotency {
+  id               String    @id @default(cuid())
+  clientId         String
+  userId           String?
+  idempotencyKey   String
+  requestHash      String
+  state            String    @default("IN_PROGRESS")
+  response         Json?
+  expiresAt        DateTime  @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([clientId, idempotencyKey])
+  @@index([expiresAt])
+  @@map("integration_idempotency")
+}
+
+model IntegrationAssertionReplay {
+  id        String   @id @default(cuid())
+  clientId  String
+  jti       String
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, jti])
+  @@index([expiresAt])
+  @@map("integration_assertion_replays")
 }

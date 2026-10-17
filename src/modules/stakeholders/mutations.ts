@@ -1,6 +1,11 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/lib/prisma";
+import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import {
+  assertIntegrationActor,
+  integrationAuditMetadata,
+  type IntegrationMutationContext,
+} from "@/modules/auth/integration-context";
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
@@ -200,7 +205,12 @@ function auditDetails(input: StakeholderMutationInput) {
   return { changed_fields: Object.keys(input).sort() };
 }
 
-export async function createStakeholder(input: StakeholderMutationInput, actorId: string): Promise<string> {
+export async function createStakeholder(
+  input: StakeholderMutationInput,
+  actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
+): Promise<string> {
   const code = input.code;
   const name = input.name;
   const status = input.status;
@@ -209,7 +219,8 @@ export async function createStakeholder(input: StakeholderMutationInput, actorId
   }
   validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
   try {
-    return await prisma.$transaction(async (transaction) => {
+    return await withPrismaTransaction(transaction, async (transaction) => {
+      if (integration) await assertIntegrationActor(transaction, actorId, integration);
       await assertUniqueStakeholder(transaction, input);
       const stakeholder = await transaction.stakeholder.create({
         data: {
@@ -237,6 +248,7 @@ export async function createStakeholder(input: StakeholderMutationInput, actorId
           action: "stakeholder.created",
           entityType: "stakeholder",
           entityId: stakeholder.id,
+          ...integrationAuditMetadata(integration),
           message: "Stakeholder record created.",
           details: auditDetails(input),
         },
@@ -259,14 +271,20 @@ export async function updateStakeholder(
   id: string,
   input: StakeholderMutationInput,
   actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
 ): Promise<boolean> {
   try {
-    return await prisma.$transaction(async (transaction) => {
+    return await withPrismaTransaction(transaction, async (transaction) => {
+      if (integration) await assertIntegrationActor(transaction, actorId, integration);
       const existing = await transaction.stakeholder.findFirst({
         where: { id, archivedAt: null },
-        select: { id: true, submittedAt: true, implementedAt: true },
+        select: { id: true, submittedAt: true, implementedAt: true, version: true },
       });
       if (!existing) return false;
+      if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+        throw new StakeholderMutationError(409, "VERSION_CONFLICT");
+      }
       validateDateOrder(
         input.submittedAt === undefined ? existing.submittedAt : input.submittedAt,
         input.implementedAt === undefined ? existing.implementedAt : input.implementedAt,
@@ -289,13 +307,22 @@ export async function updateStakeholder(
       if (input.submittedAt !== undefined) data.submittedAt = input.submittedAt;
       if (input.implementedAt !== undefined) data.implementedAt = input.implementedAt;
 
-      await transaction.stakeholder.update({ where: { id }, data });
+      const updated = await transaction.stakeholder.updateMany({
+        where: {
+          id,
+          archivedAt: null,
+          ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+        },
+        data: { ...data, version: { increment: 1 } },
+      });
+      if (updated.count !== 1) throw new StakeholderMutationError(409, "VERSION_CONFLICT");
       await transaction.auditLog.create({
         data: {
           actorId,
           action: "stakeholder.updated",
           entityType: "stakeholder",
           entityId: id,
+          ...integrationAuditMetadata(integration),
           message: "Stakeholder record updated.",
           details: auditDetails(input),
         },
@@ -318,24 +345,36 @@ export async function setStakeholderArchived(
   id: string,
   archived: boolean,
   actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
 ): Promise<boolean> {
-  return prisma.$transaction(async (transaction) => {
+  return withPrismaTransaction(transaction, async (transaction) => {
+    if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const existing = await transaction.stakeholder.findUnique({
       where: { id },
-      select: { id: true, archivedAt: true },
+      select: { id: true, archivedAt: true, version: true },
     });
-    if (!existing || Boolean(existing.archivedAt) === archived) return Boolean(existing);
+    if (!existing) return false;
+    if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      throw new StakeholderMutationError(409, "VERSION_CONFLICT");
+    }
+    if (Boolean(existing.archivedAt) === archived) return true;
 
-    await transaction.stakeholder.update({
-      where: { id },
-      data: { archivedAt: archived ? new Date() : null },
+    const updated = await transaction.stakeholder.updateMany({
+      where: {
+        id,
+        ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+      },
+      data: { archivedAt: archived ? new Date() : null, version: { increment: 1 } },
     });
+    if (updated.count !== 1) throw new StakeholderMutationError(409, "VERSION_CONFLICT");
     await transaction.auditLog.create({
       data: {
         actorId,
         action: archived ? "stakeholder.archived" : "stakeholder.restored",
         entityType: "stakeholder",
         entityId: id,
+        ...integrationAuditMetadata(integration),
         message: archived ? "Stakeholder record archived." : "Stakeholder record restored.",
       },
     });

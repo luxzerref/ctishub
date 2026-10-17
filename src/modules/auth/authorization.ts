@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
 
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,44 @@ export type AuthorizedActor = {
 export type AuthorizationResult =
   | { ok: true; actor: AuthorizedActor }
   | { ok: false; status: 401 | 403 };
+
+export class UserPermissionDeniedError extends Error {
+  constructor() {
+    super("User permission denied.");
+    this.name = "UserPermissionDeniedError";
+  }
+}
+
+export async function assertUserPermission(
+  client: Pick<Prisma.TransactionClient, "user">,
+  userId: string,
+  requiredPermission: string,
+): Promise<void> {
+  const user = await client.user.findUnique({
+    where: { id: userId },
+    select: {
+      isActive: true,
+      roles: {
+        where: { role: { isActive: true } },
+        select: {
+          role: {
+            select: {
+              permissions: {
+                select: { permission: { select: { code: true } } },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  const granted = user?.roles.some(({ role }) =>
+    role.permissions.some(({ permission }) => permission.code === requiredPermission),
+  );
+  if (!user?.isActive || !granted) {
+    throw new UserPermissionDeniedError();
+  }
+}
 
 export async function authorizeCurrentSession(
   currentSession: CurrentSession | null,

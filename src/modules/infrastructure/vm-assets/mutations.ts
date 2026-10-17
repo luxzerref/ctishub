@@ -1,15 +1,33 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/lib/prisma";
+import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import {
+  assertIntegrationActor,
+  integrationAuditMetadata,
+  type IntegrationMutationContext,
+} from "@/modules/auth/integration-context";
 import { assertVmPermission } from "@/modules/infrastructure/authorization";
 import type { VmAssetInput } from "@/modules/infrastructure/vm-assets/contract";
 
-export async function createVmAsset(input: VmAssetInput, actorId: string): Promise<string> {
+export class VmAssetVersionConflictError extends Error {
+  constructor() {
+    super("VM asset version conflict.");
+    this.name = "VmAssetVersionConflictError";
+  }
+}
+
+export async function createVmAsset(
+  input: VmAssetInput,
+  actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
+): Promise<string> {
   const { assetCode, name } = input;
   if (!assetCode || !name) throw new Error("Required VM asset fields are missing.");
 
-  return prisma.$transaction(async (transaction) => {
+  return withPrismaTransaction(transaction, async (transaction) => {
     await assertVmPermission(transaction, actorId, "vm-assets:create");
+    if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const vmAsset = await transaction.vmAsset.create({
       data: {
         assetCode,
@@ -42,6 +60,7 @@ export async function createVmAsset(input: VmAssetInput, actorId: string): Promi
         action: "vm_asset.created",
         entityType: "vm_asset",
         entityId: vmAsset.id,
+        ...integrationAuditMetadata(integration),
         details: { changed_fields: Object.keys(input).sort() },
       },
     });
@@ -53,14 +72,20 @@ export async function updateVmAsset(
   id: string,
   input: VmAssetInput,
   actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
 ): Promise<boolean> {
-  return prisma.$transaction(async (transaction) => {
+  return withPrismaTransaction(transaction, async (transaction) => {
     await assertVmPermission(transaction, actorId, "vm-assets:update");
+    if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const existing = await transaction.vmAsset.findFirst({
       where: { id, archivedAt: null },
-      select: { id: true },
+      select: { id: true, version: true },
     });
     if (!existing) return false;
+    if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      throw new VmAssetVersionConflictError();
+    }
 
     const data: Prisma.VmAssetUpdateInput = {};
     if (input.assetCode !== undefined) data.assetCode = input.assetCode;
@@ -83,13 +108,22 @@ export async function updateVmAsset(
     if (input.location !== undefined) data.location = input.location;
     if (input.owner !== undefined) data.owner = input.owner;
 
-    await transaction.vmAsset.update({ where: { id }, data });
+    const updated = await transaction.vmAsset.updateMany({
+      where: {
+        id,
+        archivedAt: null,
+        ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+      },
+      data: { ...data, version: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new VmAssetVersionConflictError();
     await transaction.auditLog.create({
       data: {
         actorId,
         action: "vm_asset.updated",
         entityType: "vm_asset",
         entityId: id,
+        ...integrationAuditMetadata(integration),
         details: { changed_fields: Object.keys(input).sort() },
       },
     });
@@ -101,28 +135,40 @@ export async function setVmAssetArchived(
   id: string,
   archived: boolean,
   actorId: string,
+  integration?: IntegrationMutationContext,
+  transaction?: Prisma.TransactionClient,
 ): Promise<boolean> {
-  return prisma.$transaction(async (transaction) => {
+  return withPrismaTransaction(transaction, async (transaction) => {
     await assertVmPermission(
       transaction,
       actorId,
       archived ? "vm-assets:archive" : "vm-assets:restore",
     );
+    if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const existing = await transaction.vmAsset.findUnique({
       where: { id },
-      select: { id: true, archivedAt: true },
+      select: { id: true, archivedAt: true, version: true },
     });
-    if (!existing || Boolean(existing.archivedAt) === archived) return Boolean(existing);
-    await transaction.vmAsset.update({
-      where: { id },
-      data: { archivedAt: archived ? new Date() : null },
+    if (!existing) return false;
+    if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      throw new VmAssetVersionConflictError();
+    }
+    if (Boolean(existing.archivedAt) === archived) return true;
+    const updated = await transaction.vmAsset.updateMany({
+      where: {
+        id,
+        ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+      },
+      data: { archivedAt: archived ? new Date() : null, version: { increment: 1 } },
     });
+    if (updated.count !== 1) throw new VmAssetVersionConflictError();
     await transaction.auditLog.create({
       data: {
         actorId,
         action: archived ? "vm_asset.archived" : "vm_asset.restored",
         entityType: "vm_asset",
         entityId: id,
+        ...integrationAuditMetadata(integration),
       },
     });
     return true;
