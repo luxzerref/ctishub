@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import sys
 import tempfile
 import types
@@ -56,6 +57,24 @@ class BridgeTests(unittest.TestCase):
             effective_user=native.user,
             update_id=101,
         )
+
+    def authorized_context(self, allowed: bool = True) -> tuple[types.SimpleNamespace, object]:
+        class Adapter:
+            def __init__(self) -> None:
+                self.calls: list[tuple[str, dict[str, str]]] = []
+
+            def _is_callback_user_authorized(
+                self,
+                user_id: str,
+                *,
+                chat_id: str,
+                chat_type: str,
+            ) -> bool:
+                self.calls.append((user_id, {"chat_id": chat_id, "chat_type": chat_type}))
+                return allowed
+
+        adapter = Adapter()
+        return types.SimpleNamespace(application=types.SimpleNamespace(adapter=adapter)), adapter
 
     def decode_and_verify(self, token: str) -> dict[str, object]:
         header_part, payload_part, signature_part = token.split(".")
@@ -142,6 +161,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_telegram_callback_routes_the_requested_page_without_llm_dispatch(self) -> None:
         native = Native()
+        context, adapter = self.authorized_context()
 
         class Query:
             data = "ctis2:activities:3"
@@ -168,12 +188,14 @@ class BridgeTests(unittest.TestCase):
         with patch.object(bridge, "_render_activities", render_page):
             import asyncio
 
-            asyncio.run(bridge._callback(update, types.SimpleNamespace()))
+            asyncio.run(bridge._callback(update, context))
         self.assertEqual(called_pages, [3])
         self.assertEqual(query.edited, ("Kegiatan halaman 3", "native-keyboard", None))
+        self.assertEqual(adapter.calls, [("12345", {"chat_id": "12345", "chat_type": "private"})])
 
     def test_legacy_mutation_callback_reaches_the_disabled_503_endpoint(self) -> None:
         native = Native()
+        context, _ = self.authorized_context()
 
         class Query:
             data = "ctis1:confirm:draft-id:abcdefghijklmnopqrstuv"
@@ -200,12 +222,168 @@ class BridgeTests(unittest.TestCase):
         with patch.object(bridge, "_call", denied):
             import asyncio
 
-            asyncio.run(bridge._callback(update, types.SimpleNamespace()))
+            asyncio.run(bridge._callback(update, context))
         self.assertEqual(
             requested[0][:2],
             ("POST", "/api/v1/integrations/hermes/v1/mutation-drafts/draft-id/confirm"),
         )
         self.assertIn("dinonaktifkan", query.edited[0].lower())
+
+    def test_expired_v01_diagnostic_callback_is_acknowledged_without_api_call(self) -> None:
+        native = Native()
+        context, _ = self.authorized_context()
+
+        class Query:
+            data = "ctis:v1:ping:expired-nonce"
+            from_user = native.user
+            message = native.message
+
+            def __init__(self) -> None:
+                self.answers: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+            async def answer(self, *args: object, **kwargs: object) -> None:
+                self.answers.append((args, kwargs))
+
+        query = Query()
+        update = types.SimpleNamespace(callback_query=query, update_id=707)
+        with patch.object(bridge, "_call", side_effect=AssertionError("expired callback called CTIS")):
+            import asyncio
+
+            asyncio.run(bridge._callback(update, context))
+
+        self.assertEqual(
+            query.answers,
+            [
+                (
+                    ("Sesi diagnostik lama telah berakhir. Jalankan /ctis lagi.",),
+                    {"show_alert": True},
+                )
+            ],
+        )
+
+    def test_group_and_channel_callbacks_are_rejected_before_api_access(self) -> None:
+        for chat_type in ("group", "channel"):
+            native = Native(chat_type=chat_type)
+            context, adapter = self.authorized_context()
+
+            class Query:
+                data = "ctis2:dashboard"
+                from_user = native.user
+                message = native.message
+
+                def __init__(self) -> None:
+                    self.answers = 0
+                    self.edited = None
+
+                async def answer(self) -> None:
+                    self.answers += 1
+
+                async def edit_message_text(self, *args: object, **kwargs: object) -> None:
+                    self.edited = (args, kwargs)
+
+            query = Query()
+            update = types.SimpleNamespace(callback_query=query, update_id=708)
+            with self.subTest(chat_type=chat_type), patch.object(
+                bridge, "_call", side_effect=AssertionError("non-private callback called CTIS")
+            ):
+                import asyncio
+
+                asyncio.run(bridge._callback(update, context))
+            self.assertEqual(query.answers, 1)
+            self.assertIsNone(query.edited)
+            self.assertEqual(adapter.calls, [])
+
+    def test_native_telegram_allowlist_denies_callback_and_command(self) -> None:
+        native = Native()
+        context, adapter = self.authorized_context(allowed=False)
+
+        class Query:
+            data = "ctis2:dashboard"
+            from_user = native.user
+            message = native.message
+
+            def __init__(self) -> None:
+                self.answers = 0
+                self.edited = None
+
+            async def answer(self) -> None:
+                self.answers += 1
+
+            async def edit_message_text(self, *args: object, **kwargs: object) -> None:
+                self.edited = (args, kwargs)
+
+        query = Query()
+        update = types.SimpleNamespace(callback_query=query, update_id=709)
+        with patch.object(bridge, "_call", side_effect=AssertionError("unauthorized callback called CTIS")):
+            import asyncio
+
+            asyncio.run(bridge._callback(update, context))
+        self.assertEqual(query.answers, 1)
+        self.assertIsNone(query.edited)
+        self.assertEqual(adapter.calls, [("12345", {"chat_id": "12345", "chat_type": "private"})])
+
+        command_update = self.message_update(native)
+        with patch.object(bridge, "_call", side_effect=AssertionError("unauthorized command called CTIS")):
+            asyncio.run(bridge._command(command_update, context))
+        self.assertEqual(len(adapter.calls), 2)
+
+    def test_vm_pagination_never_emits_callback_data_over_64_bytes(self) -> None:
+        class Button:
+            def __init__(self, text: str, callback_data: str) -> None:
+                self.text = text
+                self.callback_data = callback_data
+
+        class Markup:
+            def __init__(self, inline_keyboard: list[list[Button]]) -> None:
+                self.inline_keyboard = inline_keyboard
+
+        telegram = types.ModuleType("telegram")
+        telegram.InlineKeyboardButton = Button
+        telegram.InlineKeyboardMarkup = Markup
+
+        async def render(cursor: str) -> object:
+            async def response(*_args: object, **_kwargs: object) -> dict[str, object]:
+                return {"data": [], "next_cursor": cursor}
+
+            with patch.object(bridge, "_call", response):
+                import asyncio
+
+                return await bridge._render_vms(self.message_update())
+
+        with patch.dict(sys.modules, {"telegram": telegram}):
+            _, exact_limit_keyboard = __import__("asyncio").run(render("a" * 37))
+            _, oversized_keyboard = __import__("asyncio").run(render("a" * 38))
+            entity_keyboard = bridge._entity_keyboard(
+                [{"id": "a" * 52, "name": "Stakeholder"}],
+                "stakeholder",
+                1,
+                False,
+            )
+
+        exact_limit_data = [
+            button.callback_data
+            for row in exact_limit_keyboard.inline_keyboard
+            for button in row
+        ]
+        oversized_data = [
+            button.callback_data
+            for row in oversized_keyboard.inline_keyboard
+            for button in row
+        ]
+        entity_data = [
+            button.callback_data
+            for row in entity_keyboard.inline_keyboard
+            for button in row
+        ]
+        self.assertIn(64, [len(value.encode("utf-8")) for value in exact_limit_data])
+        self.assertTrue(
+            all(
+                len(value.encode("utf-8")) <= 64
+                for value in exact_limit_data + oversized_data + entity_data
+            )
+        )
+        self.assertFalse(any(value.startswith("ctis2:vm-page:") for value in oversized_data))
+        self.assertFalse(any(value.startswith("ctis2:stakeholder:") for value in entity_data))
 
     def test_native_plugin_registration_adds_private_command_and_scoped_callbacks(self) -> None:
         telegram = types.ModuleType("telegram")
@@ -239,9 +417,14 @@ class BridgeTests(unittest.TestCase):
             registered["factory"](application, None)
         handlers = application.handlers
         self.assertEqual(handlers[0][0].args[0], "ctis")
-        self.assertEqual(handlers[1][0].kwargs["pattern"], r"^ctis(?:1|2):")
+        self.assertEqual(
+            handlers[1][0].kwargs["pattern"],
+            r"^(?:ctis:v1:ping:|ctis(?:1|2):)",
+        )
         fallback = registered["ctis"]["handler"]
         self.assertIn("native Telegram", fallback("link anything"))
+        self.assertTrue(re.match(handlers[1][0].kwargs["pattern"], "ctis:v1:ping:expired"))
+        self.assertTrue(re.match(handlers[1][0].kwargs["pattern"], "ctis2:dashboard"))
 
 
 if __name__ == "__main__":

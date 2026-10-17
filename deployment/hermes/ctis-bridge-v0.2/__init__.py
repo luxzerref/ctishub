@@ -19,6 +19,8 @@ from urllib.parse import urlencode, urlsplit
 LOGGER = logging.getLogger("ctis-bridge")
 CONFIG_PATH = Path.home() / ".config" / "ctis-bridge" / "config.json"
 CALLBACK_PREFIX = "ctis2:"
+LEGACY_DIAGNOSTIC_CALLBACK_PREFIX = "ctis:v1:ping:"
+MAX_CALLBACK_DATA_BYTES = 64
 MAX_RESPONSE_BYTES = 32_768
 MAX_TELEGRAM_TEXT = 3_500
 SENSITIVE_FIELD = re.compile(
@@ -87,7 +89,11 @@ def build_assertion(
         message = getattr(query, "message", None)
         callback_data = getattr(query, "data", None)
         event_type = "callback_query"
-        if not isinstance(callback_data, str) or not callback_data or len(callback_data) > 64:
+        if (
+            not isinstance(callback_data, str)
+            or not callback_data
+            or len(callback_data.encode("utf-8")) > MAX_CALLBACK_DATA_BYTES
+        ):
             raise BridgeError(401, "NATIVE_UPDATE")
     else:
         message = getattr(update, "effective_message", None)
@@ -291,30 +297,61 @@ def _private_update(update: Any) -> bool:
     )
 
 
+def _native_user_authorized(update: Any, context: Any) -> bool:
+    query = getattr(update, "callback_query", None)
+    user = getattr(query, "from_user", None) if query is not None else getattr(update, "effective_user", None)
+    message = getattr(query, "message", None) if query is not None else getattr(update, "effective_message", None)
+    chat = getattr(message, "chat", None)
+    user_id = getattr(user, "id", None)
+    chat_id = getattr(chat, "id", None)
+    chat_type = getattr(chat, "type", None)
+    application = getattr(context, "application", None)
+    adapter = getattr(application, "adapter", None)
+    authorize = getattr(adapter, "_is_callback_user_authorized", None)
+    if not callable(authorize) or user_id is None or chat_id is None or chat_type != "private":
+        return False
+    try:
+        return (
+            authorize(str(user_id), chat_id=str(chat_id), chat_type=chat_type)
+            is True
+        )
+    except Exception as error:
+        LOGGER.warning("Native Telegram authorization failed closed (%s).", type(error).__name__)
+        return False
+
+
+def _inline_button(label: str, callback_data: str) -> Any | None:
+    if len(callback_data.encode("utf-8")) > MAX_CALLBACK_DATA_BYTES:
+        return None
+    from telegram import InlineKeyboardButton
+
+    return InlineKeyboardButton(label, callback_data=callback_data)
+
+
 def _home_keyboard() -> Any:
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Dashboard CTIS", callback_data="ctis2:dashboard")],
-            [InlineKeyboardButton("Stakeholder", callback_data="ctis2:stakeholders:1")],
+            [_inline_button("Dashboard CTIS", "ctis2:dashboard")],
+            [_inline_button("Stakeholder", "ctis2:stakeholders:1")],
             [
-                InlineKeyboardButton("Kegiatan", callback_data="ctis2:activities:1"),
-                InlineKeyboardButton("Jadwal mendatang", callback_data="ctis2:upcoming"),
+                _inline_button("Kegiatan", "ctis2:activities:1"),
+                _inline_button("Jadwal mendatang", "ctis2:upcoming"),
             ],
-            [InlineKeyboardButton("Inventaris VM", callback_data="ctis2:vms")],
+            [_inline_button("Inventaris VM", "ctis2:vms")],
         ]
     )
 
 
 def _back_keyboard() -> Any:
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
-    return InlineKeyboardMarkup([[InlineKeyboardButton("Menu CTIS", callback_data="ctis2:menu")]])
+    return InlineKeyboardMarkup([[_inline_button("Menu CTIS", "ctis2:menu")]])
 
 
 def _entity_keyboard(items: list[dict[str, Any]], entity_type: str, page: int, next_page: bool) -> Any:
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
     rows = []
     id_field = "id"
@@ -323,33 +360,45 @@ def _entity_keyboard(items: list[dict[str, Any]], entity_type: str, page: int, n
         item_id = item.get(id_field)
         if isinstance(item_id, str) and SAFE_ID.fullmatch(item_id):
             label = _format(item.get(label_field) or item_id)[:50]
-            rows.append([InlineKeyboardButton(label, callback_data=f"ctis2:{entity_type}:{item_id}")])
+            button = _inline_button(label, f"ctis2:{entity_type}:{item_id}")
+            if button is not None:
+                rows.append([button])
     controls = []
     if page > 1:
-        controls.append(
-            InlineKeyboardButton("Sebelumnya", callback_data=f"ctis2:{'stakeholders' if entity_type == 'stakeholder' else 'activities'}:{page - 1}")
+        button = _inline_button(
+            "Sebelumnya",
+            f"ctis2:{'stakeholders' if entity_type == 'stakeholder' else 'activities'}:{page - 1}",
         )
+        if button is not None:
+            controls.append(button)
     if next_page:
-        controls.append(
-            InlineKeyboardButton("Berikutnya", callback_data=f"ctis2:{'stakeholders' if entity_type == 'stakeholder' else 'activities'}:{page + 1}")
+        button = _inline_button(
+            "Berikutnya",
+            f"ctis2:{'stakeholders' if entity_type == 'stakeholder' else 'activities'}:{page + 1}",
         )
+        if button is not None:
+            controls.append(button)
     if controls:
         rows.append(controls)
-    rows.append([InlineKeyboardButton("Menu CTIS", callback_data="ctis2:menu")])
-    from telegram import InlineKeyboardMarkup
-
+    rows.append([_inline_button("Menu CTIS", "ctis2:menu")])
     return InlineKeyboardMarkup(rows)
 
 
+def _vm_next_page_button(next_cursor: str | None) -> Any | None:
+    if not next_cursor:
+        return None
+    encoded = _b64url(next_cursor.encode("utf-8"))
+    return _inline_button("Berikutnya", f"ctis2:vm-page:{encoded}")
+
+
 def _vm_keyboard(next_cursor: str | None) -> Any:
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
     rows = []
-    if next_cursor:
-        encoded = _b64url(next_cursor.encode("utf-8"))
-        if len(encoded) <= 45:
-            rows.append([InlineKeyboardButton("Berikutnya", callback_data=f"ctis2:vm-page:{encoded}")])
-    rows.append([InlineKeyboardButton("Menu CTIS", callback_data="ctis2:menu")])
+    button = _vm_next_page_button(next_cursor)
+    if button is not None:
+        rows.append([button])
+    rows.append([_inline_button("Menu CTIS", "ctis2:menu")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -373,16 +422,16 @@ async def _render_dashboard(update: Any) -> tuple[str, Any]:
     if isinstance(vm_inventory, dict):
         lines.append(f"Inventaris VM: {_format(vm_inventory.get('total', '—'))}")
     lines.append(f"Data diperbarui: {_format(result.get('data_updated_at') or '—')}")
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
     keyboard = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("Stakeholder", callback_data="ctis2:stakeholders:1")],
+            [_inline_button("Stakeholder", "ctis2:stakeholders:1")],
             [
-                InlineKeyboardButton("Kegiatan", callback_data="ctis2:activities:1"),
-                InlineKeyboardButton("VM", callback_data="ctis2:vms"),
+                _inline_button("Kegiatan", "ctis2:activities:1"),
+                _inline_button("VM", "ctis2:vms"),
             ],
-            [InlineKeyboardButton("Menu CTIS", callback_data="ctis2:menu")],
+            [_inline_button("Menu CTIS", "ctis2:menu")],
         ]
     )
     return _format("\n".join(lines)), keyboard
@@ -452,7 +501,7 @@ async def _render_vms(update: Any, cursor: str | None = None) -> tuple[str, Any]
     result = await _call(update, "GET", "/api/v1/integrations/hermes/v1/vm-assets", query=query)
     items = _require_data_list(result)
     lines = ["Metadata inventaris VM"]
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    from telegram import InlineKeyboardMarkup
 
     rows = []
     for item in items:
@@ -463,13 +512,18 @@ async def _render_vms(update: Any, cursor: str | None = None) -> tuple[str, Any]
         )
         item_id = item.get("id")
         if isinstance(item_id, str) and SAFE_ID.fullmatch(item_id):
-            rows.append([InlineKeyboardButton(_format(item.get("asset_code") or item_id)[:50], callback_data=f"ctis2:vm:{item_id}")])
+            button = _inline_button(
+                _format(item.get("asset_code") or item_id)[:50],
+                f"ctis2:vm:{item_id}",
+            )
+            if button is not None:
+                rows.append([button])
     next_cursor = result.get("next_cursor") if isinstance(result, dict) else None
     if isinstance(next_cursor, str) and next_cursor:
-        encoded = _b64url(next_cursor.encode("utf-8"))
-        if len(encoded) <= 45:
-            rows.append([InlineKeyboardButton("Berikutnya", callback_data=f"ctis2:vm-page:{encoded}")])
-    rows.append([InlineKeyboardButton("Menu CTIS", callback_data="ctis2:menu")])
+        button = _vm_next_page_button(next_cursor)
+        if button is not None:
+            rows.append([button])
+    rows.append([_inline_button("Menu CTIS", "ctis2:menu")])
     if not items:
         lines.append("Tidak ada metadata VM.")
     return _format("\n".join(lines)), InlineKeyboardMarkup(rows)
@@ -508,6 +562,8 @@ async def _command(update: Any, context: Any) -> None:
         return
     if not _private_update(update):
         await message.reply_text("Hermes CTIS hanya dapat digunakan melalui private chat.", parse_mode=None)
+        return
+    if not _native_user_authorized(update, context):
         return
     args = getattr(context, "args", [])
     if args:
@@ -554,12 +610,23 @@ async def _callback(update: Any, context: Any) -> None:
     query = getattr(update, "callback_query", None)
     if query is None:
         return
-    await query.answer()
-    if not _private_update(update):
+    if not _private_update(update) or not _native_user_authorized(update, context):
+        await query.answer()
         return
     value = getattr(query, "data", "")
-    if not isinstance(value, str) or not value.startswith(("ctis1:", CALLBACK_PREFIX)):
+    if not isinstance(value, str):
+        await query.answer()
         return
+    if value.startswith(LEGACY_DIAGNOSTIC_CALLBACK_PREFIX):
+        await query.answer(
+            "Sesi diagnostik lama telah berakhir. Jalankan /ctis lagi.",
+            show_alert=True,
+        )
+        return
+    if not value.startswith(("ctis1:", CALLBACK_PREFIX)):
+        await query.answer()
+        return
+    await query.answer()
     if value.startswith("ctis1:"):
         legacy = value.split(":")
         try:
@@ -622,7 +689,10 @@ def register(ctx: Any) -> None:
         from telegram.ext import CallbackQueryHandler, CommandHandler
 
         application.add_handler(CommandHandler("ctis", _command), group=0)
-        application.add_handler(CallbackQueryHandler(_callback, pattern=r"^ctis(?:1|2):"), group=0)
+        application.add_handler(
+            CallbackQueryHandler(_callback, pattern=r"^(?:ctis:v1:ping:|ctis(?:1|2):)"),
+            group=0,
+        )
 
         async def set_command_menu() -> None:
             try:

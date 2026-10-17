@@ -1,6 +1,12 @@
 # CTIS Bridge v0.2 package
 
-This native Hermes plugin serves CTIS data directly from Telegram update handlers. It does not call the LLM, accepts only private-chat updates, requires a linked CTIS account for data reads, and makes HTTPS requests with the configured internal CA. CRUD callbacks are not implemented.
+This native Hermes plugin serves CTIS data directly from Telegram update handlers. It does not call the LLM, accepts only private-chat updates authorized by Hermes' native Telegram allowlist, requires a linked CTIS account for data reads, and makes HTTPS requests with the configured internal CA. CRUD callbacks are not implemented.
+
+## Hermes runtime compatibility
+
+The plugin uses Hermes' native `register_telegram_handler(factory)` alias, which remains a back-compat alias for `register_platform_handler("telegram", factory)`. Hermes supplies the native Telegram `Application` to the factory; v0.2 registers scoped `CommandHandler` and `CallbackQueryHandler` instances so the plugin does not consume unrelated core button updates. Both `/ctis` and callback handlers require a private chat and consult the native adapter's `_is_callback_user_authorized` check; if that hook is unavailable or errors, the plugin denies the update. CTIS data requests still require a freshly signed native update assertion and an active account link with the required permission.
+
+Callback data is checked against Telegram's 64-byte limit before button creation. The VM pagination cursor is URL-safe-base64 encoded and its button is omitted when the complete callback payload cannot fit. The old v0.1 `ctis:v1:ping:` callback remains recognized only to report that its diagnostic session expired; its nonce is never validated or sent to CTIS, and it triggers no API request.
 
 ## Existing contract used
 
