@@ -7,13 +7,20 @@ import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CTIS Hub — Visual Preview",
-  description: "CTIS Cosmic Pixel visual migration preview with synthetic data.",
+  title: "JUSTCTIS HUB",
+  description: "JUSTCTIS HUB — integrated CTIS management workspace.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("justctis.theme");var a=localStorage.getItem("justctis.accent");document.documentElement.dataset.theme=t==="dark"?"dark":"light";if(["sage","sky","lavender","rose","peach","mint"].includes(a))document.documentElement.dataset.accent=a;}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="pixel-grid">
         <SessionProvider>
           <AppShell>{children}</AppShell>
