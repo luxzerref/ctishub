@@ -33,19 +33,18 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
     >
       <div className="brand-area">
         <div className="brand-row">
-          <span className="brand-symbol" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <div className="brand-name">
-            CTIS <small>HUB</small>
+          <Image
+            alt="Logo CTIS"
+            className="brand-logo"
+            height={46}
+            priority
+            src="/assets/justctis-shield.png"
+            width={36}
+          />
+          <div className="brand-text">
+            <div className="brand-name">JUST<span>CTIS</span> HUB</div>
+            <div className="brand-build">V1.2 · CTIS INTEGRATED WORKSPACE</div>
           </div>
-        </div>
-        <div className="brand-build">
-          V1.2 <span className="light-dot" /> INTERNAL WORKSPACE
         </div>
         <button
           aria-label="Tutup navigasi"
@@ -90,14 +89,14 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
         <div className="status-tile">
           <div>
             <span className="light-dot" />
-            <strong> LOCAL PREVIEW READY</strong>
+            <strong> JUSTCTIS DEMO</strong>
           </div>
           <div className="status-spark" aria-hidden="true">
             {Array.from({ length: 12 }, (_, index) => (
               <b key={index} />
             ))}
           </div>
-          <span className="status-subtitle">CTIS UI / SYNTHETIC DATA</span>
+          <span className="status-subtitle">LOCAL READY / DEMO</span>
         </div>
       </div>
     </aside>
