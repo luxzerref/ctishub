@@ -45,7 +45,7 @@ describe("JUSTCTIS reference catalog", () => {
     expect(() => parseReferenceCreate({
       category: "organization_type", code: "DROP TABLE", label: "Bad",
     })).toThrow("INVALID_REFERENCE_CODE");
-    expect(() => parseReferenceUpdate({ code: "CHANGED" })).not.toThrow();
+    expect(parseReferenceUpdate({ label: "Pembaruan" })).toEqual({ label: "Pembaruan" });
   });
 
   it("keeps historical values unchanged when retired, rejecting new retired selections", async () => {
