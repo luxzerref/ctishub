@@ -186,6 +186,7 @@ export async function createActivity(
   actorId: string,
   integration?: IntegrationMutationContext,
   transaction?: Prisma.TransactionClient,
+  importCode?: string,
 ): Promise<string> {
   const { title, activityType, startsAt, endsAt, picName, method, status } = input;
   if (!title || !activityType || !startsAt || !endsAt || !picName || !method || !status) {
@@ -206,6 +207,7 @@ export async function createActivity(
     await assertStakeholdersExist(transaction, input.stakeholderIds ?? []);
     const activity = await transaction.ctisActivity.create({
       data: {
+        ...(importCode ? { importCode } : {}),
         title,
         activityType,
         description: input.description ?? null,
