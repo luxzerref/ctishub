@@ -179,7 +179,19 @@ async function assertUniqueStakeholder(
       where: { id: input.sectorId, isActive: true },
       select: { id: true },
     });
-    if (!sector) throw new StakeholderMutationError(400, "INVALID_SECTOR", "sector_id");
+    if (!sector) {
+      // A retired sector stays valid on a stakeholder that already uses it,
+      // but cannot be selected for a new or different stakeholder.
+      const unchangedLegacySector = exceptId
+        ? await transaction.stakeholder.findFirst({
+            where: { id: exceptId, sectorId: input.sectorId },
+            select: { id: true },
+          })
+        : null;
+      if (!unchangedLegacySector) {
+        throw new StakeholderMutationError(400, "INVALID_SECTOR", "sector_id");
+      }
+    }
   }
   if (input.code) {
     const duplicateCode = await transaction.stakeholder.findFirst({
