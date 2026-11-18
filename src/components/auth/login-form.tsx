@@ -45,7 +45,7 @@ export function LoginForm() {
           </div>
         </div>
       </div>
-      <form className="form-grid" onSubmit={handleSubmit} style={{ padding: 20 }}>
+      <form method="post" className="form-grid" onSubmit={handleSubmit} style={{ padding: 20 }}>
         <label className="field">
           Email
           <input autoComplete="username" name="email" required type="email" />

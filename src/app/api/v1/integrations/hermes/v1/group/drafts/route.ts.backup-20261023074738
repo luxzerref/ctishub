@@ -1,0 +1,20 @@
+import { authenticateHermesGroupClient } from '@/modules/integrations/hermes/gateway';
+import { auditGroupEvent } from '@/modules/integrations/hermes/group-audit';
+import { createGroupDraft } from '@/modules/integrations/hermes/group-drafts';
+import { handleHermesError } from '@/modules/integrations/hermes/http';
+
+export async function POST(request: Request) {
+  try {
+    if (Number(request.headers.get('content-length') ?? 0) > 4096) {
+      return Response.json({ error: { code: 'INVALID_BODY' } }, { status: 400 });
+    }
+    const context = await authenticateHermesGroupClient(request);
+    const text = await request.text();
+    if (text.length > 4096) return Response.json({ error: { code: 'INVALID_BODY' } }, { status: 400 });
+    const data = await createGroupDraft(context, JSON.parse(text));
+    await auditGroupEvent(context, 'hermes.group.draft.created', 'group_draft', data.draft_id, 'succeeded');
+    return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    return handleHermesError(error, { action: 'hermes.group.draft.create' });
+  }
+}

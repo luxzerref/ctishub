@@ -638,3 +638,29 @@ model IntegrationAssertionReplay {
   @@index([expiresAt])
   @@map("integration_assertion_replays")
 }
+
+// B3_GROUP_MUTATION_DRAFT
+model GroupMutationDraft {
+  id               String    @id @default(cuid())
+  clientId         String
+  telegramUserId   String
+  telegramChatId   String
+  originUpdateId   String
+  resource         String
+  operation        String
+  targetId         String?
+  targetVersion    Int?
+  payload          Json
+  nonceHash        String
+  previewMessageId String?
+  status           String    @default("PENDING")
+  expiresAt        DateTime  @db.Timestamptz(6)
+  confirmedAt      DateTime? @db.Timestamptz(6)
+  resultEntityId   String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([clientId, telegramChatId, telegramUserId, originUpdateId], map: "hgmd_origin_update_unique")
+  @@index([clientId, telegramUserId, status, expiresAt], map: "hgmd_actor_status_exp_idx")
+  @@index([clientId, telegramChatId, createdAt], map: "hgmd_chat_created_idx")
+  @@map("hermes_group_mutation_drafts")
+}

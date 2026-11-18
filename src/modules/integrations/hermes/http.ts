@@ -121,7 +121,20 @@ export async function hermesApi(
   try {
     context = await authorizeHermesRequest(request, requiredPermission);
     const data = await handler(context);
-    return NextResponse.json({ data }, { headers: { "Cache-Control": "no-store" } });
+    const response = NextResponse.json(
+      { data },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    await recordHermesAudit({
+      clientId: context.client.id,
+      actorId: context.actor.id,
+      requestId: context.requestId,
+      action,
+      entityType: "hermes_gateway",
+      entityId: "request",
+      outcome: "succeeded",
+    });
+    return response;
   } catch (error) {
     return handleHermesError(error, {
       requestId: context?.requestId,

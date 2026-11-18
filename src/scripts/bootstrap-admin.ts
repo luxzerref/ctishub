@@ -5,42 +5,13 @@ import { stdin, stdout } from "node:process";
 import nextEnv from "@next/env";
 
 import { AdministratorBootstrapError } from "@/modules/auth/bootstrap-errors";
+import { configureLocalOperatorDatabase } from "@/scripts/operator-database";
 
 const { loadEnvConfig } = nextEnv;
-
-const allowedDatabase = "ctis_management_dev";
-const allowedHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
 class OperatorInputError extends Error {}
 
 let diagnosticStage = "load_environment";
-
-function assertLocalDevelopmentTarget(): void {
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test") {
-    throw new OperatorInputError("Administrator bootstrap is permitted only from a local operator session.");
-  }
-
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new OperatorInputError("DATABASE_URL must be configured for the local development database.");
-  }
-
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(databaseUrl);
-  } catch {
-    throw new OperatorInputError("DATABASE_URL must be a valid PostgreSQL URL.");
-  }
-
-  const databaseName = decodeURIComponent(parsedUrl.pathname.replace(/^\/+/, ""));
-  if (
-    !["postgres:", "postgresql:"].includes(parsedUrl.protocol) ||
-    databaseName !== allowedDatabase ||
-    !allowedHosts.has(parsedUrl.hostname)
-  ) {
-    throw new OperatorInputError("Bootstrap is restricted to the local ctis_management_dev database.");
-  }
-}
 
 async function readHidden(prompt: string): Promise<string> {
   if (!stdin.isTTY || !stdout.isTTY) {
@@ -94,7 +65,7 @@ async function readHidden(prompt: string): Promise<string> {
 async function main(): Promise<void> {
   loadEnvConfig(process.cwd());
   diagnosticStage = "validate_local_database_target";
-  assertLocalDevelopmentTarget();
+  const allowedDatabase = configureLocalOperatorDatabase();
 
   diagnosticStage = "load_database_client";
   const [{ bootstrapAdministrator }, { prisma }] = await Promise.all([

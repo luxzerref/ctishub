@@ -3,6 +3,11 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { recordHermesAudit } from "@/modules/integrations/hermes/audit";
+import { GroupPolicyError } from "@/modules/integrations/hermes/group-policy";
+import { groupAuthOnlyEnvironment } from "@/modules/integrations/hermes/group-client-policy";
+import { GroupMembershipError, createTelegramMembershipTransport, verifyTelegramGroupMembership } from "@/modules/integrations/hermes/group-membership";
+import { GroupAuthorizationDenied, authorizeVerifiedGroupAssertion } from "@/modules/integrations/hermes/group-auth-guard";
+
 import { verifyTelegramAssertion, requirePrivateChat, AssertionError, type TelegramAssertion } from "@/modules/integrations/hermes/assertion";
 
 export class HermesGatewayError extends Error {
@@ -61,7 +66,7 @@ function constantTimeStringMatch(actual: string | null, expected: string): boole
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
-function verifyGatewayConfiguration(request: Request): { audience: string; publicKey: string } {
+function verifyGatewayConfiguration(request: Request, requirePrivateKey = true): { audience: string; publicKey: string } {
   const transportMode = process.env.HERMES_TRANSPORT_MODE;
   const tlsTerminatedByTrustedProxy = process.env.HERMES_TRUSTED_PROXY_TLS_TERMINATION === "true";
   if (
@@ -107,8 +112,8 @@ function verifyGatewayConfiguration(request: Request): { audience: string; publi
 
   const audience = process.env.HERMES_GATEWAY_AUDIENCE;
   const publicKey = process.env.HERMES_TELEGRAM_ASSERTION_PUBLIC_KEY;
-  if (!audience || !publicKey) throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
-  return { audience, publicKey: publicKey.replace(/\\n/g, "\n") };
+  if (!audience || (requirePrivateKey && !publicKey)) throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
+  return { audience, publicKey: (publicKey ?? "").replace(/\\n/g, "\n") };
 }
 
 export function assertHermesGatewayAvailable(request: Request): void {
@@ -344,4 +349,175 @@ export function canonicalJson(value: unknown): string {
 
 export function sha256(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+
+// B3_GROUP_HTTP_AUTHENTICATION
+// Separate from the existing private-chat authentication path.
+export async function authenticateHermesGroupClient(request: Request) {
+  const requestId = randomUUID();
+  const { audience } = verifyGatewayConfiguration(request, false);
+  const groupPublicKey = process.env.HERMES_GROUP_ASSERTION_PUBLIC_KEY;
+
+  if (!groupPublicKey) {
+    throw new HermesGatewayError(503, "INTEGRATION_NOT_CONFIGURED");
+  }
+
+  const publicKey = groupPublicKey.replace(/\\n/g, "\n");
+
+  const clientId = readCredential(request.headers.get("x-ctis-client-id"), 128);
+  const secret = readCredential(request.headers.get("x-ctis-client-secret"), 512);
+  const token = readCredential(request.headers.get("x-ctis-telegram-assertion"), 8192);
+
+  const client = await prisma.integrationClient.findFirst({
+    where: { clientId },
+    select: {
+      id: true,
+      clientId: true,
+      secretHash: true,
+      assertionIssuer: true,
+      scopes: true,
+      isActive: true,
+    },
+  });
+
+  if (!client || !client.isActive || !safeSecretMatch(secret, client.secretHash)) {
+    if (client) {
+      await recordHermesAudit({
+        clientId: client.id,
+        requestId,
+        action: "hermes.group.authentication",
+        entityType: "integration_client",
+        entityId: client.id,
+        outcome: "denied",
+        reasonCode: "INVALID_CREDENTIAL",
+      });
+    }
+    throw new HermesGatewayError(401, "UNAUTHORIZED");
+  }
+
+  try {
+    const assertion = verifyTelegramAssertion(
+      token,
+      publicKey,
+      client.assertionIssuer,
+      audience,
+    );
+
+    const actor = await authorizeVerifiedGroupAssertion(
+      {
+        client: {
+          clientId: client.clientId,
+          isActive: client.isActive,
+          scopes: client.scopes,
+        },
+        assertion,
+        requestId,
+      },
+      {
+        verifyMembership: async (chatId, userId) => {
+          const telegramToken = process.env.HERMES_GROUP_TELEGRAM_BOT_TOKEN;
+
+          if (!telegramToken) {
+            throw new GroupMembershipError("TOKEN_NOT_CONFIGURED");
+          }
+
+          const transport = createTelegramMembershipTransport(telegramToken);
+
+          return verifyTelegramGroupMembership(
+            chatId,
+            userId,
+            transport,
+          );
+        },
+
+        consumeAssertionReplay: async (assertedClientId, jti, expiresAt) => {
+          if (assertedClientId !== client.clientId) {
+            return false;
+          }
+
+          try {
+            await prisma.integrationAssertionReplay.create({
+              data: {
+                clientId: client.id,
+                jti,
+                expiresAt,
+              },
+            });
+
+            return true;
+          } catch (error) {
+            if (
+              error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2002"
+            ) {
+              return false;
+            }
+
+            throw error;
+          }
+        },
+      },
+      groupAuthOnlyEnvironment(),
+    );
+
+    await prisma.integrationClient.update({
+      where: { id: client.id },
+      data: { lastUsedAt: new Date() },
+    });
+
+    await recordHermesAudit({
+      clientId: client.id,
+      requestId,
+      action: "hermes.group.authentication",
+      entityType: "telegram_group",
+      entityId: actor.telegramChatId,
+      outcome: "succeeded",
+    });
+
+    return {
+      client: {
+        id: client.id,
+        clientId: client.clientId,
+      },
+      assertion,
+      actor,
+      requestId,
+    };
+  } catch (error) {
+    let mapped: HermesGatewayError | undefined;
+
+    if (error instanceof AssertionError) {
+      mapped = new HermesGatewayError(
+        error.code === "REPLAYED_ASSERTION" ? 409 : 401,
+        error.code,
+      );
+    } else if (error instanceof GroupPolicyError) {
+      mapped = new HermesGatewayError(
+        error.code === "GROUP_CRUD_DISABLED" ? 503 : 403,
+        error.code,
+      );
+    } else if (error instanceof GroupMembershipError) {
+      mapped = new HermesGatewayError(403, "GROUP_MEMBERSHIP_DENIED");
+    } else if (error instanceof GroupAuthorizationDenied) {
+      mapped = new HermesGatewayError(
+        error.code === "REPLAYED_ASSERTION" ? 409 : 403,
+        error.code,
+      );
+    } else if (error instanceof HermesGatewayError) {
+      mapped = error;
+    }
+
+    await recordHermesAudit({
+      clientId: client.id,
+      requestId,
+      action: "hermes.group.authentication",
+      entityType: "integration_client",
+      entityId: client.id,
+      outcome: mapped ? "denied" : "failed",
+      reasonCode: mapped?.code ?? "INTERNAL_ERROR",
+    });
+
+    throw mapped ?? error;
+  }
 }

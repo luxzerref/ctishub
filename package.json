@@ -5,14 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "dev:preview": "tsx src/scripts/dev-preview.ts",
     "build": "next build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
+    "admin:bootstrap:demo": "CTIS_OPERATOR_DATABASE_TARGET=ctis_management_demo tsx src/scripts/bootstrap-admin.ts",
     "admin:grant-dashboard": "tsx src/scripts/grant-dashboard-access.ts",
     "admin:grant-stakeholders": "tsx src/scripts/grant-stakeholders-access.ts",
+    "admin:grant-stakeholders:demo": "CTIS_OPERATOR_DATABASE_TARGET=ctis_management_demo tsx src/scripts/grant-stakeholders-access.ts",
     "db:seed:demo": "tsx src/scripts/seed-demo.ts"
   },
   "dependencies": {

@@ -2,44 +2,16 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 
 import nextEnv from "@next/env";
+import { configureLocalOperatorDatabase } from "@/scripts/operator-database";
 
 const { loadEnvConfig } = nextEnv;
-const allowedDatabase = "ctis_management_dev";
-const allowedHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 const confirmationPhrase = "GRANT STAKEHOLDERS READ ACCESS";
 
 class OperatorInputError extends Error {}
 
-function assertLocalDevelopmentTarget(): void {
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test") {
-    throw new OperatorInputError("Permission grants are permitted only from a local operator session.");
-  }
-
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new OperatorInputError("DATABASE_URL must be configured for the local development database.");
-  }
-
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(databaseUrl);
-  } catch {
-    throw new OperatorInputError("DATABASE_URL must be a valid PostgreSQL URL.");
-  }
-
-  const databaseName = decodeURIComponent(parsedUrl.pathname.replace(/^\/+/, ""));
-  if (
-    !["postgres:", "postgresql:"].includes(parsedUrl.protocol) ||
-    databaseName !== allowedDatabase ||
-    !allowedHosts.has(parsedUrl.hostname)
-  ) {
-    throw new OperatorInputError("Permission grants are restricted to local ctis_management_dev.");
-  }
-}
-
 async function main(): Promise<void> {
   loadEnvConfig(process.cwd());
-  assertLocalDevelopmentTarget();
+  const allowedDatabase = configureLocalOperatorDatabase();
 
   const [{ prisma }, { bootstrapAdministratorRoleCode }, { stakeholderPermissionCode, grantStakeholdersReadPermission }] =
     await Promise.all([

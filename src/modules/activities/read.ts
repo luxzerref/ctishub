@@ -359,6 +359,20 @@ export async function listCalendarActivities(
   return records.map((record) => toActivityDto(record, access.stakeholders));
 }
 
+export async function listUpcomingActivities(limit = 10, now = new Date()): Promise<ActivityDto[]> {
+  const upcomingStatuses = activityStatuses.filter((status) => status === "SCHEDULED" || status === "ONGOING");
+  const records = await prisma.ctisActivity.findMany({
+    where: {
+      archivedAt: null,
+      startsAt: { gte: now },
+      status: { in: upcomingStatuses },
+    },
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+    take: Math.min(Math.max(limit, 1), 50),
+  });
+  return records.map((record) => toActivityDto(record, false));
+}
+
 export async function searchActivityStakeholders(search: string) {
   const stakeholders = await prisma.stakeholder.findMany({
     where: {

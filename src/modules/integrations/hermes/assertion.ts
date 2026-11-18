@@ -35,6 +35,14 @@ function isTelegramId(value: unknown): value is string {
   return typeof value === "string" && /^\d{1,20}$/.test(value);
 }
 
+// B3_GROUP_CHAT_ID_SUPPORT
+// Signed group/supergroup assertions may have negative chat IDs.
+// User IDs remain positive; private chat restrictions stay unchanged.
+function isTelegramChatId(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^(?:\d{1,20}|-\d{1,20})$/.test(value);
+}
+
 function readAssertionPayload(payload: unknown, nowSeconds: number): TelegramAssertion {
   if (!isRecord(payload)) throw new AssertionError("INVALID_ASSERTION");
 
@@ -49,7 +57,7 @@ function readAssertionPayload(payload: unknown, nowSeconds: number): TelegramAss
     !/^[A-Za-z0-9_-]{16,128}$/.test(jti) ||
     (event_type !== "message" && event_type !== "callback_query") ||
     !isTelegramId(telegram_user_id) ||
-    !isTelegramId(chat_id) ||
+    !isTelegramChatId(chat_id) ||
     !["private", "group", "supergroup", "channel"].includes(String(chat_type)) ||
     (typeof update_id !== "string" && typeof update_id !== "number") ||
     (typeof message_id !== "string" && typeof message_id !== "number")

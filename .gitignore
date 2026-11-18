@@ -22,3 +22,12 @@ logs/
 # Tooling and operating system files
 .DS_Store
 *.tsbuildinfo
+
+# Local backups and integration patches
+*.bak
+*.before-auth-fix
+B3_release/
+B3_CTIS_Hermes_Integrated_Patch_20261022.zip
+
+# Local accidental shell output
+ystemctl --user status ctis-preview.service --no-pager
