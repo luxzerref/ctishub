@@ -35,3 +35,6 @@ ystemctl --user status ctis-preview.service --no-pager
 # Local source backups
 *.ts.backup-*
 *.ts.diag-backup-*
+
+# Ignore dependency symlinks in worktrees
+node_modules
