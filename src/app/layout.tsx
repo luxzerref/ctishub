@@ -9,6 +9,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "JUSTCTIS HUB",
   description: "JUSTCTIS HUB — integrated CTIS management workspace.",
+  icons: {
+    icon: "/assets/justctis-shield.png",
+    shortcut: "/assets/justctis-shield.png",
+    apple: "/assets/justctis-shield.png",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
