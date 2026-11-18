@@ -1,21 +1,25 @@
+import { AdminConsole } from "@/components/admin/admin-console";
 import { PermissionPage } from "@/components/auth/permission-page";
-import { ComingSoon } from "@/components/layout/coming-soon";
-import Link from "next/link";
+import { requireServerPermission } from "@/modules/auth/authorization";
 
-export default function AdministrationPage() {
+export default async function AdministrationPage() {
+  const [read, masterData, users, roles, audit] = await Promise.all([
+    requireServerPermission("administration:read"),
+    requireServerPermission("administration:manage-master-data"),
+    requireServerPermission("administration:manage-users"),
+    requireServerPermission("administration:manage-roles"),
+    requireServerPermission("administration:audit-read"),
+  ]);
+
   return (
     <PermissionPage permission="administration:read">
-      <ComingSoon
-        description="Pengelolaan administrasi lanjutan belum masuk rangkaian MVP saat ini."
-        icon="settings"
-        title="Administrasi"
+      <AdminConsole
+        currentUserId={read.ok ? read.actor.id : ""}
+        canMasterData={masterData.ok}
+        canUsers={users.ok}
+        canRoles={roles.ok}
+        canAudit={audit.ok}
       />
-      <section aria-labelledby="hermes-admin-link-title" className="panel" style={{ marginTop: 16 }}>
-        <div className="panel-head">
-          <div><h2 id="hermes-admin-link-title">Hermes Agent Telegram</h2><p>Kelola tautan akun Telegram milik akun CTIS yang sedang login.</p></div>
-          <Link className="panel-link" href="/admin/integrations/hermes">Buka pengaturan</Link>
-        </div>
-      </section>
     </PermissionPage>
   );
 }
