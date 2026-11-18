@@ -1,0 +1,124 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import ExcelJS from "exceljs";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/modules/auth/authorization", () => ({ requireServerPermission: vi.fn() }));
+
+import { requireServerPermission } from "@/modules/auth/authorization";
+import {
+  createImportSpreadsheetTemplate, readImportSpreadsheet, SpreadsheetImportError,
+} from "@/modules/admin/import/spreadsheet";
+import { createImportPreviewTicket, assertImportPreviewTicket } from "@/modules/admin/import/preview-ticket";
+import { wibDateTimeToIso } from "@/modules/admin/import/service";
+import { GET, POST } from "@/app/api/v1/admin/import/[kind]/route";
+
+const migrationPath = fileURLToPath(new URL(
+  "../../prisma/migrations/20261119093000_activity_import_code/migration.sql",
+  import.meta.url,
+));
+
+const activityHeaders = [
+  "source_code", "title", "activity_type", "starts_at_wib", "ends_at_wib",
+  "pic_name", "method", "status", "stakeholder_codes", "description",
+  "location", "meeting_url", "result_notes",
+];
+
+describe("CTIS secure bulk import", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubEnv("NEXTAUTH_SECRET", "strong-preview-signing-secret-test-only-123");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("adds only a nullable unique code to prevent accidental duplicate activities", () => {
+    const sql = readFileSync(migrationPath, "utf8");
+    expect(sql).toContain('ADD COLUMN "importCode" TEXT');
+    expect(sql).toContain('CREATE UNIQUE INDEX "ctis_activities_importCode_key"');
+    expect(sql).not.toMatch(/\b(DROP|TRUNCATE|DELETE|UPDATE)\b/i);
+  });
+
+  it("converts strict WIB date-times to UTC, including date boundaries", () => {
+    expect(wibDateTimeToIso("2026-11-19 09:30")).toBe("2026-11-19T02:30:00.000Z");
+    expect(wibDateTimeToIso("2026-11-19 02:00")).toBe("2026-11-18T19:00:00.000Z");
+    expect(() => wibDateTimeToIso("2026-02-30 09:00")).toThrow(SpreadsheetImportError);
+    expect(() => wibDateTimeToIso("19/11/2026 09:00")).toThrow(SpreadsheetImportError);
+  });
+
+  it("parses CSV with required columns and stable source row numbers", async () => {
+    const csv = activityHeaders.join(",") + "\n" +
+      "ACT-0001,Koordinasi,BIMTEK,2026-11-19 09:00,2026-11-19 10:00,CTIS,OFFLINE,SCHEDULED,,,,,\n";
+    const rows = await readImportSpreadsheet(Buffer.from(csv), "kegiatan.csv", "activities");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ row: 2, values: {
+      source_code: "ACT-0001", starts_at_wib: "2026-11-19 09:00",
+    } });
+  });
+
+  it("rejects unexpected columns, formulas and missing required headers", async () => {
+    const badColumn = Buffer.from("asset_code,name,password\nVM-01,VM,secret");
+    await expect(readImportSpreadsheet(badColumn, "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ code: "UNSUPPORTED_COLUMN" });
+
+    const missing = Buffer.from("asset_code\nVM-01\n");
+    await expect(readImportSpreadsheet(missing, "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ code: "REQUIRED_COLUMN_MISSING" });
+
+    const formula = Buffer.from("asset_code,name\nVM-01,=1+2\n");
+    await expect(readImportSpreadsheet(formula, "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ code: "FORMULAS_NOT_ALLOWED" });
+  });
+
+  it("exports Excel templates with machine-readable fields and a separate guide", async () => {
+    const bytes = await createImportSpreadsheetTemplate("vm-assets", "xlsx");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(bytes);
+    const sheet = wb.worksheets[0];
+    expect(sheet.getCell("A1").value).toBe("asset_code");
+    expect(sheet.getCell("B1").value).toBe("name");
+    expect(wb.getWorksheet("Panduan")).toBeTruthy();
+  });
+
+  it("signs preview for the exact file, module and actor with an expiration", () => {
+    const bytes = Buffer.from("asset_code,name\nVM-01,VM CTIS\n");
+    const token = createImportPreviewTicket("vm-assets", "admin-1", bytes);
+    expect(() => assertImportPreviewTicket(token, "vm-assets", "admin-1", bytes)).not.toThrow();
+    expect(() => assertImportPreviewTicket(token, "vm-assets", "admin-2", bytes))
+      .toThrowError("PREVIEW_EXPIRED_OR_CHANGED");
+    expect(() => assertImportPreviewTicket(token, "activities", "admin-1", bytes))
+      .toThrowError("PREVIEW_EXPIRED_OR_CHANGED");
+    expect(() => assertImportPreviewTicket(token, "vm-assets", "admin-1", Buffer.from("tampered")))
+      .toThrowError("PREVIEW_EXPIRED_OR_CHANGED");
+    expect(() => assertImportPreviewTicket(token + "x", "vm-assets", "admin-1", bytes))
+      .toThrowError("INVALID_PREVIEW_TOKEN");
+  });
+
+  it("denies unauthenticated template and import before parsing any spreadsheet", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: false, status: 401 });
+    const context = { params: Promise.resolve({ kind: "activities" }) };
+    const template = await GET(new Request("http://localhost/api/v1/admin/import/activities"), context);
+    expect(template.status).toBe(401);
+    const response = await POST(new Request("http://localhost/api/v1/admin/import/activities", {
+      method: "POST", body: "fake",
+    }), context);
+    expect(response.status).toBe(401);
+    expect(requireServerPermission).toHaveBeenCalledWith("activities:import");
+    expect(requireServerPermission).toHaveBeenCalledWith("activities:create");
+  });
+
+  it("does not permit import when user can create but cannot import", async () => {
+    vi.mocked(requireServerPermission)
+      .mockResolvedValueOnce({ ok: false, status: 403 })
+      .mockResolvedValueOnce({
+        ok: true, actor: {
+          id: "operator", email: "operator@example.invalid", fullName: "Operator",
+          permissions: new Set<string>(),
+        },
+      });
+    const response = await POST(new Request("http://localhost", {
+      method: "POST", body: "{}",
+    }), { params: Promise.resolve({ kind: "vm-assets" }) });
+    expect(response.status).toBe(403);
+  });
+});
