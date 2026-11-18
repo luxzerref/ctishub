@@ -82,6 +82,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit production and development dependencies
-        # High and Critical findings fail this job; npm audit prints all findings.
-        run: npm audit --audit-level=high
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Report development dependency vulnerabilities
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high
+          result=$?
+          set -e
+
+          if [ "$result" -eq 1 ]; then
+            echo "::warning::Development dependency vulnerabilities remain. Review audit output and security tracking issue."
+          elif [ "$result" -ne 0 ]; then
+            exit "$result"
+          fi

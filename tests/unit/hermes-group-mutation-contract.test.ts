@@ -1,4 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/modules/integrations/hermes/gateway', () => {
+  class HermesGatewayError extends Error {
+    constructor(_status: number, code: string) {
+      super(code);
+      this.name = 'HermesGatewayError';
+    }
+  }
+
+  return { HermesGatewayError };
+});
 import { parseGroupMutation } from '@/modules/integrations/hermes/group-mutation-contract';
 
 const createStakeholder = () => ({

@@ -9,11 +9,12 @@ import {
 } from "@/config/navigation";
 
 describe("main navigation", () => {
-  it("matches the eight top-level routes from the information architecture", () => {
+  it("matches the nine top-level routes from the information architecture", () => {
     expect(navigationGroups.flatMap((group) => group.items.map((item) => item.href))).toEqual([
       "/dashboard",
       "/stakeholders",
       "/activities",
+      "/calendar",
       "/documents",
       "/finance",
       "/infrastructure",
