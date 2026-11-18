@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Icon } from "@/components/ui/icon";
+import { ThemeControls } from "@/components/theme/theme-controls";
 
 type TopbarProps = {
   drawerOpen: boolean;
@@ -37,22 +38,6 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
         </label>
       </div>
       <div className="topbar-actions" inert={isMobile && drawerOpen}>
-        <div className="top-time">
-          <span className="top-time-day">CTIS MANAGEMENT</span>
-          <strong>PREVIEW</strong>
-        </div>
-        <div className="system-pill">
-          <span className="light-dot" />
-          <span>
-            <strong>LOCAL READY</strong>
-            <small>UI PREVIEW <b>|</b> DEMO</small>
-          </span>
-          <span className="pulse-bars" aria-hidden="true">
-            {Array.from({ length: 5 }, (_, index) => (
-              <i key={index} />
-            ))}
-          </span>
-        </div>
         <button aria-label="Pemberitahuan" className="icon-button notification-button" type="button">
           <Icon name="bell" />
           <b className="notification-indicator" />
@@ -77,6 +62,7 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
             <Icon name="chevron-down" />
           </Link>
         )}
+        <ThemeControls />
       </div>
     </header>
   );
