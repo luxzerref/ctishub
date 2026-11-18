@@ -146,6 +146,12 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     select: { id: true, code: true },
   });
   const sectorIds = new Map(sectors.map((sector) => [sector.code.toLowerCase(), sector.id]));
+  const organizationTypes = await prisma.referenceOption.findMany({
+    where: { category: "organization_type", isActive: true },
+    select: { code: true },
+  });
+  const activeOrganizationTypes = new Set(organizationTypes.map((item) => item.code));
+
 
   const results: StakeholderImportRowResult[] = [];
   const validRows: ParsedImportRow[] = [];
@@ -160,6 +166,8 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     const sectorCode = values.sector_code?.toLowerCase();
     const sectorId = sectorCode ? sectorIds.get(sectorCode) : null;
     if (sectorCode && !sectorId) errors.push("INVALID_SECTOR");
+    const organizationType = values.stakeholder_type || "organization";
+    if (!activeOrganizationTypes.has(organizationType)) errors.push("INVALID_STAKEHOLDER_TYPE");
     try {
       const input = toMutationInput(values, sectorId ?? null);
       if (!input.code || !input.name) throw new Error("REQUIRED_FIELD");
@@ -241,6 +249,15 @@ export async function importStakeholders(
         take: 1,
       });
       if (conflicts.length) throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+    }
+    const organizationCodes = [...new Set(preview.validRows.map(
+      ({ input }) => input.stakeholderType || "organization",
+    ))];
+    const referenceCount = await transaction.referenceOption.count({
+      where: { category: "organization_type", code: { in: organizationCodes }, isActive: true },
+    });
+    if (referenceCount !== organizationCodes.length) {
+      throw new StakeholderImportError(409, "IMPORT_CONFLICT");
     }
     const sectorIds = [...new Set(preview.validRows.map(({ input }) => input.sectorId).filter((id): id is string => Boolean(id)))];
     if (sectorIds.length) {
