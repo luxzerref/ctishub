@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { useReferenceOptions } from "@/components/ui/reference-select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -10,7 +11,6 @@ import {
   activityStatusLabels,
   activityTypeLabels,
   activityStatuses,
-  activityTypes,
   type ActivityStatus,
   type ActivityType,
 } from "@/modules/activities/contract";
@@ -38,6 +38,7 @@ export function ActivityList({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [activityType, setActivityType] = useState("");
+  const { options: activityTypeChoices } = useReferenceOptions("activity_type");
   const [status, setStatus] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
@@ -220,7 +221,10 @@ export function ActivityList({
           <span className="visually-hidden">Jenis kegiatan</span>
           <select className="pill-select" onChange={(event) => { setActivityType(event.target.value); setPage(1); }} value={activityType}>
             <option value="">Semua jenis</option>
-            {activityTypes.map((key) => <option key={key} value={key}>{activityTypeLabels[key]}</option>)}
+            {activityTypeChoices.map((choice) => <option key={choice.code} value={choice.code}>{choice.label}</option>)}
+            {activityType && !activityTypeChoices.some((choice) => choice.code === activityType) ? (
+              <option value={activityType}>{activityType} (nonaktif)</option>
+            ) : null}
           </select>
         </label>
         <label className="activity-filter">
@@ -319,7 +323,7 @@ export function ActivityList({
                     <td className="td-primary">
                       <Link href={`/activities/${encodeURIComponent(activity.id)}`}>{activity.title}</Link>
                     </td>
-                    <td>{activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type}</td>
+                    <td>{activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type}</td>
                     <td>
                       {!result.access.stakeholders ? <span className="text-muted" title="Memerlukan stakeholders:read">Terbatas</span>
                         : activity.stakeholders.length === 0 ? <span className="activity-internal">Internal</span>
