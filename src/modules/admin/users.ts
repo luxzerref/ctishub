@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { identifier, identifierList, reject, requiredText, booleanField } from "@/modules/admin/common";
 import { hashPassword } from "@/modules/auth/password";
@@ -43,7 +44,7 @@ export function parseUserUpdate(data: Record<string, unknown>): UserWrite {
 }
 
 async function checkAssignableRoles(
-  client: Pick<typeof prisma, "role">,
+  client: Pick<Prisma.TransactionClient, "role">,
   roleIds: string[],
 ) {
   const roles = await client.role.findMany({
