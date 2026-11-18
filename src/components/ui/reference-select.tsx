@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { ReferenceCategory } from "@/modules/admin/reference-options";
+import type { ReferenceCategory } from "@/modules/reference/catalog";
 
 export type ReferenceChoice = { code: string; label: string };
 
