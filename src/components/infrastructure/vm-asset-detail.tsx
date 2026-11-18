@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { useReferenceOptions } from "@/components/ui/reference-select";
+import { displayReferenceValue } from "@/modules/reference/catalog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -35,6 +37,9 @@ export function VmAssetDetail({
   canRevealCredentials: boolean;
 }) {
   const [asset, setAsset] = useState<VmAssetDto | null>(null);
+  const { options: osOptions } = useReferenceOptions("vm_operating_system");
+  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor");
+  const { options: environmentOptions } = useReferenceOptions("vm_environment");
   const [credentials, setCredentials] = useState<VmCredentialDto[]>([]);
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
@@ -180,7 +185,7 @@ export function VmAssetDetail({
             <h2>{asset.name}</h2>
             <p>
               {asset.hostname ?? "Hostname belum dicatat"} ·{" "}
-              {asset.environment ?? "Environment belum ditetapkan"}
+              {displayReferenceValue(asset.environment, environmentOptions, "Environment belum ditetapkan")}
             </p>
           </div>
           <span
@@ -295,15 +300,15 @@ export function VmAssetDetail({
               </div>
               <div>
                 <dt>Operating System</dt>
-                <dd>{asset.operatingSystem ?? "—"}</dd>
+                <dd>{displayReferenceValue(asset.operatingSystem, osOptions)}</dd>
               </div>
               <div>
                 <dt>Hypervisor</dt>
-                <dd>{asset.hypervisor ?? "—"}</dd>
+                <dd>{displayReferenceValue(asset.hypervisor, hypervisorOptions)}</dd>
               </div>
               <div>
                 <dt>Environment</dt>
-                <dd>{asset.environment ?? "—"}</dd>
+                <dd>{displayReferenceValue(asset.environment, environmentOptions)}</dd>
               </div>
               <div>
                 <dt>Spesifikasi</dt>
