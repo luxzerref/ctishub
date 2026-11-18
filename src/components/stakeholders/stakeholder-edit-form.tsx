@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { StakeholderOverviewDto } from "@/modules/stakeholders/read";
 import type { StakeholderFormSector } from "@/components/stakeholders/stakeholder-create-form";
 import { stakeholderStatuses } from "@/modules/stakeholders/contract";
+import { ReferenceSelect } from "@/components/ui/reference-select";
 
 const statusLabels: Record<string, string> = {
   active: "Aktif",
@@ -65,6 +66,7 @@ export function StakeholderEditForm({
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
       sector_id: String(form.get("sector_id") ?? "") || null,
+      stakeholder_type: String(form.get("stakeholder_type") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
       submitted_at: String(form.get("submitted_at") ?? "") || null,
@@ -108,6 +110,12 @@ export function StakeholderEditForm({
           </select>
         </label>
         {sectorLoadError ? <p className="form-error" role="alert">Daftar sektor tidak dapat dimuat. Coba muat ulang halaman.</p> : null}
+        <label className="field">
+          Jenis Organisasi
+          <ReferenceSelect category="organization_type"
+            currentValue={stakeholder.stakeholder_type ?? "organization"}
+            name="stakeholder_type" optional={false} />
+        </label>
         <label className="field">PIC<input defaultValue={stakeholder.pic_name ?? ""} maxLength={160} name="pic_name" /></label>
         <label className="field">
           Status
