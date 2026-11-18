@@ -1,0 +1,76 @@
+import { createInterface } from "node:readline/promises";
+import { stdin, stdout } from "node:process";
+
+import nextEnv from "@next/env";
+
+import { configureLocalOperatorDatabase } from "@/scripts/operator-database";
+
+const confirmationPhrase = "GRANT JUSTCTIS ADMIN MANAGEMENT";
+const permissions = [
+  { code: "administration:read", name: "Buka Administrasi" },
+  { code: "administration:manage-master-data", name: "Kelola Master Data" },
+  { code: "administration:manage-users", name: "Kelola Pengguna" },
+  { code: "administration:manage-roles", name: "Kelola Role dan Permission" },
+  { code: "administration:audit-read", name: "Lihat Audit Administrasi" },
+] as const;
+
+async function main() {
+  nextEnv.loadEnvConfig(process.cwd());
+  const databaseName = configureLocalOperatorDatabase();
+  const { prisma } = await import("@/lib/prisma");
+  const terminal = createInterface({ input: stdin, output: stdout });
+  try {
+    if (!stdin.isTTY || !stdout.isTTY) throw new Error("Grant must run from an interactive local terminal.");
+    await prisma.$connect();
+    const actual = await prisma.$queryRaw<Array<{ name: string }>>`SELECT current_database() AS name`;
+    if (actual[0]?.name !== databaseName) throw new Error("Database target did not match allowed target.");
+    const role = await prisma.role.findUnique({
+      where: { code: "system:administrator" },
+      select: { id: true, isActive: true, _count: { select: { users: true } } },
+    });
+    if (!role?.isActive || !role._count.users) {
+      throw new Error("A staffed system:administrator role must exist first.");
+    }
+    stdout.write("\nJUSTCTIS Administration enablement plan:\n");
+    stdout.write(`  Target: ${databaseName}\n  Role: system:administrator\n`);
+    for (const item of permissions) stdout.write(`  - ${item.code}\n`);
+    const reference = (await terminal.question("Audit reference / ticket: ")).trim();
+    if (!reference || reference.length > 120) throw new Error("Audit reference must have 1 to 120 characters.");
+    const confirmation = await terminal.question(`Type "${confirmationPhrase}" to continue: `);
+    if (confirmation !== confirmationPhrase) {
+      stdout.write("Cancelled. No database changes.\n");
+      return;
+    }
+    await prisma.$transaction(async (tx) => {
+      const records = [];
+      for (const item of permissions) {
+        const [module, action] = item.code.split(":");
+        const permission = await tx.permission.upsert({
+          where: { code: item.code },
+          create: { code: item.code, name: item.name, module, action },
+          update: {},
+          select: { id: true },
+        });
+        records.push({ roleId: role.id, permissionId: permission.id });
+      }
+      const changes = await tx.rolePermission.createMany({ data: records, skipDuplicates: true });
+      await tx.auditLog.create({
+        data: {
+          action: "administration.permissions.operator_granted",
+          entityType: "role", entityId: role.id,
+          details: { permission_codes: permissions.map((item) => item.code), added: changes.count,
+            operator_reference: reference, target: databaseName },
+        },
+      });
+    });
+    stdout.write("Administrator management permissions granted.\n");
+  } finally {
+    terminal.close();
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "Operator permission grant failed.");
+  process.exitCode = 1;
+});
