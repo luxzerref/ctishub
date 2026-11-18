@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/components/admin/sector-management";
 import {
   referenceCategories, type ReferenceCategory,
-} from "@/modules/admin/reference-options";
+} from "@/modules/reference/catalog";
 
 type ReferenceRow = {
   id: string;
