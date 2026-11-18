@@ -103,6 +103,24 @@ model Sector {
   @@map("sectors")
 }
 
+// Editable, non-workflow reference values for dropdowns in CTIS Hub.
+// Keep code stable: operational records persist codes, never UI labels.
+model ReferenceOption {
+  id          String   @id @default(cuid())
+  category    String
+  code        String
+  label       String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([category, code])
+  @@index([category, isActive, sortOrder])
+  @@map("reference_options")
+}
+
 model Stakeholder {
   id              String    @id @default(cuid())
   code            String    @unique

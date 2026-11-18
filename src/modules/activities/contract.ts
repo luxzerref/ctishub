@@ -11,7 +11,8 @@ export const activityTypes = [
 export const activityMethods = ["ONLINE", "OFFLINE", "HYBRID"] as const;
 export const activityStatuses = ["SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"] as const;
 
-export type ActivityType = (typeof activityTypes)[number];
+// Activity type codes are administered through the reference catalog; keep the built-in list for legacy labels.
+export type ActivityType = string;
 export type ActivityMethod = (typeof activityMethods)[number];
 export type ActivityStatus = (typeof activityStatuses)[number];
 

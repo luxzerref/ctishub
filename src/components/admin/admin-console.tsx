@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { ReferenceManagement } from "@/components/admin/reference-management";
 import { RoleManagement } from "@/components/admin/role-management";
 import { SectorManagement, apiRequest } from "@/components/admin/sector-management";
 import { UserManagement } from "@/components/admin/user-management";
@@ -70,7 +71,7 @@ export function AdminConsole({
   canRoles: boolean; canAudit: boolean;
 }) {
   const available: Array<{ id: Section; name: string; description: string }> = [
-    ...(canMasterData ? [{ id: "sectors" as const, name: "Master Data", description: "Sektor organisasi" }] : []),
+    ...(canMasterData ? [{ id: "sectors" as const, name: "Master Data", description: "Sektor dan pilihan formulir" }] : []),
     ...(canUsers ? [{ id: "users" as const, name: "Pengguna", description: "Akun dan aktivasi" }] : []),
     ...(canRoles ? [{ id: "roles" as const, name: "Role & Permission", description: "Akses modul" }] : []),
     ...(canAudit ? [{ id: "audit" as const, name: "Audit Log", description: "Jejak perubahan" }] : []),
@@ -100,7 +101,12 @@ export function AdminConsole({
           </button>
         ))}
       </nav>
-      {section === "sectors" && canMasterData ? <SectorManagement /> : null}
+      {section === "sectors" && canMasterData ? (
+        <>
+          <SectorManagement />
+          <ReferenceManagement />
+        </>
+      ) : null}
       {section === "users" && canUsers ? <UserManagement currentUserId={currentUserId} /> : null}
       {section === "roles" && canRoles ? <RoleManagement /> : null}
       {section === "audit" && canAudit ? <AuditManagement /> : null}

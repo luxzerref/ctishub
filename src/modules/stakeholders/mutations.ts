@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
 import {
   assertIntegrationActor,
   integrationAuditMetadata,
@@ -174,6 +175,17 @@ async function assertUniqueStakeholder(
   input: StakeholderMutationInput,
   exceptId?: string,
 ): Promise<void> {
+  if (input.stakeholderType) {
+    const existingType = exceptId
+      ? await transaction.stakeholder.findUnique({
+          where: { id: exceptId }, select: { stakeholderType: true },
+        })
+      : null;
+    const allowed = await referenceCodeIsSelectable(
+      transaction, "organization_type", input.stakeholderType, existingType?.stakeholderType,
+    );
+    if (!allowed) throw new StakeholderMutationError(400, "INVALID_FIELD", "stakeholder_type");
+  }
   if (input.sectorId) {
     const sector = await transaction.sector.findFirst({
       where: { id: input.sectorId, isActive: true },

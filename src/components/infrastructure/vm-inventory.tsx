@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useReferenceOptions } from "@/components/ui/reference-select";
+import { displayReferenceValue } from "@/modules/reference/catalog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -50,6 +52,9 @@ export function VmInventory({
   canRestore: boolean;
 }) {
   const [assets, setAssets] = useState<VmAssetDto[]>([]);
+  const { options: osOptions } = useReferenceOptions("vm_operating_system");
+  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor");
+  const { options: environmentOptions } = useReferenceOptions("vm_environment");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -300,7 +305,7 @@ export function VmInventory({
             <option value="">Semua environment</option>
             {environments.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {displayReferenceValue(item, environmentOptions)}
               </option>
             ))}
           </select>
@@ -318,7 +323,7 @@ export function VmInventory({
             <option value="">Semua hypervisor</option>
             {hypervisors.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {displayReferenceValue(item, hypervisorOptions)}
               </option>
             ))}
           </select>
@@ -487,9 +492,9 @@ export function VmInventory({
                       <small>{asset.hostname ?? asset.assetCode}</small>
                     </td>
                     <td>{asset.ipAddress ?? "—"}</td>
-                    <td>{asset.operatingSystem ?? "—"}</td>
-                    <td>{asset.hypervisor ?? "—"}</td>
-                    <td>{asset.environment ?? "—"}</td>
+                    <td>{displayReferenceValue(asset.operatingSystem, osOptions)}</td>
+                    <td>{displayReferenceValue(asset.hypervisor, hypervisorOptions)}</td>
+                    <td>{displayReferenceValue(asset.environment, environmentOptions)}</td>
                     <td>
                       {asset.vCPU ? `${asset.vCPU} vCPU` : "—"}
                       <small>{asset.ramGB ? `${asset.ramGB} GB RAM` : "RAM —"}</small>

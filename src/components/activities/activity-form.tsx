@@ -6,12 +6,11 @@ import { useRouter } from "next/navigation";
 import {
   activityMethodLabels,
   activityStatusLabels,
-  activityTypeLabels,
   activityMethods,
   activityStatuses,
-  activityTypes,
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
+import { useReferenceOptions } from "@/components/ui/reference-select";
 import { jakartaDateTimeToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
 
 type StakeholderOption = ActivityStakeholderDto;
@@ -32,6 +31,17 @@ export function ActivityForm({
   const initialEnd = activity ? utcToJakartaDateTime(activity.ends_at) : { date: "", time: "" };
   const [title, setTitle] = useState(activity?.title ?? "");
   const [activityType, setActivityType] = useState(activity?.activity_type ?? "BIMTEK");
+  const {
+    options: activityTypeChoices, loading: activityTypesLoading, error: activityTypesError,
+  } = useReferenceOptions("activity_type");
+
+  useEffect(() => {
+    if (!activity && !activityTypesLoading && activityTypeChoices.length &&
+        !activityTypeChoices.some((choice) => choice.code === activityType)) {
+      setActivityType(activityTypeChoices[0].code);
+    }
+  }, [activity, activityType, activityTypeChoices, activityTypesLoading]);
+
   const [description, setDescription] = useState(activity?.description ?? "");
   const [startsDate, setStartsDate] = useState(initialStart.date);
   const [startsTime, setStartsTime] = useState(initialStart.time);
@@ -171,9 +181,16 @@ export function ActivityForm({
         </label>
         <label className="field">
           Jenis Kegiatan
-          <select onChange={(event) => setActivityType(event.target.value)} required value={activityType}>
-            {activityTypes.map((type) => <option key={type} value={type}>{activityTypeLabels[type]}</option>)}
+          <select disabled={activityTypesLoading || activityTypesError}
+            onChange={(event) => setActivityType(event.target.value)} required value={activityType}>
+            {activityTypeChoices.map((choice) => (
+              <option key={choice.code} value={choice.code}>{choice.label}</option>
+            ))}
+            {activityType && !activityTypeChoices.some((choice) => choice.code === activityType) ? (
+              <option value={activityType}>{activityType} (pilihan lama / nonaktif)</option>
+            ) : null}
           </select>
+          {activityTypesError ? <span className="form-error" role="alert">Jenis kegiatan gagal dimuat.</span> : null}
         </label>
         <label className="field">
           Status

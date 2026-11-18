@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ReferenceSelect } from "@/components/ui/reference-select";
+
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
 
 const statusLabels: Record<StakeholderStatusFilter, string> = {
@@ -35,6 +37,7 @@ export function StakeholderCreateForm({
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
       sector_id: String(form.get("sector_id") ?? "") || null,
+      stakeholder_type: String(form.get("stakeholder_type") ?? "") || "organization",
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
     };
@@ -81,6 +84,11 @@ export function StakeholderCreateForm({
             <option value="">Belum ditetapkan</option>
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
+        </label>
+        <label className="field">
+          Jenis Organisasi
+          <ReferenceSelect category="organization_type" currentValue="organization"
+            name="stakeholder_type" optional={false} />
         </label>
         <label className="field">
           PIC

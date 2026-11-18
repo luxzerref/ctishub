@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
+import { VmAssetInputError } from "@/modules/infrastructure/vm-assets/contract";
 import {
   assertIntegrationActor,
   integrationAuditMetadata,
@@ -16,6 +18,23 @@ export class VmAssetVersionConflictError extends Error {
   }
 }
 
+async function assertVmReferenceFields(
+  tx: Prisma.TransactionClient,
+  input: VmAssetInput,
+  existing?: { operatingSystem: string | null; hypervisor: string | null; environment: string | null },
+): Promise<void> {
+  const fields = [
+    ["vm_operating_system", input.operatingSystem, existing?.operatingSystem, "operating_system"],
+    ["vm_hypervisor", input.hypervisor, existing?.hypervisor, "hypervisor"],
+    ["vm_environment", input.environment, existing?.environment, "environment"],
+  ] as const;
+  for (const [category, code, previous, field] of fields) {
+    if (code === undefined || code === null) continue;
+    const active = await referenceCodeIsSelectable(tx, category, code, previous);
+    if (!active) throw new VmAssetInputError("INVALID_FIELD", field);
+  }
+}
+
 export async function createVmAsset(
   input: VmAssetInput,
   actorId: string,
@@ -28,6 +47,7 @@ export async function createVmAsset(
   return withPrismaTransaction(transaction, async (transaction) => {
     await assertVmPermission(transaction, actorId, "vm-assets:create");
     if (integration) await assertIntegrationActor(transaction, actorId, integration);
+    await assertVmReferenceFields(transaction, input);
     const vmAsset = await transaction.vmAsset.create({
       data: {
         assetCode,
@@ -80,9 +100,10 @@ export async function updateVmAsset(
     if (integration) await assertIntegrationActor(transaction, actorId, integration);
     const existing = await transaction.vmAsset.findFirst({
       where: { id, archivedAt: null },
-      select: { id: true, version: true },
+      select: { id: true, version: true, operatingSystem: true, hypervisor: true, environment: true },
     });
     if (!existing) return false;
+    await assertVmReferenceFields(transaction, input, existing);
     if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
       throw new VmAssetVersionConflictError();
     }

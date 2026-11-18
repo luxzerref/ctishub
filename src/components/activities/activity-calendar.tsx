@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useReferenceOptions } from "@/components/ui/reference-select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import {
   activityStatusLabels,
-  activityTypeLabels,
   activityStatuses,
-  activityTypes,
   type ActivityStatus,
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
@@ -42,6 +41,7 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
   const [selectedDate, setSelectedDate] = useState(getJakartaToday);
   const [activities, setActivities] = useState<ActivityDto[]>([]);
   const [activityType, setActivityType] = useState("");
+  const { options: activityTypeChoices } = useReferenceOptions("activity_type");
   const [status, setStatus] = useState("");
   const [stakeholderId, setStakeholderId] = useState("");
   const [stakeholderSearch, setStakeholderSearch] = useState("");
@@ -138,7 +138,10 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
           <span className="visually-hidden">Jenis kegiatan</span>
           <select className="pill-select" onChange={(event) => setActivityType(event.target.value)} value={activityType}>
             <option value="">Semua jenis</option>
-            {activityTypes.map((key) => <option key={key} value={key}>{activityTypeLabels[key]}</option>)}
+            {activityTypeChoices.map((choice) => <option key={choice.code} value={choice.code}>{choice.label}</option>)}
+            {activityType && !activityTypeChoices.some((choice) => choice.code === activityType) ? (
+              <option value={activityType}>{activityType} (nonaktif)</option>
+            ) : null}
           </select>
         </label>
         <label className="activity-filter">

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import type { VmAssetDto } from "@/components/infrastructure/vm-asset-types";
+import { ReferenceSelect } from "@/components/ui/reference-select";
 
 export function VmAssetForm({
   asset,
@@ -144,30 +145,15 @@ export function VmAssetForm({
         </label>
         <label className="field">
           Operating System
-          <input
-            autoComplete="off"
-            defaultValue={asset?.operatingSystem ?? ""}
-            maxLength={120}
-            name="operating_system"
-          />
+          <ReferenceSelect category="vm_operating_system" currentValue={asset?.operatingSystem ?? ""} name="operating_system" />
         </label>
         <label className="field">
           Hypervisor
-          <input
-            autoComplete="off"
-            defaultValue={asset?.hypervisor ?? ""}
-            maxLength={120}
-            name="hypervisor"
-          />
+          <ReferenceSelect category="vm_hypervisor" currentValue={asset?.hypervisor ?? ""} name="hypervisor" />
         </label>
         <label className="field">
           Environment
-          <input
-            autoComplete="off"
-            defaultValue={asset?.environment ?? ""}
-            maxLength={80}
-            name="environment"
-          />
+          <ReferenceSelect category="vm_environment" currentValue={asset?.environment ?? ""} name="environment" />
         </label>
         <label className="field">
           vCPU

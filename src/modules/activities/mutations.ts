@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
 import { assertUserPermission } from "@/modules/auth/authorization";
 import {
   assertIntegrationActor,
@@ -10,7 +11,6 @@ import {
 import {
   activityMethods,
   activityStatuses,
-  activityTypes,
   type ActivityMethod,
   type ActivityStatus,
   type ActivityType,
@@ -121,7 +121,11 @@ export function parseActivityMutation(value: unknown, partial = false): Activity
   const input: ActivityMutationInput = {};
   if ("title" in value) input.title = readText(value.title, "title", 200) ?? undefined;
   if ("activity_type" in value) {
-    input.activityType = readEnum(value.activity_type, "activity_type", activityTypes) as ActivityType;
+    const candidate = readText(value.activity_type, "activity_type", 64);
+    if (!candidate || !/^[A-Z][A-Z0-9_]{1,63}$/.test(candidate)) {
+      throw new ActivityMutationError(400, "INVALID_FIELD", "activity_type");
+    }
+    input.activityType = candidate;
   }
   if ("description" in value) input.description = readText(value.description, "description", 8000, true);
   if ("starts_at" in value) input.startsAt = readDateTime(value.starts_at, "starts_at");
@@ -196,6 +200,9 @@ export async function createActivity(
         await assertUserPermission(transaction, actorId, "stakeholders:read");
       }
     }
+    if (!await referenceCodeIsSelectable(transaction, "activity_type", activityType)) {
+      throw new ActivityMutationError(400, "INVALID_FIELD", "activity_type");
+    }
     await assertStakeholdersExist(transaction, input.stakeholderIds ?? []);
     const activity = await transaction.ctisActivity.create({
       data: {
@@ -258,6 +265,10 @@ export async function updateActivity(
       throw new ActivityMutationError(409, "VERSION_CONFLICT");
     }
 
+    if (input.activityType !== undefined &&
+        !await referenceCodeIsSelectable(transaction, "activity_type", input.activityType, existing.activityType)) {
+      throw new ActivityMutationError(400, "INVALID_FIELD", "activity_type");
+    }
     const startsAt = input.startsAt ?? existing.startsAt;
     const endsAt = input.endsAt ?? existing.endsAt;
     ensureDateOrder(startsAt, endsAt);
