@@ -47,7 +47,6 @@ export function ReferenceSelect({
     <>
       <select
         aria-label={category.replaceAll("_", " ")}
-        disabled={loading || error}
         name={name}
         onChange={(event) => setSelected(event.target.value)}
         required={!optional}
@@ -57,8 +56,10 @@ export function ReferenceSelect({
         {options.map((option) => (
           <option key={option.code} value={option.code}>{option.label}</option>
         ))}
-        {hasLegacyValue && !loading && !error ? (
-          <option value={selected}>{selected} (tersimpan / nonaktif)</option>
+        {hasLegacyValue ? (
+          <option value={selected}>
+            {selected}{loading || error ? " (tersimpan)" : " (tersimpan / nonaktif)"}
+          </option>
         ) : null}
       </select>
       {error ? <span className="form-error" role="alert">Pilihan tidak dapat dimuat. Coba buka ulang halaman.</span> : null}
