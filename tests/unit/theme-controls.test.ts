@@ -11,8 +11,8 @@ describe("JUSTCTIS theme controls", () => {
     expect(markup).toContain('aria-label="Mode tampilan"');
     expect(markup).toContain('aria-pressed="true"');
     expect(markup).toContain('aria-pressed="false"');
-    expect(markup).toContain(">Light</button>");
-    expect(markup).toContain(">Dark</button>");
+    expect(markup).toContain(" Light</button>");
+    expect(markup).toContain(" Dark</button>");
   });
 
   it("offers six pastel menu accents independently of chart colors", () => {
