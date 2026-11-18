@@ -9,7 +9,6 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import {
   activityStatusLabels,
-  activityTypeLabels,
   activityStatuses,
   type ActivityStatus,
 } from "@/modules/activities/contract";
