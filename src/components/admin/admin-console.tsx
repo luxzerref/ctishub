@@ -7,8 +7,9 @@ import { ReferenceManagement } from "@/components/admin/reference-management";
 import { RoleManagement } from "@/components/admin/role-management";
 import { SectorManagement, apiRequest } from "@/components/admin/sector-management";
 import { UserManagement } from "@/components/admin/user-management";
+import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
 
-type Section = "sectors" | "users" | "roles" | "audit" | "integrations";
+type Section = "sectors" | "users" | "roles" | "audit" | "imports" | "integrations";
 type AuditRecord = {
   id: string; action: string; entityType: string; entityId: string; createdAt: string;
   actor: { fullName: string; email: string } | null;
@@ -66,15 +67,20 @@ function AuditManagement() {
 
 export function AdminConsole({
   currentUserId, canMasterData, canUsers, canRoles, canAudit,
+  canImportStakeholders, canImportActivities, canImportVmAssets,
 }: {
   currentUserId: string; canMasterData: boolean; canUsers: boolean;
   canRoles: boolean; canAudit: boolean;
+  canImportStakeholders: boolean; canImportActivities: boolean; canImportVmAssets: boolean;
 }) {
   const available: Array<{ id: Section; name: string; description: string }> = [
     ...(canMasterData ? [{ id: "sectors" as const, name: "Master Data", description: "Sektor dan pilihan formulir" }] : []),
     ...(canUsers ? [{ id: "users" as const, name: "Pengguna", description: "Akun dan aktivasi" }] : []),
     ...(canRoles ? [{ id: "roles" as const, name: "Role & Permission", description: "Akses modul" }] : []),
     ...(canAudit ? [{ id: "audit" as const, name: "Audit Log", description: "Jejak perubahan" }] : []),
+    ...(canImportStakeholders || canImportActivities || canImportVmAssets ? [{
+      id: "imports" as const, name: "Migrasi Excel", description: "Template, preview dan impor",
+    }] : []),
     { id: "integrations" as const, name: "Integrasi", description: "Hermes Telegram" },
   ];
   const [section, setSection] = useState<Section>(available[0]?.id ?? "integrations");
@@ -110,6 +116,13 @@ export function AdminConsole({
       {section === "users" && canUsers ? <UserManagement currentUserId={currentUserId} /> : null}
       {section === "roles" && canRoles ? <RoleManagement /> : null}
       {section === "audit" && canAudit ? <AuditManagement /> : null}
+      {section === "imports" ? (
+        <SpreadsheetMigrationCenter
+          canStakeholders={canImportStakeholders}
+          canActivities={canImportActivities}
+          canVmAssets={canImportVmAssets}
+        />
+      ) : null}
       {section === "integrations" ? (
         <section className="panel admin-panel">
           <div className="panel-head">
