@@ -878,3 +878,63 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 @media(max-width:1350px){.theme-accent-text{display:none;}.theme-mode-button{padding:6px 8px;}}
 @media(max-width:1100px){.top-search-wrap{min-width:95px;}.theme-accent-label select{max-width:80px;}.theme-controls{gap:5px;}}
 @media(max-width:640px){.theme-controls{gap:4px;}.theme-mode-button{padding:6px 7px;font-size:0;}.theme-mode-button span{font-size:17px;}.theme-accent-label{height:34px;padding:0 4px;}.theme-accent-label select{max-width:55px;font-size:9px;}.theme-accent-swatch{display:none;}.topbar-actions{min-width:0;}}
+
+
+/* JUSTCTIS compact header: appearance lives behind a single settings gear. */
+:root[data-theme] .logout-icon-button,
+:root[data-theme] .theme-settings-trigger {
+  width:39px;height:39px;min-width:39px;display:grid;place-items:center;
+  border:1px solid var(--edge);border-radius:8px;background:var(--panel2);
+  color:var(--secondary);cursor:pointer;
+}
+:root[data-theme] .logout-icon-button:hover,
+:root[data-theme] .theme-settings-trigger:hover,
+:root[data-theme] .theme-settings-trigger[aria-expanded="true"] {
+  background:var(--menu-tint);border-color:var(--menu-accent);color:var(--menu-accent);
+}
+:root[data-theme] .logout-icon-button:focus-visible,
+:root[data-theme] .theme-settings-trigger:focus-visible {
+  outline:2px solid var(--menu-accent);outline-offset:2px;
+}
+:root[data-theme] .theme-controls {position:relative;display:block;flex-shrink:0;}
+:root[data-theme] .theme-settings-panel {
+  position:absolute;top:calc(100% + 12px);right:0;z-index:35;
+  width:min(295px,calc(100vw - 24px));max-height:min(75vh,470px);overflow-y:auto;
+  padding:17px;display:grid;gap:13px;
+  background:var(--panel);color:var(--ink);border:1px solid var(--edge-strong);
+  border-radius:12px;box-shadow:0 18px 46px rgba(0,0,0,.27);
+}
+:root[data-theme] .theme-settings-panel h2 {margin:0;font:700 15px/1.2 var(--tech);color:var(--ink);}
+:root[data-theme] .theme-settings-panel > p {margin:0;font:11px/1.55 var(--sans);color:var(--muted);}
+:root[data-theme] .theme-settings-section {display:grid;gap:8px;}
+:root[data-theme] .theme-settings-label {font:600 11px var(--sans);color:var(--secondary);}
+:root[data-theme] .theme-settings-panel .theme-mode-group {display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;padding:4px;border-radius:8px;}
+:root[data-theme] .theme-settings-panel .theme-mode-button {
+  display:flex;justify-content:center;align-items:center;gap:7px;
+  width:100%;min-height:37px;padding:7px 11px;
+  font:600 12px var(--sans);white-space:nowrap;
+}
+:root[data-theme] .theme-settings-panel .theme-mode-button span {font-size:16px;}
+:root[data-theme] .theme-settings-panel .theme-accent-label {
+  display:flex;justify-content:space-between;gap:10px;
+  width:100%;height:auto;min-height:42px;padding:8px 10px;border-radius:8px;
+}
+:root[data-theme] .theme-settings-panel .theme-accent-swatch {
+  display:block;width:13px;height:13px;flex:none;
+}
+:root[data-theme] .theme-settings-panel .theme-accent-text {
+  display:inline;flex:1;font:600 11px var(--sans);white-space:nowrap;
+}
+:root[data-theme] .theme-settings-panel .theme-accent-label select {
+  min-width:94px;max-width:112px;min-height:30px;
+  font:600 11px var(--sans);background:var(--panel2);color:var(--ink);cursor:pointer;
+}
+:root[data-theme] .theme-settings-panel .theme-settings-note {
+  font-size:10px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;
+}
+@media(max-width:640px) {
+  :root[data-theme] .logout-icon-button,:root[data-theme] .theme-settings-trigger {
+    width:35px;height:35px;min-width:35px;
+  }
+  :root[data-theme] .theme-settings-panel .theme-mode-button {font-size:12px;}
+}
