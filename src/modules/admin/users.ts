@@ -56,14 +56,22 @@ async function checkAssignableRoles(
 }
 
 export async function listUsersAdmin() {
-  return prisma.user.findMany({
-    select: {
-      id: true, email: true, fullName: true, isActive: true, createdAt: true,
-      roles: { select: { roleId: true, role: { select: { code: true, name: true } } } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 500,
-  });
+  const [users, assignable_roles] = await Promise.all([
+    prisma.user.findMany({
+      select: {
+        id: true, email: true, fullName: true, isActive: true, createdAt: true,
+        roles: { select: { roleId: true, role: { select: { code: true, name: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    }),
+    prisma.role.findMany({
+      where: { isActive: true, NOT: { code: { startsWith: "system:" } } },
+      select: { id: true, code: true, name: true },
+      orderBy: { name: "asc" }, take: 200,
+    }),
+  ]);
+  return { users, assignable_roles };
 }
 
 export async function createUserAdmin(input: UserWrite, actorId: string) {
