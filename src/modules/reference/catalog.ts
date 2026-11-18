@@ -8,3 +8,13 @@ export const referenceCategories = [
 ] as const;
 
 export type ReferenceCategory = (typeof referenceCategories)[number]["code"];
+
+// Display friendly names for managed codes; preserve legacy free-text values.
+export function displayReferenceValue(
+  code: string | null | undefined,
+  options: readonly { code: string; label: string }[],
+  fallback = "—",
+): string {
+  if (!code) return fallback;
+  return options.find((option) => option.code === code)?.label ?? code;
+}
