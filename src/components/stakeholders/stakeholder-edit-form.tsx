@@ -38,13 +38,23 @@ export function StakeholderEditForm({
       .then(async (response) => {
         if (!response.ok) throw new Error("Sector request failed.");
         const result = await response.json() as { data: StakeholderFormSector[] };
-        if (!controller.signal.aborted) setSectors(result.data);
+        if (!controller.signal.aborted) {
+          const choices = [...result.data];
+          if (stakeholder.sector_id && stakeholder.sector &&
+              !choices.some((item) => item.id === stakeholder.sector_id)) {
+            choices.push({
+              id: stakeholder.sector_id,
+              name: stakeholder.sector.name + " (nonaktif)",
+            });
+          }
+          setSectors(choices);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setSectorLoadError(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [stakeholder.sector, stakeholder.sector_id]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
