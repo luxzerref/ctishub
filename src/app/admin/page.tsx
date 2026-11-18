@@ -3,12 +3,17 @@ import { PermissionPage } from "@/components/auth/permission-page";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
 export default async function AdministrationPage() {
-  const [read, masterData, users, roles, audit] = await Promise.all([
+  const [read, masterData, users, roles, audit, stakeholderImport, activityImport, activityCreate, vmImport, vmCreate] = await Promise.all([
     requireServerPermission("administration:read"),
     requireServerPermission("administration:manage-master-data"),
     requireServerPermission("administration:manage-users"),
     requireServerPermission("administration:manage-roles"),
     requireServerPermission("administration:audit-read"),
+    requireServerPermission("stakeholders:import"),
+    requireServerPermission("activities:import"),
+    requireServerPermission("activities:create"),
+    requireServerPermission("vm-assets:import"),
+    requireServerPermission("vm-assets:create"),
   ]);
 
   return (
@@ -19,6 +24,9 @@ export default async function AdministrationPage() {
         canUsers={users.ok}
         canRoles={roles.ok}
         canAudit={audit.ok}
+        canImportStakeholders={stakeholderImport.ok}
+        canImportActivities={activityImport.ok && activityCreate.ok}
+        canImportVmAssets={vmImport.ok && vmCreate.ok}
       />
     </PermissionPage>
   );
