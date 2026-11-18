@@ -1,0 +1,112 @@
+# JUSTCTIS HUB — Migrasi Spreadsheet (Staging First)
+
+## Tujuan dan batasan
+
+Proses ini menyiapkan perpindahan **data operasional asli** dari Excel/CSV ke
+PostgreSQL CTIS HUB melalui **preview sebelum impor**. Jangan menimpa database demo
+atau melakukan reset/destroy pada database aktif. Database staging harus disiapkan
+dan dicadangkan secara terpisah.
+
+Import yang didukung oleh UI Administrasi > Migrasi Excel:
+
+| Modul | Wajib | Kunci idempoten | Keterangan |
+| --- | --- | --- | --- |
+| Stakeholder | code, name, status | code | Menggunakan importer yang sudah ada; kode sektor dan jenis organisasi harus aktif di Master Data |
+| Kegiatan | source_code, title, activity_type, starts_at_wib, ends_at_wib, pic_name, method, status | source_code | Relasi opsional stakeholder_codes memakai kode Stakeholder yang sudah diimpor |
+| Inventaris VM | asset_code, name | asset_code | Kolom OS, hypervisor, environment memakai kode Master Data |
+
+**Jangan unggah** password VM, token API, rahasia Telegram, private key, atau
+data kredensial. Inventaris VM bukan tempat impor secret.
+
+## Urutan migrasi
+
+1. Backup database dan konfirmasi nama database PostgreSQL yang digunakan.
+2. Siapkan database staging **yang terisolasi** dari `ctis_management_demo` dan produksi.
+3. Deploy kode baru ke worktree/staging, bukan ke direktori release aktif.
+4. Jalankan `npx prisma migrate deploy` dengan `DATABASE_URL` staging, lalu
+   `npx prisma generate`. Perubahan database bersifat aditif:
+   - `reference_options` (PR #7, diperlukan Master Data)
+   - `ctis_activities.importCode` nullable + unique index (PR impor ini)
+5. Jalankan `npm ci`, `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
+6. Siapkan Master Data kategori/sector yang benar melalui panel Administrasi.
+7. Siapkan user impor terpisah dengan permission minimal (lihat di bawah).
+8. Unduh template Excel dan masukkan **data anonim/sintetis** untuk smoke test awal.
+9. Cek preview. Untuk Kegiatan/VM **seluruh baris harus valid** atau impor akan
+   ditolak secara keseluruhan.
+10. Untuk mengaktifkan commit Kegiatan/VM di staging, tetapkan variabel server
+    `CTIS_IMPORT_WRITES_ENABLED=true`, lalu restart service staging. Defaultnya
+    **false** / tidak diatur sehingga hanya preview yang dapat dilakukan.
+    `NEXTAUTH_SECRET` harus diatur dan tidak dibagikan.
+11. Masukkan Stakeholder **lebih dahulu**, Kegiatan setelah Stakeholder,
+    kemudian Inventaris VM. Cek hitungan baris, relasi, kode duplikat dan audit log.
+12. Matikan kembali `CTIS_IMPORT_WRITES_ENABLED` seusai migrasi.
+13. Setelah seluruh hasil diverifikasi, susun jadwal cutover produksi
+    tersendiri, lengkap dengan backup, rollback dan approval operator.
+
+### Izin minimum untuk pengguna migrasi
+
+Halaman Administrasi memerlukan `administration:read` (untuk navigasi).
+Impor Kegiatan memerlukan **keduanya** `activities:import` dan
+`activities:create`. Impor VM membutuhkan **keduanya**
+`vm-assets:import` dan `vm-assets:create`.
+Impor Stakeholder memakai `stakeholders:import` dari importer lama.
+
+Permission `activities:import` dan `vm-assets:import` harus didaftarkan
+oleh CLI operator `admin:grant-management` pada lingkungan yang diizinkan,
+kemudian secara eksplisit diberikan ke role khusus melalui Administrasi > Role &
+Permission. CLI **tidak** memberikan kedua permission tersebut otomatis
+kepada administrator sistem. Jangan menggunakan akun pribadi dengan hak
+administrator sistem untuk impor.
+
+## Struktur file
+
+- Jenis Kegiatan `activity_type`: kode Master Data aktif; contoh `BIMTEK`.
+- Status Kegiatan: `SCHEDULED`, `ONGOING`, `COMPLETED`, `CANCELLED`.
+- Metode Kegiatan: `ONLINE`, `OFFLINE`, `HYBRID`.
+- Tanggal/jam kegiatan: `YYYY-MM-DD HH:mm` WIB tanpa konversi manual ke UTC.
+  Contoh: `2026-11-19 09:30`.
+- Kode Stakeholder pada Kegiatan: `stakeholder_codes` dipisahkan titik koma
+  (`STK-001;STK-002`), dan harus mengacu ke stakeholder aktif.
+- OS / hypervisor / lingkungan VM: masukkan kode **Master Data** (mis.
+  `LINUX`, `PROXMOX`, `PRODUCTION`), bukan label panjang.
+- `source_code` dan `asset_code` bersifat **permanen** dan tidak diubah
+  saat mengimpor ulang dataset. Duplikat akan ditolak dan tidak ditimpa.
+- Formula dan hyperlink dalam spreadsheet ditolak. Simpan nilai mentah,
+  bukan referensi formula. Maksimum 500 baris dan 2 MB per file.
+
+## Preview dan commit
+
+Untuk Kegiatan/VM, server menandatangani tiket preview yang terikat ke:
+
+- SHA-256 bytes file
+- Modul (Kegiatan atau Inventaris)
+- Identitas user yang membuat preview
+- Waktu penerbitan (kedaluwarsa setelah 20 menit)
+
+Saat user memilih Import, tiket diperiksa dan database **divalidasi ulang**.
+Seluruh baris diimpor dalam satu transaksi PostgreSQL Serializable.
+Konflik, data referensi yang nonaktif, atau perubahan data antartahap akan
+menyebabkan transaksi dibatalkan. Audit log mencatat hasil batch dan tiap data.
+
+**Batasan penting:** importer Stakeholder yang sudah ada memiliki alur berbeda:
+baris invalid dilewati, dan baris valid tetap dapat diimpor. Tidak ada
+penghapusan data demo otomatis. Karena itu, gunakan lingkungan staging
+terpisah dan tinjau laporan setiap modul.
+
+## Verifikasi pasca impor
+
+- Jumlah baris di laporan dan jumlah record bertambah harus sesuai.
+- Tidak ada kode ganda atau relasi kegiatan ke stakeholder yang hilang.
+- Jenis organisasi/jenis kegiatan/kategori VM cocok dengan Master Data.
+- Catatan audit menyimpan aktor serta operasi impor.
+- Uji login non-admin, role impor, serta penolakan API tanpa permission.
+- Coba impor file yang sama lagi **hanya pada staging**: duplikat harus
+  ditandai, tidak membuat record baru.
+
+## Catatan untuk produksi
+
+Migrasi ini tidak memindahkan catatan NDA, CSIRT, histori workflow, whitelist,
+kredensial VM atau integrasi Hermes. Semua kategori tersebut membutuhkan
+pemetaan schema dan mekanisme impor khusus setelah contoh spreadsheet aslinya
+dianalisis. Mengaktifkan aplikasi di server privat memerlukan akses operator
+server; CI GitHub tidak menjalankan migrasi database server.

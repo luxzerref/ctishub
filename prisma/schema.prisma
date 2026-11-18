@@ -303,6 +303,7 @@ model StakeholderActivity {
 
 model CtisActivity {
   id           String    @id @default(cuid())
+  importCode   String?   @unique
   title        String
   activityType String
   description  String?

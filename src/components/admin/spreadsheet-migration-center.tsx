@@ -1,0 +1,231 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- Downloaded Excel/CSV files are API endpoints. */
+"use client";
+
+import { useState } from "react";
+
+import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
+
+type Kind = "activities" | "vm-assets";
+type Module = "stakeholders" | Kind;
+type RowResult = { row: number; code: string | null; name: string | null; errors: string[] };
+type ImportReport = {
+  rows: RowResult[]; valid: number; invalid: number;
+  dry_run: boolean; preview_token?: string; created?: number; skipped?: number;
+};
+
+const messages: Record<string, string> = {
+  FILE_TOO_LARGE: "File melebihi batas 2 MB.",
+  TOO_MANY_ROWS: "Batas maksimum 500 baris per file.",
+  IMPORT_DIMENSIONS_EXCEEDED: "File berisi terlalu banyak baris atau kolom.",
+  INVALID_FILE: "File tidak dapat dibaca. Coba unduh template baru.",
+  EMPTY_FILE: "Spreadsheet tidak mengandung data.",
+  FORMULAS_NOT_ALLOWED: "Rumus Excel tidak diperbolehkan; tempel sebagai nilai.",
+  INVALID_CELL_VALUE: "Sel mengandung nilai atau tautan yang tidak didukung.",
+  UNSUPPORTED_FILE: "Gunakan file XLSX atau CSV.",
+  UNSUPPORTED_COLUMN: "Ada kolom di luar daftar template.",
+  DUPLICATE_COLUMN: "Kolom ganda tidak diperbolehkan.",
+  REQUIRED_COLUMN_MISSING: "Kolom wajib tidak lengkap.",
+  DUPLICATE_CODE: "Kode telah ada di database.",
+  DUPLICATE_FILE_CODE: "Kode muncul lebih dari sekali di spreadsheet.",
+  UNKNOWN_STAKEHOLDER: "Kode stakeholder tidak dikenal atau telah diarsipkan.",
+  UNKNOWN_ACTIVITY_TYPE: "Jenis kegiatan belum aktif di Master Data.",
+  UNKNOWN_REFERENCE: "Kode lingkungan, OS, atau hypervisor belum aktif.",
+  INVALID_FIELD: "Data tidak sesuai validasi kolom.",
+  INVALID_WIB_TIME: "Gunakan waktu WIB YYYY-MM-DD HH:mm.",
+  INVALID_DATE_ORDER: "Waktu selesai harus setelah waktu mulai.",
+  INVALID_VCPU: "vCPU harus bilangan bulat positif.",
+  INVALID_SOURCE_CODE: "Kode sumber wajib unik dan terdiri dari huruf/angka, titik, garis bawah atau minus.",
+  INVALID_STAKEHOLDER_CODES: "Daftar kode stakeholder tidak sesuai format.",
+  PREVIEW_REQUIRED: "Preview dahulu sebelum impor.",
+  PREVIEW_EXPIRED_OR_CHANGED: "Preview kedaluwarsa atau file berubah. Jalankan preview ulang.",
+  INVALID_PREVIEW_TOKEN: "Persetujuan preview tidak valid.",
+  PREVIEW_CONTAINS_ERRORS: "Impor dibatalkan: masih ada baris duplikat atau tidak valid.",
+  IMPORT_CONFLICT: "Data berubah setelah preview. Jalankan preview ulang.",
+  IMPORT_WRITES_DISABLED: "Mode impor masih dikunci oleh operator server.",
+  PREVIEW_SIGNING_UNAVAILABLE: "Konfigurasi penandatanganan preview belum siap.",
+  FORBIDDEN: "Akun belum memiliki permission impor dan tambah data.",
+  UNAUTHORIZED: "Silakan login ulang untuk melanjutkan.",
+};
+
+function labelFor(code: string): string {
+  return messages[code] ?? "Kesalahan validasi (" + code + ").";
+}
+
+function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [report, setReport] = useState<ImportReport | null>(null);
+  const [approvedToken, setApprovedToken] = useState("");
+  const [busy, setBusy] = useState<"preview" | "import" | null>(null);
+  const [error, setError] = useState("");
+
+  const url = "/api/v1/admin/import/" + kind;
+  const isActivity = kind === "activities";
+  async function submit(preview: boolean) {
+    if (!file) {
+      setError("Pilih file XLSX atau CSV terlebih dahulu.");
+      return;
+    }
+    if (!preview && (!report || report.invalid > 0 || !approvedToken)) {
+      setError("Semua baris harus valid sebelum impor. Lakukan preview ulang.");
+      return;
+    }
+    if (!preview && !window.confirm(
+      "Impor " + report!.valid + " baris ke database CTIS? " +
+      "Proses ini tidak menghapus data demo atau menimpa data yang sudah ada.",
+    )) return;
+
+    setBusy(preview ? "preview" : "import");
+    setError("");
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("dry_run", preview ? "true" : "false");
+      if (!preview) form.set("preview_token", approvedToken);
+      const response = await fetch(url, { method: "POST", body: form });
+      const body = await response.json() as {
+        data?: ImportReport; error?: { code?: string };
+      };
+      if (!response.ok || !body.data) {
+        setError(labelFor(body.error?.code ?? "IMPORT_FAILED"));
+        setApprovedToken("");
+        return;
+      }
+      setReport(body.data);
+      setApprovedToken(preview ? body.data.preview_token ?? "" : "");
+      if (!preview) setFile(null);
+    } catch {
+      setError("Koneksi server bermasalah. Periksa jaringan lalu coba kembali.");
+      setApprovedToken("");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-labelledby={"import-" + kind} className="panel stakeholder-import-panel admin-panel">
+      <div className="panel-head">
+        <div>
+          <h2 id={"import-" + kind}>{isActivity ? "Impor Kegiatan CTIS" : "Impor Inventaris VM"}</h2>
+          <p>Impor massal CSV/XLSX, maksimal 500 baris dan 2 MB. Semua baris wajib valid sebelum impor.</p>
+        </div>
+      </div>
+      <p className="admin-hint">
+        {isActivity
+          ? "Gunakan source_code unik, waktu lokal WIB (YYYY-MM-DD HH:mm), dan kode stakeholder terdaftar. Pisahkan beberapa stakeholder dengan titik koma."
+          : "Gunakan asset_code unik serta kode Master Data untuk OS, hypervisor, dan lingkungan. Jangan unggah password, token, atau private key."}
+      </p>
+      <div className="stakeholder-import-templates">
+        <a className="action-button secondary" href={url + "?format=xlsx"}>Unduh template XLSX</a>
+        <a className="action-button secondary" href={url + "?format=csv"}>Unduh template CSV</a>
+      </div>
+      <label className="field">
+        File impor
+        <input
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(event) => {
+            setFile(event.target.files?.[0] ?? null);
+            setReport(null);
+            setApprovedToken("");
+            setError("");
+          }}
+          type="file"
+        />
+      </label>
+      <div className="form-actions">
+        <button className="action-button secondary" disabled={!file || busy !== null}
+          onClick={() => void submit(true)} type="button">
+          {busy === "preview" ? "Memvalidasi..." : "Preview / Validasi"}
+        </button>
+        <button className="action-button" disabled={!file || busy !== null ||
+          !report || report.valid < 1 || report.invalid !== 0 || !approvedToken}
+          onClick={() => void submit(false)} type="button">
+          {busy === "import" ? "Mengimpor..." : "Impor " + (report?.valid ?? 0) + " Baris Valid"}
+        </button>
+      </div>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {report ? (
+        <div aria-live="polite" className="stakeholder-import-report">
+          <p role="status">
+            {report.created !== undefined
+              ? report.created + " data berhasil diimpor. Tidak ada baris yang ditimpa."
+              : "Preview: " + report.valid + " valid, " + report.invalid +
+                " perlu diperbaiki. Impor hanya diizinkan saat seluruh baris valid."}
+          </p>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr>
+                <th scope="col">Baris</th><th scope="col">Kode</th>
+                <th scope="col">Nama</th><th scope="col">Hasil</th>
+              </tr></thead>
+              <tbody>
+                {report.rows.map((row) => (
+                  <tr key={row.row}>
+                    <td>{row.row}</td><td>{row.code ?? "—"}</td>
+                    <td>{row.name ?? "—"}</td>
+                    <td>{row.errors.length
+                      ? row.errors.map(labelFor).join("; ")
+                      : "Valid"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function SpreadsheetMigrationCenter({
+  canStakeholders, canActivities, canVmAssets,
+}: {
+  canStakeholders: boolean; canActivities: boolean; canVmAssets: boolean;
+}) {
+  const enabled: Module[] = [
+    ...(canStakeholders ? ["stakeholders" as const] : []),
+    ...(canActivities ? ["activities" as const] : []),
+    ...(canVmAssets ? ["vm-assets" as const] : []),
+  ];
+  const [module, setModule] = useState<Module>(enabled[0] ?? "stakeholders");
+
+  return (
+    <div className="admin-import-center">
+      <section className="panel admin-panel">
+        <div className="panel-head">
+          <div>
+            <h2>Migrasi Spreadsheet</h2>
+            <p>Siapkan master data, lakukan preview, lalu konfirmasi impor setelah backup dan pengujian staging.</p>
+          </div>
+        </div>
+        <p className="admin-hint">
+          Data demo tidak dihapus otomatis. Gunakan database staging terlebih dahulu.
+          Impor Kegiatan dan VM harus diaktifkan secara eksplisit oleh operator server.
+        </p>
+        <nav aria-label="Pilih jenis impor" className="admin-menu">
+          {enabled.map((key) => (
+            <button
+              aria-pressed={module === key}
+              className={module === key ? "admin-menu-item active" : "admin-menu-item"}
+              key={key}
+              onClick={() => setModule(key)}
+              type="button"
+            >
+              <strong>{key === "stakeholders" ? "Stakeholder" : key === "activities" ? "Kegiatan" : "Inventaris VM"}</strong>
+              <small>{key === "stakeholders" ? "Organisasi dan kode sektor" :
+                key === "activities" ? "Agenda, tanggal, dan relasi stakeholder" : "Aset, OS, hypervisor dan lingkungan"}</small>
+            </button>
+          ))}
+        </nav>
+        {!enabled.length ? (
+          <p>Belum ada permission impor untuk akun ini. Hubungi administrator hak akses.</p>
+        ) : null}
+      </section>
+      {module === "stakeholders" && canStakeholders ? (
+        <StakeholderImportForm onImported={() => undefined} />
+      ) : null}
+      {module === "activities" && canActivities ? <SpreadsheetImportPanel kind="activities" /> : null}
+      {module === "vm-assets" && canVmAssets ? <SpreadsheetImportPanel kind="vm-assets" /> : null}
+    </div>
+  );
+}
