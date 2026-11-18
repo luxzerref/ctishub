@@ -5,9 +5,8 @@ import { randomBytes, createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { HermesGatewayError } from '@/modules/integrations/hermes/gateway';
-import { parseGroupMutation, type GroupMutation, type GroupResource } from './group-mutation-contract';
+import { parseGroupMutation, type GroupResource } from './group-mutation-contract';
 import { activityTypes, activityMethods, activityStatuses } from '@/modules/activities/contract';
-import { stakeholderStatuses } from '@/modules/stakeholders/contract';
 
 export type GroupIdentity = {
   client: { id: string; clientId: string };
@@ -17,7 +16,6 @@ export type GroupIdentity = {
 };
 const HASH = (value: string) => createHash('sha256').update(value).digest('hex');
 const DRAFT_ID = /^[a-z0-9]{20,40}$/;
-const NONCE = /^[A-Za-z0-9_-]{12}$/;
 const MSG_ID = /^[1-9]\d{0,18}$/;
 const TTL_MS = 3 * 60 * 1000;
 const fail = (status: 400 | 403 | 404 | 409 | 503, code: string): never => {
