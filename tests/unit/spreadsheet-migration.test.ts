@@ -4,7 +4,13 @@ import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const db = vi.hoisted(() => ({
+  vmAsset: { findMany: vi.fn() },
+  ctisActivity: { findMany: vi.fn() },
+  stakeholder: { findMany: vi.fn() },
+  referenceOption: { findMany: vi.fn() },
+}));
+vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/modules/auth/authorization", () => ({ requireServerPermission: vi.fn() }));
 
 import { requireServerPermission } from "@/modules/auth/authorization";
@@ -12,7 +18,7 @@ import {
   createImportSpreadsheetTemplate, readImportSpreadsheet, SpreadsheetImportError,
 } from "@/modules/admin/import/spreadsheet";
 import { createImportPreviewTicket, assertImportPreviewTicket } from "@/modules/admin/import/preview-ticket";
-import { wibDateTimeToIso } from "@/modules/admin/import/service";
+import { wibDateTimeToIso, prepareSpreadsheetImport, commitSpreadsheetImport } from "@/modules/admin/import/service";
 import { GET, POST } from "@/app/api/v1/admin/import/[kind]/route";
 
 const migrationPath = fileURLToPath(new URL(
@@ -30,6 +36,10 @@ describe("CTIS secure bulk import", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("NEXTAUTH_SECRET", "strong-preview-signing-secret-test-only-123");
+    db.vmAsset.findMany.mockResolvedValue([]);
+    db.ctisActivity.findMany.mockResolvedValue([]);
+    db.stakeholder.findMany.mockResolvedValue([]);
+    db.referenceOption.findMany.mockResolvedValue([]);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -122,4 +132,67 @@ describe("CTIS secure bulk import", () => {
     }), { params: Promise.resolve({ kind: "vm-assets" }) });
     expect(response.status).toBe(403);
   });
+  it("previews valid VM inventory without mutating the database", async () => {
+    db.referenceOption.findMany.mockResolvedValue([
+      { category: "vm_environment", code: "PRODUCTION" },
+      { category: "vm_hypervisor", code: "PROXMOX" },
+      { category: "vm_operating_system", code: "LINUX" },
+    ]);
+    const result = await prepareSpreadsheetImport("vm-assets", [{
+      row: 2, values: {
+        asset_code: "VM-001", name: "VM CTIS",
+        environment: "PRODUCTION", hypervisor: "PROXMOX", operating_system: "LINUX",
+      },
+    }]);
+    expect(result).toMatchObject({ valid: 1, invalid: 0 });
+    expect(result.candidates).toHaveLength(1);
+  });
+
+  it("rejects duplicates and unregistered master data before the import", async () => {
+    db.vmAsset.findMany.mockResolvedValue([{ assetCode: "VM-001" }]);
+    db.referenceOption.findMany.mockResolvedValue([
+      { category: "vm_environment", code: "PRODUCTION" },
+    ]);
+    const result = await prepareSpreadsheetImport("vm-assets", [
+      { row: 2, values: { asset_code: "VM-001", name: "VM A", environment: "PRODUCTION" } },
+      { row: 3, values: { asset_code: "VM-001", name: "VM B", environment: "NOT_REGISTERED" } },
+    ]);
+    expect(result.valid).toBe(0);
+    expect(result.invalid).toBe(2);
+    expect(result.rows[0].errors).toContain("DUPLICATE_CODE");
+    expect(result.rows[1].errors).toContain("DUPLICATE_FILE_CODE");
+    expect(result.rows[1].errors).toContain("UNKNOWN_REFERENCE");
+  });
+
+  it("resolves activity stakeholder codes to existing active IDs", async () => {
+    db.stakeholder.findMany.mockResolvedValue([
+      { id: "stakeholder-1", code: "STK-001" },
+      { id: "stakeholder-2", code: "STK-002" },
+    ]);
+    db.referenceOption.findMany.mockResolvedValue([
+      { category: "activity_type", code: "BIMTEK" },
+    ]);
+    const result = await prepareSpreadsheetImport("activities", [{
+      row: 2, values: {
+        source_code: "KEG-001", title: "Koordinasi",
+        activity_type: "BIMTEK", starts_at_wib: "2026-11-19 09:00",
+        ends_at_wib: "2026-11-19 10:00", pic_name: "Operator",
+        method: "OFFLINE", status: "SCHEDULED",
+        stakeholder_codes: "STK-001;STK-002",
+      },
+    }]);
+    expect(result).toMatchObject({ valid: 1, invalid: 0 });
+    const item = result.candidates[0];
+    expect(item.kind).toBe("activities");
+    if (item.kind === "activities") {
+      expect(item.input.stakeholderIds).toEqual(["stakeholder-1", "stakeholder-2"]);
+    }
+  });
+
+  it("keeps commit disabled until the staging operator opts in", async () => {
+    vi.stubEnv("CTIS_IMPORT_WRITES_ENABLED", "false");
+    await expect(commitSpreadsheetImport("vm-assets", [], "operator"))
+      .rejects.toMatchObject({ code: "IMPORT_WRITES_DISABLED", status: 503 });
+  });
+
 });
