@@ -1,0 +1,12 @@
+import { adminRequest, jsonObject } from "@/modules/admin/common";
+import { parseReferenceUpdate, updateReferenceOption } from "@/modules/admin/reference-options";
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return adminRequest("administration:manage-master-data", "update reference option", async (actor) => {
+    const input = parseReferenceUpdate(await jsonObject(request, [
+      "label", "description", "sort_order", "is_active",
+    ]));
+    const id = await updateReferenceOption((await params).id, input, actor.id);
+    return Response.json({ data: { id } });
+  });
+}
