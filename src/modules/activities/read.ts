@@ -1,7 +1,7 @@
 import { Prisma, type CtisActivity } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { activityStatuses, activityTypes } from "@/modules/activities/contract";
+import { activityStatuses } from "@/modules/activities/contract";
 import { jakartaDateToUtc } from "@/modules/activities/time";
 
 export const activitySortFields = ["title", "activity_type", "starts_at", "status", "pic_name"] as const;
@@ -10,7 +10,7 @@ export type ActivitySortOrder = "asc" | "desc";
 
 export type ActivityFilters = {
   search: string;
-  activityType: (typeof activityTypes)[number] | null;
+  activityType: string | null;
   status: (typeof activityStatuses)[number] | null;
   month: number | null;
   year: number | null;
@@ -102,6 +102,13 @@ function readEnum<T extends readonly string[]>(
   return value;
 }
 
+function readActivityTypeCode(params: URLSearchParams): string | null {
+  const value = params.get("activity_type");
+  if (value === null || value === "") return null;
+  if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(value)) throw new ActivityQueryError("activity_type");
+  return value;
+}
+
 function readDateTime(params: URLSearchParams, name: string): Date | null {
   const value = params.get(name);
   if (value === null) return null;
@@ -142,7 +149,7 @@ function readCommonFilters(params: URLSearchParams): ActivityFilters {
 
   return {
     search,
-    activityType: readEnum(params, "activity_type", activityTypes),
+    activityType: readActivityTypeCode(params),
     status: readEnum(params, "status", activityStatuses),
     month,
     year,
@@ -296,7 +303,7 @@ export async function listActivities(
     [query.sort === "activity_type" ? "activityType" : query.sort === "starts_at" ? "startsAt" : query.sort === "pic_name" ? "picName" : query.sort]:
       query.order,
   };
-  const [rows, total, summaryTotal, grouped] = await Promise.all([
+  const [rows, total, summaryTotal, grouped, activityOptions] = await Promise.all([
     prisma.ctisActivity.findMany({
       where,
       include: access.stakeholders ? activityInclude : undefined,
@@ -310,6 +317,11 @@ export async function listActivities(
       by: ["status"],
       where: summaryWhere,
       _count: { _all: true },
+    }),
+    prisma.referenceOption.findMany({
+      where: { category: "activity_type", isActive: true },
+      select: { code: true },
+      orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
     }),
   ]);
   const statusCounts = Object.fromEntries(activityStatuses.map((status) => [status, 0])) as Record<
@@ -326,7 +338,7 @@ export async function listActivities(
     data: rows.map((record) => toActivityDto(record, access.stakeholders)),
     meta: { page: query.page, page_size: query.pageSize, total },
     summary: { total: summaryTotal, status_counts: statusCounts },
-    filters: { activity_types: activityTypes, statuses: activityStatuses },
+    filters: { activity_types: activityOptions.map((option) => option.code), statuses: activityStatuses },
     access,
   };
 }
