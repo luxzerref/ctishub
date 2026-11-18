@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
+import { Readable } from "node:stream";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
@@ -73,7 +74,7 @@ describe("CTIS secure bulk import", () => {
   it("exports Excel templates with machine-readable fields and a separate guide", async () => {
     const bytes = await createImportSpreadsheetTemplate("vm-assets", "xlsx");
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(bytes);
+    await wb.xlsx.read(Readable.from([bytes]));
     const sheet = wb.worksheets[0];
     expect(sheet.getCell("A1").value).toBe("asset_code");
     expect(sheet.getCell("B1").value).toBe("name");
