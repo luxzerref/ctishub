@@ -1,0 +1,10 @@
+// Shared, browser-safe reference categories. No database or server imports here.
+export const referenceCategories = [
+  { code: "organization_type", label: "Jenis Organisasi", permission: "stakeholders:read" },
+  { code: "activity_type", label: "Jenis Kegiatan", permission: "activities:read" },
+  { code: "vm_environment", label: "Lingkungan VM", permission: "vm-assets:read" },
+  { code: "vm_operating_system", label: "Sistem Operasi VM", permission: "vm-assets:read" },
+  { code: "vm_hypervisor", label: "Hypervisor", permission: "vm-assets:read" },
+] as const;
+
+export type ReferenceCategory = (typeof referenceCategories)[number]["code"];
