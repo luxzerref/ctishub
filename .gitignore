@@ -31,3 +31,7 @@ B3_CTIS_Hermes_Integrated_Patch_20261022.zip
 
 # Local accidental shell output
 ystemctl --user status ctis-preview.service --no-pager
+
+# Local source backups
+*.ts.backup-*
+*.ts.diag-backup-*
