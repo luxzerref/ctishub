@@ -1468,3 +1468,12 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   font:600 11px/1.4 var(--mono);color:var(--ink);
 }
 .admin-console .admin-edit-form .admin-reference-field-guide strong{color:var(--ink);}
+
+/* Technical code correction: concise guidance for editable admin fields. */
+.admin-console .admin-code-edit-note{
+  display:block;max-width:500px;margin-top:5px;
+  color:var(--secondary);font:11px/1.5 var(--sans);
+}
+.admin-console .admin-edit-form input:disabled{
+  opacity:.75;cursor:not-allowed;background:var(--panel2);
+}
