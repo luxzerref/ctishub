@@ -142,10 +142,10 @@ export function SectorManagement() {
       await load();
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
+      await load();
       setError(code === "SECTOR_IN_USE"
         ? "Sektor sudah digunakan stakeholder dan tidak dapat dihapus. Gunakan Nonaktifkan."
         : code);
-      await load();
     } finally {
       setSaving(false);
     }
