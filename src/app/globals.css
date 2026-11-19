@@ -969,6 +969,26 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .admin-console>.admin-menu .admin-menu-item.active{
   background:var(--menu-tint);border-color:var(--menu-accent);
 }
+.admin-master-workspace{display:grid;gap:12px;min-width:0;}
+.admin-master-switch{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;
+  padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+  background:var(--panel);
+}
+.admin-master-switch>span{
+  margin-right:8px;font:600 10px/1.4 var(--mono);
+  text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
+}
+.admin-master-tab{
+  min-height:35px;padding:8px 13px;border:1px solid var(--edge);border-radius:7px;
+  background:var(--panel2);color:var(--secondary);
+  font:600 12px/1.2 var(--sans);cursor:pointer;
+}
+.admin-master-tab:hover{border-color:var(--menu-accent);color:var(--ink);}
+.admin-master-tab.active{
+  background:var(--menu-tint);border-color:var(--menu-accent);color:var(--ink);
+}
+.admin-master-tab:focus-visible{outline:2px solid var(--menu-accent);outline-offset:2px;}
 .admin-panel{min-width:0;}
 .admin-panel .panel-head{
   min-width:0;min-height:76px;gap:16px;align-items:center;padding:16px 20px;
