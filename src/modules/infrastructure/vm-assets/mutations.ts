@@ -133,6 +133,9 @@ export async function updateVmAsset(
       where: {
         id,
         archivedAt: null,
+        ...(input.operatingSystem !== undefined ? { operatingSystem: existing.operatingSystem } : {}),
+        ...(input.hypervisor !== undefined ? { hypervisor: existing.hypervisor } : {}),
+        ...(input.environment !== undefined ? { environment: existing.environment } : {}),
         ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
       },
       data: { ...data, version: { increment: 1 } },
