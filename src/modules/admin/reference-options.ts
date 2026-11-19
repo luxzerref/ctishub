@@ -1,11 +1,11 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import {
   booleanField, identifier, optionalText, reject, requiredText,
 } from "@/modules/admin/common";
 
-import { referenceCategories, type ReferenceCategory } from "@/modules/reference/catalog";
+import { isProtectedReferenceOption, referenceCategories, type ReferenceCategory } from "@/modules/reference/catalog";
 
 export { referenceCategories };
 export type { ReferenceCategory };
@@ -58,8 +58,77 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
   };
 }
 
+type UsageCountClient = Pick<Prisma.TransactionClient, "stakeholder" | "ctisActivity" | "vmAsset">;
+
+/** Codes are stored on operational records as plain text (not foreign keys). */
+async function countReferenceUsage(
+  client: UsageCountClient, category: ReferenceCategory, code: string,
+): Promise<number> {
+  switch (category) {
+    case "organization_type":
+      return client.stakeholder.count({ where: { stakeholderType: code } });
+    case "activity_type":
+      return client.ctisActivity.count({ where: { activityType: code } });
+    case "vm_environment":
+      return client.vmAsset.count({ where: { environment: code } });
+    case "vm_operating_system":
+      return client.vmAsset.count({ where: { operatingSystem: code } });
+    case "vm_hypervisor":
+      return client.vmAsset.count({ where: { hypervisor: code } });
+  }
+}
+
+async function listReferenceUsageCounts(
+  category: ReferenceCategory, codes: string[],
+): Promise<Map<string, number>> {
+  if (!codes.length) return new Map();
+
+  switch (category) {
+    case "organization_type": {
+      const counts = await prisma.stakeholder.groupBy({
+        by: ["stakeholderType"],
+        where: { stakeholderType: { in: codes } },
+        _count: { _all: true },
+      });
+      return new Map(counts.map((row) => [row.stakeholderType ?? "", row._count._all]));
+    }
+    case "activity_type": {
+      const counts = await prisma.ctisActivity.groupBy({
+        by: ["activityType"],
+        where: { activityType: { in: codes } },
+        _count: { _all: true },
+      });
+      return new Map(counts.map((row) => [row.activityType, row._count._all]));
+    }
+    case "vm_environment": {
+      const counts = await prisma.vmAsset.groupBy({
+        by: ["environment"],
+        where: { environment: { in: codes } },
+        _count: { _all: true },
+      });
+      return new Map(counts.map((row) => [row.environment ?? "", row._count._all]));
+    }
+    case "vm_operating_system": {
+      const counts = await prisma.vmAsset.groupBy({
+        by: ["operatingSystem"],
+        where: { operatingSystem: { in: codes } },
+        _count: { _all: true },
+      });
+      return new Map(counts.map((row) => [row.operatingSystem ?? "", row._count._all]));
+    }
+    case "vm_hypervisor": {
+      const counts = await prisma.vmAsset.groupBy({
+        by: ["hypervisor"],
+        where: { hypervisor: { in: codes } },
+        _count: { _all: true },
+      });
+      return new Map(counts.map((row) => [row.hypervisor ?? "", row._count._all]));
+    }
+  }
+}
+
 export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
-  return prisma.referenceOption.findMany({
+  const options = await prisma.referenceOption.findMany({
     where: { category },
     select: {
       id: true, category: true, code: true, label: true, description: true,
@@ -68,6 +137,12 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
     orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
     take: 500,
   });
+  const usage = await listReferenceUsageCounts(category, options.map((row) => row.code));
+  return options.map((row) => ({
+    ...row,
+    usageCount: usage.get(row.code) ?? 0,
+    isProtected: isProtectedReferenceOption(category, row.code),
+  }));
 }
 
 export async function listActiveReferenceOptions(category: ReferenceCategory) {
@@ -163,4 +238,47 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
     });
     return id;
   });
+}
+
+/**
+ * Only unused reference codes are removable. Operational records persist codes
+ * as plain text, so there is no database FK to prevent dangling values.
+ * Check the corresponding table again inside the same transaction. Existing
+ * data must be preserved; deactivate a used option instead.
+ */
+export async function deleteReferenceOption(idInput: unknown, actorId: string) {
+  const id = identifier(idInput);
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM reference_options WHERE id = ${id} FOR UPDATE
+    `;
+    if (!locked.length) reject("REFERENCE_NOT_FOUND", 404);
+
+    const existing = await tx.referenceOption.findUnique({
+      where: { id },
+      select: { category: true, code: true, label: true },
+    });
+    if (!existing) reject("REFERENCE_NOT_FOUND", 404);
+
+    const category = parseReferenceCategory(existing.category);
+    if (isProtectedReferenceOption(category, existing.code)) {
+      reject("REFERENCE_DEFAULT_PROTECTED", 409);
+    }
+
+    const linked = await countReferenceUsage(tx, category, existing.code);
+    if (linked > 0) reject("REFERENCE_IN_USE", 409);
+
+    await tx.referenceOption.delete({ where: { id } });
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "administration.reference.deleted",
+        entityType: "reference_option", entityId: id,
+        details: {
+          category, code: existing.code, label: existing.label,
+          usage_count: 0,
+        },
+      },
+    });
+    return id;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
