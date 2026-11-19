@@ -1446,3 +1446,7 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   .admin-console .admin-sort-direction{justify-content:flex-start;}
   .admin-console .admin-table-result-count{grid-column:2;justify-content:flex-end;min-height:39px;}
 }
+
+.admin-console .admin-table .admin-delete-button span{
+  color:inherit;font:inherit;
+}
