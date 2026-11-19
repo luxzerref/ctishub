@@ -151,7 +151,7 @@ export function RoleManagement() {
                   </td>
                 </tr>
               ))}
-              {!data.roles.length ? <tr><td className="admin-empty-state" colSpan=role.>Belum ada $2</td></tr> : null}
+              {!data.roles.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada role.</td></tr> : null}
             </tbody>
           </table>
         </div>
