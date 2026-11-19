@@ -41,8 +41,8 @@ function AuditManagement() {
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {loading ? <p>Memuat audit...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-audit">
             <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Aktor</th>
               <th scope="col">Tindakan</th><th scope="col">Entitas</th></tr></thead>
             <tbody>
@@ -56,7 +56,7 @@ function AuditManagement() {
                   <td>{entry.entityType}</td>
                 </tr>
               ))}
-              {!records.length ? <tr><td colSpan={4}>Belum ada catatan administrasi.</td></tr> : null}
+              {!records.length ? <tr><td className="admin-empty-state" colSpan=catatan administrasi.>Belum ada $2</td></tr> : null}
             </tbody>
           </table>
         </div>
