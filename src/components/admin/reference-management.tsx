@@ -16,7 +16,6 @@ type ReferenceRow = {
   code: string;
   label: string;
   description: string | null;
-  sortOrder: number;
   isActive: boolean;
   usageCount: number;
   isProtected: boolean;
@@ -35,12 +34,11 @@ export function ReferenceManagement() {
   const [originalUsageCount, setOriginalUsageCount] = useState(0);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
-  const [sortOrder, setSortOrder] = useState("0");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [sort, setSort] = useState("order");
+  const [sort, setSort] = useState("label");
   const [direction, setDirection] = useState<AdminTableDirection>("asc");
 
   const visibleRows = useMemo(() => selectAdminTableRows(rows, {
@@ -52,7 +50,6 @@ export function ReferenceManagement() {
     comparators: {
       code: (a, b) => compareAdminText(a.code, b.code),
       label: (a, b) => compareAdminText(a.label, b.label),
-      order: (a, b) => a.sortOrder - b.sortOrder || compareAdminText(a.label, b.label),
       status: (a, b) => Number(a.isActive) - Number(b.isActive),
     },
   }), [rows, search, statusFilter, sort, direction]);
@@ -84,7 +81,6 @@ export function ReferenceManagement() {
     setOriginalUsageCount(0);
     setLabel("");
     setDescription("");
-    setSortOrder("0");
   }
 
   function startEditing(row: ReferenceRow) {
@@ -96,7 +92,6 @@ export function ReferenceManagement() {
     setOriginalUsageCount(row.usageCount);
     setLabel(row.label);
     setDescription(row.description ?? "");
-    setSortOrder(String(row.sortOrder));
     setFeedback("");
   }
 
@@ -106,7 +101,7 @@ export function ReferenceManagement() {
     const renamed = Boolean(editing && code !== originalCode);
     if (renamed) {
       if (protectedCode) {
-        setError("Kode default 'organization' tidak boleh diubah. Nama dan urutannya tetap bisa diedit.");
+        setError("Kode default 'organization' tidak boleh diubah. Nama dan deskripsinya tetap bisa diedit.");
         return;
       }
       if (!window.confirm(
@@ -120,7 +115,7 @@ export function ReferenceManagement() {
     setFeedback("");
     try {
       const common = {
-        label, description: description || null, sort_order: Number(sortOrder),
+        label, description: description || null,
       };
       if (editing) {
         await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", {
@@ -224,13 +219,13 @@ export function ReferenceManagement() {
             ))}
           </select>
         </label>
-        <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label dropdown; Urutan hanya menentukan posisi tampilan.</p>
+        <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label yang tampil pada dropdown dan pilihan otomatis disusun A–Z.</p>
       </div>
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
       {creating || editing ? (
         <form className="form-grid admin-edit-form" onSubmit={(event) => void submit(event)}>
-          <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna, Urutan <strong>10</strong> menentukan posisinya dalam dropdown.</p>
+          <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, sedangkan Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna. Pilihan otomatis diurutkan berdasarkan Nama (A–Z).</p>
           <label className="field">
             Kode teknis (tersimpan di data)
             <input disabled={Boolean(editing) && protectedCode} maxLength={64} onChange={(event) =>
@@ -239,7 +234,7 @@ export function ReferenceManagement() {
             {editing ? (
               <small className="admin-code-edit-note">
                 {protectedCode
-                  ? "Kode bawaan organization dilindungi. Kamu tetap dapat mengubah Nama, Deskripsi, dan Urutan."
+                  ? "Kode bawaan organization dilindungi. Kamu tetap dapat mengubah Nama dan Deskripsi."
                   : `Perubahan kode akan memperbarui ${originalUsageCount} data terkait. Konfirmasi diperlukan sebelum menyimpan.`}
               </small>
             ) : null}
@@ -248,11 +243,6 @@ export function ReferenceManagement() {
             Nama pilihan (ditampilkan ke pengguna)
             <input maxLength={160} onChange={(event) => setLabel(event.target.value)}
               required value={label} />
-          </label>
-          <label className="field">
-            Urutan tampilan
-            <input max={10000} min={0} onChange={(event) => setSortOrder(event.target.value)}
-              required type="number" value={sortOrder} />
           </label>
           <label className="field">
             Deskripsi
@@ -278,7 +268,6 @@ export function ReferenceManagement() {
           sort={sort}
           onSort={setSort}
           sorts={[
-            { value: "order", label: "Urutan" },
             { value: "label", label: "Nama" },
             { value: "code", label: "Kode" },
             { value: "status", label: "Status" },
@@ -294,7 +283,7 @@ export function ReferenceManagement() {
           <table className="data-table admin-table admin-table-reference">
             <thead><tr>
               <th scope="col">Kode</th><th scope="col">Nama</th>
-              <th scope="col">Urutan</th><th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
+              <th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
               {visibleRows.map((row) => (
@@ -303,7 +292,6 @@ export function ReferenceManagement() {
                   <td><strong>{row.label}</strong>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
-                  <td>{row.sortOrder}</td>
                   <td>{row.usageCount} data</td>
                   <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
@@ -331,7 +319,7 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={5}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </div>
