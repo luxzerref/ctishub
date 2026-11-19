@@ -1450,3 +1450,21 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .admin-console .admin-table .admin-delete-button span{
   color:inherit;font:inherit;
 }
+
+/* Reference catalog: visible data usage and a compact help line above edit forms. */
+.admin-console .admin-table-reference{min-width:945px;}
+.admin-console .admin-table-reference th:nth-child(1){width:18%;}
+.admin-console .admin-table-reference th:nth-child(2){width:26%;}
+.admin-console .admin-table-reference th:nth-child(3){width:8%;}
+.admin-console .admin-table-reference th:nth-child(4){width:10%;}
+.admin-console .admin-table-reference th:nth-child(5){width:11%;}
+.admin-console .admin-table-reference th:nth-child(6){width:27%;}
+.admin-console .admin-edit-form .admin-reference-field-guide{
+  grid-column:1/-1;margin:0 0 2px;padding:11px 13px;
+  border:1px solid var(--edge);border-radius:7px;background:var(--panel);
+  color:var(--secondary);font:12px/1.55 var(--sans);
+}
+.admin-console .admin-edit-form .admin-reference-field-guide code{
+  font:600 11px/1.4 var(--mono);color:var(--ink);
+}
+.admin-console .admin-edit-form .admin-reference-field-guide strong{color:var(--ink);}
