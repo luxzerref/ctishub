@@ -19,7 +19,8 @@
     "db:seed:demo": "tsx src/scripts/seed-demo.ts",
     "admin:grant-management": "tsx src/scripts/grant-admin-management.ts",
     "admin:grant-management:demo": "CTIS_OPERATOR_DATABASE_TARGET=ctis_management_demo tsx src/scripts/grant-admin-management.ts",
-    "qa:admin-setup": "tsx src/scripts/qa-admin-setup.ts"
+    "qa:admin-setup": "tsx src/scripts/qa-admin-setup.ts",
+    "qa:register-stakeholders-read": "tsx src/scripts/qa-register-stakeholders-read.ts"
   },
   "dependencies": {
     "@next/env": "15.5.27",

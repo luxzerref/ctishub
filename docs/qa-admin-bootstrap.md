@@ -111,3 +111,13 @@ dengan data sintetis, Role & Permission, Pengguna, dan Audit Log.
 
 **Jangan menyalin akun, password, data nyata, atau secret dari demo/produksi
 untuk QA.**
+
+## Memberikan akses baca Stakeholder kepada akun QA terpisah
+
+Bootstrap di atas sengaja hanya membuat lima permission Administrasi. Untuk
+pengujian tabel Stakeholder, permission `stakeholders:read` perlu **diregistrasi**
+secara eksplisit sebelum membuat role kustom. Gunakan prosedur terisolasi
+di [QA akses baca Stakeholder](qa-stakeholders-read-access.md).
+
+Registrasi tidak mengubah permission role sistem, tidak membuat akun baru,
+dan tidak otomatis memberikan akses bisnis kepada administrator.
