@@ -176,8 +176,8 @@ export function ReferenceManagement() {
         </form>
       ) : null}
       {loading ? <p>Memuat pilihan...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-reference">
             <thead><tr>
               <th scope="col">Kode</th><th scope="col">Nama</th>
               <th scope="col">Urutan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
@@ -190,7 +190,7 @@ export function ReferenceManagement() {
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
                   <td>{row.sortOrder}</td>
-                  <td>{row.isActive ? "Aktif" : "Nonaktif"}</td>
+                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     <button className="action-button secondary" disabled={busy}
                       onClick={() => startEditing(row)} type="button">Edit</button>
@@ -201,7 +201,7 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!rows.length ? <tr><td colSpan={5}>Belum ada pilihan pada kategori ini.</td></tr> : null}
+              {!rows.length ? <tr><td className="admin-empty-state" colSpan=pilihan pada kategori ini.>Belum ada $2</td></tr> : null}
             </tbody>
           </table>
         </div>
