@@ -38,7 +38,7 @@ describe("JUSTCTIS reference catalog", () => {
     expect(() => parseReferenceCategory("stakeholder_status")).toThrow("INVALID_REFERENCE_CATEGORY");
   });
 
-  it("creates immutable uppercase codes and rejects unsafe category data", () => {
+  it("normalizes validated uppercase codes and rejects unsafe category data", () => {
     expect(parseReferenceCreate({
       category: "organization_type", code: "health_org", label: "Rumah Sakit",
     })).toMatchObject({ category: "organization_type", code: "HEALTH_ORG", is_active: true });
@@ -46,14 +46,15 @@ describe("JUSTCTIS reference catalog", () => {
       category: "organization_type", code: "DROP TABLE", label: "Bad",
     })).toThrow("INVALID_REFERENCE_CODE");
     expect(parseReferenceUpdate({ label: "Pembaruan" })).toEqual({ label: "Pembaruan" });
+    expect(parseReferenceUpdate({ code: "health_org", expected_code: "HEALTH_ORG", confirm_code_change: true })).toEqual({ code: "HEALTH_ORG", expected_code: "HEALTH_ORG", confirm_code_change: true });
   });
 
   it("keeps historical values unchanged when retired, rejecting new retired selections", async () => {
-    const fakeTransaction = {
-      referenceOption: { findUnique: vi.fn().mockResolvedValue({ isActive: false }) },
-    } as never;
+    const queryRaw = vi.fn().mockResolvedValue([{ isActive: false }]);
+    const fakeTransaction = { $queryRaw: queryRaw } as never;
     expect(await referenceCodeIsSelectable(fakeTransaction, "activity_type", "BIMTEK", "BIMTEK")).toBe(true);
     expect(await referenceCodeIsSelectable(fakeTransaction, "activity_type", "BIMTEK")).toBe(false);
+    expect(queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -76,7 +77,7 @@ describe("JUSTCTIS reference catalog", () => {
     expect(response.status).toBe(401);
   });
 
-  it("does not allow modifying reference codes through admin PATCH", async () => {
+  it("rejects malformed technical codes through admin PATCH", async () => {
     vi.mocked(requireServerPermission).mockResolvedValue({
       ok: true,
       actor: {
@@ -87,7 +88,7 @@ describe("JUSTCTIS reference catalog", () => {
     const response = await updateAdminReferenceOption(
       new Request("http://localhost", {
         method: "PATCH",
-        body: JSON.stringify({ code: "CHANGED" }),
+        body: JSON.stringify({ code: "BAD CODE" }),
       }),
       { params: Promise.resolve({ id: "option-id" }) },
     );

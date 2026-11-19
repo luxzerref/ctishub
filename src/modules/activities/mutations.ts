@@ -295,6 +295,7 @@ export async function updateActivity(
       where: {
         id,
         archivedAt: null,
+        ...(input.activityType !== undefined ? { activityType: existing.activityType } : {}),
         ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
       },
       data: { ...data, version: { increment: 1 } },

@@ -41,6 +41,7 @@ export function SectorManagement() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [originalCode, setOriginalCode] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
@@ -78,23 +79,35 @@ export function SectorManagement() {
   useEffect(() => { void load(); }, [load]);
 
   function resetForm() {
-    setCreating(false); setEditing(null); setCode(""); setName(""); setDescription("");
+    setCreating(false); setEditing(null); setCode(""); setOriginalCode(""); setName(""); setDescription("");
   }
 
   function edit(sector: Sector) {
     setEditing(sector.id); setCreating(false);
-    setCode(sector.code); setName(sector.name); setDescription(sector.description ?? "");
+    setCode(sector.code); setOriginalCode(sector.code); setName(sector.name); setDescription(sector.description ?? "");
     setFeedback("");
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    const renamed = Boolean(editing && code !== originalCode);
+    if (renamed) {
+      const usage = sectors.find((sector) => sector.id === editing)?._count.stakeholders ?? 0;
+      if (!window.confirm(
+        `Ubah kode sektor ${originalCode} menjadi ${code}?\n\n` +
+        `${usage} stakeholder tetap memiliki relasi yang sama karena ID sektor tidak berubah.\n` +
+        "Perubahan kode akan dicatat dalam Audit Log.",
+      )) return;
+    }
     setSaving(true); setError(""); setFeedback("");
     try {
       if (editing) {
         await apiRequest("/api/v1/admin/sectors/" + encodeURIComponent(editing), "PATCH", {
           name, description: description || null,
+          ...(renamed ? {
+            code, expected_code: originalCode, confirm_code_change: true,
+          } : {}),
         });
       } else {
         await apiRequest("/api/v1/admin/sectors", "POST", {
@@ -105,7 +118,12 @@ export function SectorManagement() {
       setFeedback("Data sektor berhasil disimpan.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "SAVE_FAILED");
+      const errorCode = cause instanceof Error ? cause.message : "SAVE_FAILED";
+      setError(errorCode === "SECTOR_CODE_EXISTS"
+        ? "Kode sektor sudah digunakan sektor lain. Pilih kode unik."
+        : errorCode === "SECTOR_CODE_CHANGED"
+          ? "Kode sektor berubah dari sesi lain. Muat ulang tabel sebelum mengedit."
+          : errorCode);
     } finally {
       setSaving(false);
     }
@@ -156,7 +174,7 @@ export function SectorManagement() {
       <div className="panel-head">
         <div>
           <h2 id="sector-management-title">Master Data — Sektor</h2>
-          <p>Kelola kategori sektor tanpa mengubah source code. Kode sektor tidak bisa diubah setelah dibuat.</p>
+          <p>Kelola kategori sektor dan perbaiki kode teknis dengan aman. Relasi stakeholder menggunakan ID sektor sehingga tidak terputus saat kode berubah.</p>
         </div>
         <button className="action-button" onClick={() => {
           if (creating) resetForm();
@@ -168,9 +186,10 @@ export function SectorManagement() {
       {(creating || editing) ? (
         <form className="form-grid admin-edit-form" onSubmit={(event) => void save(event)}>
           <label className="field">Kode sektor
-            <input disabled={Boolean(editing)} maxLength={64} onChange={(event) =>
+            <input maxLength={64} onChange={(event) =>
               setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))} required value={code}
               placeholder="KESEHATAN" />
+            {editing ? <small className="admin-code-edit-note">Kode boleh diperbaiki. Konfirmasi diperlukan sebelum kode lama diganti; relasi stakeholder tetap aman.</small> : null}
           </label>
           <label className="field">Nama sektor
             <input maxLength={160} onChange={(event) => setName(event.target.value)} required value={name}

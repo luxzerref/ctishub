@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 
 import { prisma } from "@/lib/prisma";
+import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
 import { parseStakeholderMutation, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
 
 const maximumRows = 500;
@@ -253,11 +254,13 @@ export async function importStakeholders(
     const organizationCodes = [...new Set(preview.validRows.map(
       ({ input }) => input.stakeholderType || "organization",
     ))];
-    const referenceCount = await transaction.referenceOption.count({
-      where: { category: "organization_type", code: { in: organizationCodes }, isActive: true },
-    });
-    if (referenceCount !== organizationCodes.length) {
-      throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+    // Hold KEY SHARE locks on validated codes for the entire import, so a
+    // concurrent admin code rename cannot leave newly imported rows on the
+    // previous code after the migration commits.
+    for (const code of organizationCodes.sort()) {
+      if (!await referenceCodeIsSelectable(transaction, "organization_type", code)) {
+        throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+      }
     }
     const sectorIds = [...new Set(preview.validRows.map(({ input }) => input.sectorId).filter((id): id is string => Boolean(id)))];
     if (sectorIds.length) {
