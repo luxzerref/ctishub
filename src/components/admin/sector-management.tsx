@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
+import { Icon } from "@/components/ui/icon";
 
 import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
 
@@ -40,6 +43,25 @@ export function SectorManagement() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("name");
+  const [direction, setDirection] = useState<AdminTableDirection>("asc");
+
+  const visibleSectors = useMemo(() => selectAdminTableRows(sectors, {
+    search,
+    searchText: (sector) => [sector.code, sector.name, sector.description ?? ""].join(" "),
+    filter: statusFilter,
+    matchesFilter: (sector, filter) => matchesAdminStatus(sector.isActive, filter),
+    sort,
+    direction,
+    comparators: {
+      code: (a, b) => compareAdminText(a.code, b.code),
+      name: (a, b) => compareAdminText(a.name, b.name),
+      used: (a, b) => a._count.stakeholders - b._count.stakeholders,
+      status: (a, b) => Number(a.isActive) - Number(b.isActive),
+    },
+  }), [sectors, search, statusFilter, sort, direction]);
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +128,29 @@ export function SectorManagement() {
     }
   }
 
+  async function remove(sector: Sector) {
+    if (saving || sector._count.stakeholders > 0) return;
+    if (!window.confirm(
+      `Hapus PERMANEN sektor ${sector.code} — ${sector.name}?\n\nTindakan ini tidak dapat dibatalkan. Jika sektor telah digunakan stakeholder, server akan menolak penghapusan.`,
+    )) return;
+
+    setSaving(true); setError(""); setFeedback("");
+    try {
+      await apiRequest("/api/v1/admin/sectors/" + encodeURIComponent(sector.id), "DELETE");
+      if (editing === sector.id) resetForm();
+      setFeedback(`Sektor ${sector.code} berhasil dihapus permanen. Audit Log telah diperbarui.`);
+      await load();
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
+      await load();
+      setError(code === "SECTOR_IN_USE"
+        ? "Sektor sudah digunakan stakeholder dan tidak dapat dihapus. Gunakan Nonaktifkan."
+        : code);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <section aria-labelledby="sector-management-title" className="panel admin-panel">
       <div className="panel-head">
@@ -142,13 +187,35 @@ export function SectorManagement() {
           </div>
         </form>
       ) : null}
+      {!loading ? (
+        <AdminTableToolbar
+          title="sektor"
+          search={search}
+          onSearch={setSearch}
+          filter={statusFilter}
+          onFilter={setStatusFilter}
+          filters={adminStatusFilters}
+          sort={sort}
+          onSort={setSort}
+          sorts={[
+            { value: "name", label: "Nama sektor" },
+            { value: "code", label: "Kode sektor" },
+            { value: "used", label: "Jumlah stakeholder" },
+            { value: "status", label: "Status" },
+          ]}
+          direction={direction}
+          onDirection={setDirection}
+          total={sectors.length}
+          visible={visibleSectors.length}
+        />
+      ) : null}
       {loading ? <p>Memuat sektor...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-sector">
             <thead><tr><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
-              {sectors.map((sector) => (
+              {visibleSectors.map((sector) => (
                 <tr key={sector.id}>
                   <td><code>{sector.code}</code></td>
                   <td><strong>{sector.name}</strong><small className="admin-description">{sector.description}</small></td>
@@ -159,15 +226,28 @@ export function SectorManagement() {
                     <button className="action-button secondary" disabled={saving} onClick={() => void toggle(sector)} type="button">
                       {sector.isActive ? "Nonaktifkan" : "Aktifkan"}
                     </button>
+                    <button
+                      aria-label={`Hapus sektor ${sector.code}`}
+                      className="action-button admin-delete-button"
+                      disabled={saving || sector._count.stakeholders > 0}
+                      onClick={() => void remove(sector)}
+                      title={sector._count.stakeholders > 0
+                        ? "Tidak dapat dihapus karena sudah digunakan stakeholder"
+                        : "Hapus sektor secara permanen"}
+                      type="button"
+                    >
+                      <Icon name="trash" />
+                      <span>Hapus</span>
+                    </button>
                   </td>
                 </tr>
               ))}
-              {!sectors.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada sektor terdaftar.</td></tr> : null}
+              {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={5}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
             </tbody>
           </table>
         </div>
       )}
-      <p className="admin-hint">Menonaktifkan sektor menyembunyikannya dari pilihan baru tanpa menghapus relasi stakeholder yang sudah ada.</p>
+      <p className="admin-hint">Sektor yang sudah digunakan stakeholder hanya dapat dinonaktifkan. Hapus permanen tersedia untuk sektor tanpa relasi dan tercatat di Audit Log.</p>
     </section>
   );
 }

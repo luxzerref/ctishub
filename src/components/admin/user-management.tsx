@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
 
@@ -23,6 +25,25 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("name");
+  const [direction, setDirection] = useState<AdminTableDirection>("asc");
+
+  const visibleUsers = useMemo(() => selectAdminTableRows(data.users, {
+    search,
+    searchText: (user) => [user.fullName, user.email, ...user.roles.map((item) => item.role.name)].join(" "),
+    filter: statusFilter,
+    matchesFilter: (user, filter) => matchesAdminStatus(user.isActive, filter),
+    sort, direction,
+    comparators: {
+      name: (a, b) => compareAdminText(a.fullName, b.fullName),
+      email: (a, b) => compareAdminText(a.email, b.email),
+      roles: (a, b) => a.roles.length - b.roles.length,
+      status: (a, b) => Number(a.isActive) - Number(b.isActive),
+    },
+  }), [data.users, search, statusFilter, sort, direction]);
+
 
   const load = useCallback(async () => {
     try {
@@ -134,13 +155,35 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
           </div>
         </form>
       ) : null}
+      {!loading ? (
+        <AdminTableToolbar
+          title="pengguna"
+          search={search}
+          onSearch={setSearch}
+          filter={statusFilter}
+          onFilter={setStatusFilter}
+          filters={adminStatusFilters}
+          sort={sort}
+          onSort={setSort}
+          sorts={[
+            { value: "name", label: "Nama pengguna" },
+            { value: "email", label: "Email" },
+            { value: "roles", label: "Jumlah role" },
+            { value: "status", label: "Status" },
+          ]}
+          direction={direction}
+          onDirection={setDirection}
+          total={data.users.length}
+          visible={visibleUsers.length}
+        />
+      ) : null}
       {loading ? <p>Memuat pengguna...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-users">
             <thead><tr><th scope="col">Pengguna</th><th scope="col">Role</th><th scope="col">Status</th>
               <th scope="col">Tindakan</th></tr></thead>
             <tbody>
-              {data.users.map((user) => {
+              {visibleUsers.map((user) => {
                 const protectedUser = user.id === currentUserId ||
                   user.roles.some((membership) => membership.role.code.startsWith("system:"));
                 return (
@@ -161,7 +204,7 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
                   </tr>
                 );
               })}
-              {!data.users.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada pengguna.</td></tr> : null}
+              {!visibleUsers.length ? <tr><td className="admin-empty-state" colSpan={4}>{data.users.length ? "Tidak ada pengguna sesuai pencarian atau filter." : "Belum ada pengguna."}</td></tr> : null}
             </tbody>
           </table>
         </div>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
 import {
@@ -30,6 +32,25 @@ export function ReferenceManagement() {
   const [sortOrder, setSortOrder] = useState("0");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("order");
+  const [direction, setDirection] = useState<AdminTableDirection>("asc");
+
+  const visibleRows = useMemo(() => selectAdminTableRows(rows, {
+    search,
+    searchText: (row) => [row.code, row.label, row.description ?? ""].join(" "),
+    filter: statusFilter,
+    matchesFilter: (row, filter) => matchesAdminStatus(row.isActive, filter),
+    sort, direction,
+    comparators: {
+      code: (a, b) => compareAdminText(a.code, b.code),
+      label: (a, b) => compareAdminText(a.label, b.label),
+      order: (a, b) => a.sortOrder - b.sortOrder || compareAdminText(a.label, b.label),
+      status: (a, b) => Number(a.isActive) - Number(b.isActive),
+    },
+  }), [rows, search, statusFilter, sort, direction]);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -175,6 +196,28 @@ export function ReferenceManagement() {
           </div>
         </form>
       ) : null}
+      {!loading ? (
+        <AdminTableToolbar
+          title="pilihan formulir"
+          search={search}
+          onSearch={setSearch}
+          filter={statusFilter}
+          onFilter={setStatusFilter}
+          filters={adminStatusFilters}
+          sort={sort}
+          onSort={setSort}
+          sorts={[
+            { value: "order", label: "Urutan" },
+            { value: "label", label: "Nama" },
+            { value: "code", label: "Kode" },
+            { value: "status", label: "Status" },
+          ]}
+          direction={direction}
+          onDirection={setDirection}
+          total={rows.length}
+          visible={visibleRows.length}
+        />
+      ) : null}
       {loading ? <p>Memuat pilihan...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-reference">
@@ -183,7 +226,7 @@ export function ReferenceManagement() {
               <th scope="col">Urutan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
-              {rows.map((row) => (
+              {visibleRows.map((row) => (
                 <tr key={row.id}>
                   <td><code>{row.code}</code></td>
                   <td><strong>{row.label}</strong>
@@ -201,7 +244,7 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!rows.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada pilihan pada kategori ini.</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={5}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </div>

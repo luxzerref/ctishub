@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { AdminTableToolbar, compareAdminText, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { ReferenceManagement } from "@/components/admin/reference-management";
 import { RoleManagement } from "@/components/admin/role-management";
@@ -19,6 +21,34 @@ function AuditManagement() {
   const [records, setRecords] = useState<AuditRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [entityFilter, setEntityFilter] = useState("all");
+  const [sort, setSort] = useState("date");
+  const [direction, setDirection] = useState<AdminTableDirection>("desc");
+
+  const entityFilters = useMemo(() => [
+    { value: "all", label: "Semua entitas" },
+    ...Array.from(new Set(records.map((entry) => entry.entityType))).sort(compareAdminText)
+      .map((value) => ({ value, label: value.replaceAll("_", " ") })),
+  ], [records]);
+
+  const visibleRecords = useMemo(() => selectAdminTableRows(records, {
+    search,
+    searchText: (entry) => [
+      entry.action, entry.entityType, entry.entityId,
+      entry.actor?.fullName ?? "", entry.actor?.email ?? "",
+    ].join(" "),
+    filter: entityFilter,
+    matchesFilter: (entry, filter) => filter === "all" || entry.entityType === filter,
+    sort, direction,
+    comparators: {
+      date: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      actor: (a, b) => compareAdminText(a.actor?.fullName ?? "", b.actor?.fullName ?? ""),
+      action: (a, b) => compareAdminText(a.action, b.action),
+      entity: (a, b) => compareAdminText(a.entityType, b.entityType),
+    },
+  }), [records, search, entityFilter, sort, direction]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -40,13 +70,35 @@ function AuditManagement() {
         <button className="action-button secondary" onClick={() => void load()} type="button">Muat ulang</button>
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {!loading ? (
+        <AdminTableToolbar
+          title="audit log"
+          search={search}
+          onSearch={setSearch}
+          filter={entityFilter}
+          onFilter={setEntityFilter}
+          filters={entityFilters}
+          sort={sort}
+          onSort={setSort}
+          sorts={[
+            { value: "date", label: "Waktu" },
+            { value: "actor", label: "Aktor" },
+            { value: "action", label: "Tindakan" },
+            { value: "entity", label: "Entitas" },
+          ]}
+          direction={direction}
+          onDirection={setDirection}
+          total={records.length}
+          visible={visibleRecords.length}
+        />
+      ) : null}
       {loading ? <p>Memuat audit...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-audit">
             <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Aktor</th>
               <th scope="col">Tindakan</th><th scope="col">Entitas</th></tr></thead>
             <tbody>
-              {records.map((entry) => (
+              {visibleRecords.map((entry) => (
                 <tr key={entry.id}>
                   <td>{new Intl.DateTimeFormat("id-ID", {
                     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
@@ -56,7 +108,7 @@ function AuditManagement() {
                   <td>{entry.entityType}</td>
                 </tr>
               ))}
-              {!records.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada catatan administrasi.</td></tr> : null}
+              {!visibleRecords.length ? <tr><td className="admin-empty-state" colSpan={4}>{records.length ? "Tidak ada catatan yang cocok dengan pencarian atau filter." : "Belum ada catatan administrasi."}</td></tr> : null}
             </tbody>
           </table>
         </div>
