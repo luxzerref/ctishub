@@ -157,7 +157,7 @@ export function SectorManagement() {
                   </td>
                 </tr>
               ))}
-              {!sectors.length ? <tr><td className="admin-empty-state" colSpan=sektor terdaftar.>Belum ada $2</td></tr> : null}
+              {!sectors.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada sektor terdaftar.</td></tr> : null}
             </tbody>
           </table>
         </div>
