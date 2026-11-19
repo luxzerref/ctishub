@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { RefObject } from "react";
 
@@ -16,6 +17,11 @@ type TopbarProps = {
 
 export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: TopbarProps) {
   const { data: session, status } = useSession();
+  const pathname = usePathname();
+  // An invalidated JWT may still appear authenticated to NextAuth client state
+  // until it is refreshed, while server-side sessionVersion checks already
+  // reject it. Never display a stale user identity on the login page.
+  const showAccount = status === "authenticated" && pathname !== "/login";
 
   return (
     <header className="topbar">
@@ -42,7 +48,7 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
           <Icon name="bell" />
           <b className="notification-indicator" />
         </button>
-        {status === "authenticated" ? (
+        {showAccount ? (
           <>
             <div className="profile-button" aria-label="Pengguna aktif">
               <Image alt="" height={33} src="/assets/avatar-1.svg" width={33} />
