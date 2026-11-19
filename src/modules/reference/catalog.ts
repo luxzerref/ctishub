@@ -18,3 +18,8 @@ export function displayReferenceValue(
   if (!code) return fallback;
   return options.find((option) => option.code === code)?.label ?? code;
 }
+
+/** The legacy fallback in Prisma Stakeholder.stakeholderType uses this code. */
+export function isProtectedReferenceOption(category: ReferenceCategory, code: string): boolean {
+  return category === "organization_type" && code === "organization";
+}
