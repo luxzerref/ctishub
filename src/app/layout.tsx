@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { SessionProvider } from "@/components/auth/session-provider";
+import { SessionLock } from "@/components/auth/session-lock";
 import { AppShell } from "@/components/layout/app-shell";
 
 import "./globals.css";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="pixel-grid">
         <SessionProvider>
           <AppShell>{children}</AppShell>
+          <SessionLock />
         </SessionProvider>
       </body>
     </html>
