@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/prisma";
 import { booleanField, identifier, optionalText, reject, requiredText } from "@/modules/admin/common";
 
@@ -82,4 +84,45 @@ export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, ac
     });
     return updated.id;
   });
+}
+
+/**
+ * A sector cannot be deleted once it belongs to a stakeholder.
+ *
+ * Locking the parent row BEFORE counting dependents prevents an in-flight
+ * stakeholder assignment from racing with deletion. PostgreSQL FK writes
+ * take KEY SHARE on the parent, which conflicts with FOR UPDATE. The
+ * second statement runs after that lock is obtained under READ COMMITTED,
+ * so existing relationships are never silently orphaned by ON DELETE SET NULL.
+ */
+export async function deleteSectorAdmin(idInput: unknown, actorId: string) {
+  const id = identifier(idInput);
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM sectors WHERE id = ${id} FOR UPDATE
+    `;
+    if (!locked.length) reject("SECTOR_NOT_FOUND", 404);
+
+    const existing = await tx.sector.findUnique({
+      where: { id },
+      select: { code: true, name: true },
+    });
+    if (!existing) reject("SECTOR_NOT_FOUND", 404);
+
+    const linked = await tx.stakeholder.count({ where: { sectorId: id } });
+    if (linked > 0) reject("SECTOR_IN_USE", 409);
+
+    await tx.sector.delete({ where: { id } });
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "administration.sector.deleted",
+        entityType: "sector", entityId: id,
+        details: {
+          code: existing.code, name: existing.name,
+          stakeholder_count: 0,
+        },
+      },
+    });
+    return id;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
