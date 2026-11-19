@@ -36,7 +36,7 @@ describe("isolated QA operator target checks", () => {
     ["test mode", { NODE_ENV: "test" }],
     ["development mode", { NODE_ENV: "development" }],
     ["import writes enabled", { CTIS_IMPORT_WRITES_ENABLED: "true" }],
-  ] as Array<[string, Partial<NodeJS.ProcessEnv>]>) ("rejects %s", (_case, changes) => {
+  ] as Array<[string, Partial<NodeJS.ProcessEnv>]>)("rejects %s", (_case, changes) => {
     expect(() => assertQaOperatorEnvironment({ ...validEnvironment, ...changes })).toThrow();
   });
 });
