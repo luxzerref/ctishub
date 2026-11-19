@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
+import { Icon } from "@/components/ui/icon";
 import {
   referenceCategories, type ReferenceCategory,
 } from "@/modules/reference/catalog";
@@ -17,6 +18,8 @@ type ReferenceRow = {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  usageCount: number;
+  isProtected: boolean;
 };
 
 export function ReferenceManagement() {
@@ -115,6 +118,33 @@ export function ReferenceManagement() {
     }
   }
 
+  async function remove(row: ReferenceRow) {
+    if (busy || row.usageCount > 0 || row.isProtected) return;
+    if (!window.confirm(
+      `Hapus PERMANEN pilihan ${row.label} (${row.code}) dari kategori ini?\n\nTindakan tidak dapat dibatalkan. Data yang sudah menggunakan kode ini akan selalu dilindungi oleh server.`,
+    )) return;
+
+    setBusy(true); setError(""); setFeedback("");
+    try {
+      await apiRequest(
+        "/api/v1/admin/reference-options/" + encodeURIComponent(row.id), "DELETE",
+      );
+      if (editing === row.id) reset();
+      setFeedback(`Pilihan ${row.label} berhasil dihapus permanen dan tercatat di Audit Log.`);
+      await load();
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
+      await load();
+      setError(code === "REFERENCE_IN_USE"
+        ? "Pilihan ini sudah digunakan dalam data operasional, sehingga tidak boleh dihapus. Gunakan Nonaktifkan."
+        : code === "REFERENCE_DEFAULT_PROTECTED"
+          ? "Kode bawaan 'organization' digunakan sebagai nilai default sistem dan tidak dapat dihapus."
+          : code);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function toggle(row: ReferenceRow) {
     if (busy || !window.confirm(
       (row.isActive ? "Nonaktifkan" : "Aktifkan") + " pilihan " + row.label +
@@ -161,25 +191,26 @@ export function ReferenceManagement() {
             ))}
           </select>
         </label>
-        <p className="admin-hint">Kode unik dan tetap. Ubah label sewaktu-waktu; nonaktifkan alih-alih menghapus data lama.</p>
+        <p className="admin-hint">Kode adalah nilai teknis yang disimpan pada data; Nama adalah label yang terlihat dalam dropdown. Urutan menentukan posisi pilihan (angka lebih kecil tampil lebih dulu).</p>
       </div>
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
       {creating || editing ? (
         <form className="form-grid admin-edit-form" onSubmit={(event) => void submit(event)}>
+          <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna, Urutan <strong>10</strong> menentukan posisinya dalam dropdown.</p>
           <label className="field">
-            Kode referensi
+            Kode teknis (tersimpan di data)
             <input disabled={Boolean(editing)} maxLength={64} onChange={(event) =>
               setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))}
               placeholder="CONTOH_KODE" required value={code} />
           </label>
           <label className="field">
-            Nama pilihan
+            Nama pilihan (ditampilkan ke pengguna)
             <input maxLength={160} onChange={(event) => setLabel(event.target.value)}
               required value={label} />
           </label>
           <label className="field">
-            Urutan
+            Urutan tampilan
             <input max={10000} min={0} onChange={(event) => setSortOrder(event.target.value)}
               required type="number" value={sortOrder} />
           </label>
@@ -223,7 +254,7 @@ export function ReferenceManagement() {
           <table className="data-table admin-table admin-table-reference">
             <thead><tr>
               <th scope="col">Kode</th><th scope="col">Nama</th>
-              <th scope="col">Urutan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
+              <th scope="col">Urutan</th><th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
               {visibleRows.map((row) => (
@@ -233,6 +264,7 @@ export function ReferenceManagement() {
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
                   <td>{row.sortOrder}</td>
+                  <td>{row.usageCount} data</td>
                   <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     <button className="action-button secondary" disabled={busy}
@@ -241,14 +273,30 @@ export function ReferenceManagement() {
                       onClick={() => void toggle(row)} type="button">
                       {row.isActive ? "Nonaktifkan" : "Aktifkan"}
                     </button>
+                    <button
+                      aria-label={`Hapus pilihan ${row.code}`}
+                      className="action-button admin-delete-button"
+                      disabled={busy || row.usageCount > 0 || row.isProtected}
+                      onClick={() => void remove(row)}
+                      title={row.isProtected
+                        ? "Kode default sistem tidak dapat dihapus"
+                        : row.usageCount > 0
+                          ? "Pilihan sudah digunakan dalam data operasional. Nonaktifkan saja."
+                          : "Hapus pilihan secara permanen"}
+                      type="button"
+                    >
+                      <Icon name="trash" />
+                      <span>Hapus</span>
+                    </button>
                   </td>
                 </tr>
               ))}
-              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={5}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </div>
       )}
+      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Kode default sistem dilindungi; gunakan Nonaktifkan untuk pilihan yang sudah dipakai.</p>
     </section>
   );
 }
