@@ -201,7 +201,7 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!rows.length ? <tr><td className="admin-empty-state" colSpan=pilihan pada kategori ini.>Belum ada $2</td></tr> : null}
+              {!rows.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada pilihan pada kategori ini.</td></tr> : null}
             </tbody>
           </table>
         </div>
