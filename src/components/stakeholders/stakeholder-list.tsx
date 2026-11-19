@@ -19,6 +19,15 @@ import type {
 type SectorResponse = { data: Array<{ id: string; code: string; name: string }> };
 
 const pageSize = 20;
+const selectableColumns = [
+  { id: "sector", label: "Sektor" },
+  { id: "pic", label: "PIC" },
+  { id: "whitelist", label: "Aset Whitelist" },
+  { id: "submitted", label: "Pengajuan" },
+  { id: "implemented", label: "Mulai implementasi" },
+  { id: "status", label: "Status" },
+] as const;
+type SelectableColumn = (typeof selectableColumns)[number]["id"];
 const statusLabels: Record<StakeholderStatusFilter, string> = {
   active: "Aktif",
   expired: "Kadaluwarsa",
@@ -72,6 +81,17 @@ export function StakeholderList({
   const [includeArchived, setIncludeArchived] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState("");
+  const [visibleColumns, setVisibleColumns] = useState<ReadonlySet<SelectableColumn>>(
+    () => new Set(selectableColumns.map(({ id }) => id)),
+  );
+  const toggleColumn = (id: SelectableColumn) => {
+    setVisibleColumns((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -304,6 +324,29 @@ export function StakeholderList({
           </label>
         ) : null}
         {hasFilters ? <button className="action-button secondary" onClick={resetFilters} type="button">Reset filter</button> : null}
+        <details className="stakeholder-column-chooser">
+          <summary>Kolom</summary>
+          <div aria-label="Pilih kolom tabel stakeholder" className="stakeholder-column-options" role="group">
+            <p>Nomor, Stakeholder, dan Aksi selalu ditampilkan.</p>
+            {selectableColumns.map(({ id, label }) => (
+              <label key={id}>
+                <input
+                  checked={visibleColumns.has(id)}
+                  onChange={() => toggleColumn(id)}
+                  type="checkbox"
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+            <button
+              className="tiny-button"
+              onClick={() => setVisibleColumns(new Set(selectableColumns.map(({ id }) => id)))}
+              type="button"
+            >
+              Tampilkan semua
+            </button>
+          </div>
+        </details>
       </section>
 
       {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
@@ -331,16 +374,20 @@ export function StakeholderList({
                   <th aria-sort={sort === "name" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
                     <button className="table-sort" onClick={() => setSortField("name")} type="button">Stakeholder</button>
                   </th>
-                  <th scope="col">Sektor</th>
-                  <th scope="col">PIC</th>
-                  <th scope="col">Aset Whitelist</th>
-                  <th aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
-                    <button className="table-sort" onClick={() => setSortField("created_at")} type="button">Pengajuan</button>
-                  </th>
-                  <th scope="col">Mulai implementasi</th>
-                  <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
-                    <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
-                  </th>
+                  {visibleColumns.has("sector") ? <th scope="col">Sektor</th> : null}
+                  {visibleColumns.has("pic") ? <th scope="col">PIC</th> : null}
+                  {visibleColumns.has("whitelist") ? <th scope="col">Aset Whitelist</th> : null}
+                  {visibleColumns.has("submitted") ? (
+                    <th aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
+                      <button className="table-sort" onClick={() => setSortField("created_at")} type="button">Pengajuan</button>
+                    </th>
+                  ) : null}
+                  {visibleColumns.has("implemented") ? <th scope="col">Mulai implementasi</th> : null}
+                  {visibleColumns.has("status") ? (
+                    <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
+                      <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
+                    </th>
+                  ) : null}
                   <th scope="col">Aksi</th>
                 </tr>
               </thead>
@@ -352,12 +399,12 @@ export function StakeholderList({
                       <Link href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>{stakeholder.name}</Link>
                       <small className="stakeholder-code">{stakeholder.stakeholder_code}</small>
                     </td>
-                    <td>{stakeholder.sector?.name ?? <span className="text-muted">Belum ditetapkan</span>}</td>
-                    <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td>
-                    <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td>
-                    <td>{formatDate(stakeholder.submitted_at)}</td>
-                    <td>{formatDate(stakeholder.implemented_at)}</td>
-                    <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td>
+                    {visibleColumns.has("sector") ? <td>{stakeholder.sector?.name ?? <span className="text-muted">Belum ditetapkan</span>}</td> : null}
+                    {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
+                    {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
+                    {visibleColumns.has("submitted") ? <td>{formatDate(stakeholder.submitted_at)}</td> : null}
+                    {visibleColumns.has("implemented") ? <td>{formatDate(stakeholder.implemented_at)}</td> : null}
+                    {visibleColumns.has("status") ? <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
                     <td>
                       <div className="stakeholder-row-actions">
                         <Link className="stakeholder-view-action" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>Lihat</Link>
