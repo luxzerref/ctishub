@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { booleanField, identifier, optionalText, reject, requiredText } from "@/modules/admin/common";
 
-export type SectorWrite = { code?: string; name?: string; description?: string | null; is_active?: boolean };
+export type SectorWrite = {
+  code?: string; expected_code?: string; confirm_code_change?: boolean;
+  name?: string; description?: string | null; is_active?: boolean;
+};
 
 export function parseSectorCreate(data: Record<string, unknown>): SectorWrite {
   const code = requiredText(data.code, 64).toUpperCase();
@@ -20,6 +23,13 @@ export function parseSectorCreate(data: Record<string, unknown>): SectorWrite {
 export function parseSectorUpdate(data: Record<string, unknown>): SectorWrite {
   if (!Object.keys(data).length) reject("EMPTY_UPDATE");
   const result: SectorWrite = {};
+  if ("code" in data) {
+    const code = requiredText(data.code, 64).toUpperCase();
+    if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)) reject("INVALID_SECTOR_CODE");
+    result.code = code;
+  }
+  if ("expected_code" in data) result.expected_code = requiredText(data.expected_code, 64);
+  if ("confirm_code_change" in data) result.confirm_code_change = booleanField(data.confirm_code_change);
   if ("name" in data) result.name = requiredText(data.name, 160);
   if ("description" in data) result.description = optionalText(data.description, 1000);
   if ("is_active" in data) result.is_active = booleanField(data.is_active);
@@ -61,8 +71,21 @@ export async function createSectorAdmin(input: SectorWrite, actorId: string) {
 export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, actorId: string) {
   const id = identifier(idInput);
   return prisma.$transaction(async (tx) => {
+    // A row lock serializes concurrent edits and deletion on this sector.
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM sectors WHERE id = ${id} FOR UPDATE
+    `;
+    if (!locked.length) reject("SECTOR_NOT_FOUND", 404);
     const existing = await tx.sector.findUnique({ where: { id } });
     if (!existing) reject("SECTOR_NOT_FOUND", 404);
+
+    const rename = input.code !== undefined && input.code !== existing.code;
+    if (rename) {
+      if (input.expected_code !== existing.code) reject("SECTOR_CODE_CHANGED", 409);
+      if (!input.confirm_code_change) reject("CODE_CHANGE_CONFIRMATION_REQUIRED");
+      const duplicate = await tx.sector.findUnique({ where: { code: input.code! }, select: { id: true } });
+      if (duplicate && duplicate.id !== id) reject("SECTOR_CODE_EXISTS", 409);
+    }
     if (input.name && input.name.toLowerCase() !== existing.name.toLowerCase()) {
       const conflict = await tx.sector.findFirst({
         where: { id: { not: id }, name: { equals: input.name, mode: "insensitive" } },
@@ -72,15 +95,19 @@ export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, ac
     }
     const updated = await tx.sector.update({
       where: { id }, data: {
+        ...(rename ? { code: input.code } : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.is_active !== undefined ? { isActive: input.is_active } : {}),
       }, select: { id: true },
     });
     await tx.auditLog.create({
-      data: { actorId, action: "administration.sector.updated", entityType: "sector", entityId: id,
-        details: { before: { name: existing.name, is_active: existing.isActive },
-          after: { name: input.name ?? existing.name, is_active: input.is_active ?? existing.isActive } } },
+      data: { actorId, action: rename ? "administration.sector.code_changed" : "administration.sector.updated",
+        entityType: "sector", entityId: id,
+        details: { before: { code: existing.code, name: existing.name, is_active: existing.isActive },
+          after: { code: rename ? input.code : existing.code,
+            name: input.name ?? existing.name, is_active: input.is_active ?? existing.isActive },
+          reference_relation: "stakeholder.sectorId -> sector.id (stable)" } },
     });
     return updated.id;
   });
