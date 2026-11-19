@@ -66,9 +66,11 @@ describe("approved standalone JUSTCTIS HUB v1.0 login", () => {
 
   it("does not render any workspace navigation on /login", () => {
     vi.mocked(usePathname).mockReturnValue("/login");
-    const html = renderToStaticMarkup(createElement(AppShell, {
-      children: createElement("div", null, "login content"),
-    }));
+    const html = renderToStaticMarkup(createElement(
+      AppShell,
+      null,
+      createElement("div", null, "login content"),
+    ));
     expect(html).toContain('class="login-route-main"');
     expect(html).toContain("login content");
     expect(html).not.toContain('class="app-shell"');
