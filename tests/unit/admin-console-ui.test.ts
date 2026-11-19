@@ -12,6 +12,7 @@ const restricted: AdminProps = {
   canUsers: false,
   canRoles: false,
   canAudit: false,
+  canHermesLink: false,
   canImportStakeholders: false,
   canImportActivities: false,
   canImportVmAssets: false,
@@ -22,16 +23,36 @@ function renderAdmin(overrides: Partial<AdminProps> = {}) {
 }
 
 describe("JUSTCTIS Administration UI permission smoke checks", () => {
-  it("renders page identity and only Integrasi for a user without management permissions", () => {
+  it("renders page identity without unauthorized management or Hermes links", () => {
     const html = renderAdmin();
     expect(html).toContain("CTIS / ADMINISTRATION");
     expect(html).toContain("<h1>Administrasi</h1>");
     expect(html).toContain('aria-label="Menu administrasi"');
-    expect(html).toContain("Integrasi Hermes");
+    expect(html).toContain("Tidak ada submenu Administrasi");
     for (const name of [
       "Master Data", "Role &amp; Permission", "Audit Log", "Migrasi Excel",
-      "Manajemen Pengguna", "Master Data — Sektor",
+      "Manajemen Pengguna", "Master Data — Sektor", "Integrasi Hermes",
+      "Buka Hermes Telegram",
     ]) expect(html).not.toContain(name);
+  });
+
+  it("shows only Audit Log for QA Auditor without the Hermes link", () => {
+    const html = renderAdmin({ canAudit: true });
+    expect(html).toContain("Audit Log");
+    expect(html).toContain("Audit Administrasi");
+    expect(html).not.toContain("Integrasi Hermes");
+    expect(html).not.toContain("Buka Hermes Telegram");
+    expect(html).not.toContain("Tambah Sektor");
+    expect(html).not.toContain("Tambah Pengguna");
+    expect(html).not.toContain("Tambah Role");
+  });
+
+  it("shows Hermes tab only to users with integrations:hermes:link", () => {
+    const html = renderAdmin({ canHermesLink: true });
+    expect(html).toContain("Integrasi Hermes");
+    expect(html).toContain("Buka Hermes Telegram");
+    expect(html).not.toContain("Audit Administrasi");
+    expect(html).not.toContain("Master Data — Sektor");
   });
 
   it("shows permitted sections and focused Master Data subtabs for an authorized admin", () => {
@@ -40,6 +61,7 @@ describe("JUSTCTIS Administration UI permission smoke checks", () => {
       canUsers: true,
       canRoles: true,
       canAudit: true,
+      canHermesLink: true,
       canImportStakeholders: true,
       canImportActivities: true,
       canImportVmAssets: true,

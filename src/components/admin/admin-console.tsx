@@ -66,11 +66,11 @@ function AuditManagement() {
 }
 
 export function AdminConsole({
-  currentUserId, canMasterData, canUsers, canRoles, canAudit,
+  currentUserId, canMasterData, canUsers, canRoles, canAudit, canHermesLink,
   canImportStakeholders, canImportActivities, canImportVmAssets,
 }: {
   currentUserId: string; canMasterData: boolean; canUsers: boolean;
-  canRoles: boolean; canAudit: boolean;
+  canRoles: boolean; canAudit: boolean; canHermesLink: boolean;
   canImportStakeholders: boolean; canImportActivities: boolean; canImportVmAssets: boolean;
 }) {
   const available: Array<{ id: Section; name: string; description: string }> = [
@@ -81,9 +81,9 @@ export function AdminConsole({
     ...(canImportStakeholders || canImportActivities || canImportVmAssets ? [{
       id: "imports" as const, name: "Migrasi Excel", description: "Template, preview dan impor",
     }] : []),
-    { id: "integrations" as const, name: "Integrasi", description: "Hermes Telegram" },
+    ...(canHermesLink ? [{ id: "integrations" as const, name: "Integrasi", description: "Hermes Telegram" }] : []),
   ];
-  const [section, setSection] = useState<Section>(available[0]?.id ?? "integrations");
+  const [section, setSection] = useState<Section>(available[0]?.id ?? "audit");
   const [masterSection, setMasterSection] = useState<"sectors" | "references">("sectors");
 
   return (
@@ -108,6 +108,7 @@ export function AdminConsole({
           </button>
         ))}
       </nav>
+      {!available.length ? <p className="admin-hint" role="status">Tidak ada submenu Administrasi yang tersedia untuk akun ini.</p> : null}
       {section === "sectors" && canMasterData ? (
         <div className="admin-master-workspace">
           <div aria-label="Kelompok Master Data" className="admin-master-switch" role="group">
@@ -142,7 +143,7 @@ export function AdminConsole({
           canVmAssets={canImportVmAssets}
         />
       ) : null}
-      {section === "integrations" ? (
+      {section === "integrations" && canHermesLink ? (
         <section className="panel admin-panel">
           <div className="panel-head">
             <div>
