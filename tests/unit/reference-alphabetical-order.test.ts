@@ -63,7 +63,8 @@ describe("automatic A-Z reference choice ordering", () => {
     expect(source).not.toContain("Urutan");
     expect(source).not.toContain('value: "order"');
     expect(source).toContain('value: "label"');
-    expect(source).toContain("Cari");
+    expect(source).toContain("search={search}");
+    expect(source).toContain("filters={adminStatusFilters}");
     expect(source).toContain("<AdminTableToolbar");
     expect(source).toContain('onClick={() => void remove(row)}');
     expect(source).toContain("Nama (A–Z)");
