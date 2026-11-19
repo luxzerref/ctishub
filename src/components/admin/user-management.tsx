@@ -161,7 +161,7 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
                   </tr>
                 );
               })}
-              {!data.users.length ? <tr><td className="admin-empty-state" colSpan=pengguna.>Belum ada $2</td></tr> : null}
+              {!data.users.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada pengguna.</td></tr> : null}
             </tbody>
           </table>
         </div>
