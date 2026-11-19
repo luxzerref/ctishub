@@ -30,6 +30,9 @@ export function ReferenceManagement() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [originalCode, setOriginalCode] = useState("");
+  const [protectedCode, setProtectedCode] = useState(false);
+  const [originalUsageCount, setOriginalUsageCount] = useState(0);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [sortOrder, setSortOrder] = useState("0");
@@ -76,6 +79,9 @@ export function ReferenceManagement() {
     setEditing(null);
     setCreating(false);
     setCode("");
+    setOriginalCode("");
+    setProtectedCode(false);
+    setOriginalUsageCount(0);
     setLabel("");
     setDescription("");
     setSortOrder("0");
@@ -85,6 +91,9 @@ export function ReferenceManagement() {
     reset();
     setEditing(row.id);
     setCode(row.code);
+    setOriginalCode(row.code);
+    setProtectedCode(row.isProtected);
+    setOriginalUsageCount(row.usageCount);
     setLabel(row.label);
     setDescription(row.description ?? "");
     setSortOrder(String(row.sortOrder));
@@ -94,6 +103,18 @@ export function ReferenceManagement() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    const renamed = Boolean(editing && code !== originalCode);
+    if (renamed) {
+      if (protectedCode) {
+        setError("Kode default 'organization' tidak boleh diubah. Nama dan urutannya tetap bisa diedit.");
+        return;
+      }
+      if (!window.confirm(
+        `Ubah kode teknis ${originalCode} menjadi ${code}?\n\n` +
+        `${originalUsageCount} data terkait akan diperbarui otomatis dalam satu transaksi.\n` +
+        "ID stakeholder, kegiatan, dan VM tetap sama; perubahan tercatat di Audit Log.",
+      )) return;
+    }
     setBusy(true);
     setError("");
     setFeedback("");
@@ -102,7 +123,10 @@ export function ReferenceManagement() {
         label, description: description || null, sort_order: Number(sortOrder),
       };
       if (editing) {
-        await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", common);
+        await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", {
+          ...common,
+          ...(renamed ? { code, expected_code: originalCode, confirm_code_change: true } : {}),
+        });
       } else {
         await apiRequest("/api/v1/admin/reference-options", "POST", {
           ...common, code, category,
@@ -112,7 +136,16 @@ export function ReferenceManagement() {
       setFeedback("Master data berhasil disimpan. Perubahan pilihan akan tersedia pada formulir baru.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "SAVE_FAILED");
+      const errorCode = cause instanceof Error ? cause.message : "SAVE_FAILED";
+      setError(errorCode === "REFERENCE_CODE_EXISTS"
+        ? "Kode ini sudah ada pada kategori yang sama. Gunakan kode unik."
+        : errorCode === "REFERENCE_CODE_CHANGED"
+          ? "Kode sudah diubah oleh Administrator lain. Muat ulang daftar sebelum mengedit."
+          : errorCode === "REFERENCE_DEFAULT_PROTECTED"
+            ? "Kode sistem 'organization' tidak boleh diubah."
+            : errorCode === "CONCURRENT_CHANGE"
+              ? "Data sedang berubah pada proses lain. Muat ulang daftar lalu coba lagi."
+              : errorCode);
     } finally {
       setBusy(false);
     }
@@ -191,7 +224,7 @@ export function ReferenceManagement() {
             ))}
           </select>
         </label>
-        <p className="admin-hint">Kode adalah nilai teknis yang disimpan pada data; Nama adalah label yang terlihat dalam dropdown. Urutan menentukan posisi pilihan (angka lebih kecil tampil lebih dulu).</p>
+        <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label dropdown; Urutan hanya menentukan posisi tampilan.</p>
       </div>
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
@@ -200,9 +233,16 @@ export function ReferenceManagement() {
           <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna, Urutan <strong>10</strong> menentukan posisinya dalam dropdown.</p>
           <label className="field">
             Kode teknis (tersimpan di data)
-            <input disabled={Boolean(editing)} maxLength={64} onChange={(event) =>
+            <input disabled={Boolean(editing) && protectedCode} maxLength={64} onChange={(event) =>
               setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))}
               placeholder="CONTOH_KODE" required value={code} />
+            {editing ? (
+              <small className="admin-code-edit-note">
+                {protectedCode
+                  ? "Kode bawaan organization dilindungi. Kamu tetap dapat mengubah Nama, Deskripsi, dan Urutan."
+                  : `Perubahan kode akan memperbarui ${originalUsageCount} data terkait. Konfirmasi diperlukan sebelum menyimpan.`}
+              </small>
+            ) : null}
           </label>
           <label className="field">
             Nama pilihan (ditampilkan ke pengguna)
