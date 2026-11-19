@@ -43,7 +43,7 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
           />
           <div className="brand-text">
             <div className="brand-name">JUST<span>CTIS</span> HUB</div>
-            <div className="brand-build">V1.2 · CTIS INTEGRATED WORKSPACE</div>
+            <div className="brand-build">V1.0 · CTIS INTEGRATED WORKSPACE</div>
           </div>
         </div>
         <button
@@ -83,8 +83,8 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="pixel-vista" aria-label="Ilustrasi pixel cosmic CTIS">
-          <Image alt="" fill priority sizes="244px" src="/assets/sidebar-world.svg" />
+        <div className="pixel-vista" aria-label="Ilustrasi kota digital CTIS, sama seperti halaman login">
+          <Image alt="" fill priority sizes="244px" src="/assets/login-cityscape.svg" />
         </div>
         <div className="status-tile">
           <div>
