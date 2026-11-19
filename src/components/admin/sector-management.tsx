@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
+
 type Sector = {
   id: string; code: string; name: string; description: string | null; isActive: boolean;
   _count: { stakeholders: number };
@@ -18,6 +20,9 @@ async function apiRequest<T>(url: string, method = "GET", body?: unknown): Promi
     }),
   });
   const result = await response.json().catch(() => null) as ApiResult<T> | null;
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT));
+  }
   if (!response.ok || !result?.data) {
     throw new Error(result?.error?.code ?? "REQUEST_FAILED");
   }
