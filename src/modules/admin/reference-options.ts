@@ -13,6 +13,8 @@ export type { ReferenceCategory };
 export type ReferenceWrite = {
   category?: ReferenceCategory;
   code?: string;
+  expected_code?: string;
+  confirm_code_change?: boolean;
   label?: string;
   description?: string | null;
   sort_order?: number;
@@ -50,7 +52,13 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
 
 export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWrite {
   if (!Object.keys(data).length) reject("EMPTY_UPDATE");
+  const code = "code" in data ? requiredText(data.code, 64).toUpperCase() : undefined;
+  if (code && !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
   return {
+    ...(code !== undefined ? { code } : {}),
+    ...("expected_code" in data ? { expected_code: requiredText(data.expected_code, 64) } : {}),
+    ...("confirm_code_change" in data
+      ? { confirm_code_change: booleanField(data.confirm_code_change) } : {}),
     ...("label" in data ? { label: requiredText(data.label, 160) } : {}),
     ...("description" in data ? { description: optionalText(data.description, 1000) } : {}),
     ...("sort_order" in data ? { sort_order: sortOrder(data.sort_order) } : {}),
@@ -75,6 +83,53 @@ async function countReferenceUsage(
       return client.vmAsset.count({ where: { operatingSystem: code } });
     case "vm_hypervisor":
       return client.vmAsset.count({ where: { hypervisor: code } });
+  }
+}
+
+/**
+ * Migrates only the operational code field; record IDs and all relations stay
+ * untouched. Archived records count too. Version increments invalidate stale
+ * row mutations and support integrations that use expectedVersion.
+ */
+async function migrateReferenceUsage(
+  tx: Prisma.TransactionClient, category: ReferenceCategory, from: string, to: string,
+): Promise<number> {
+  switch (category) {
+    case "organization_type": {
+      const result = await tx.stakeholder.updateMany({
+        where: { stakeholderType: from },
+        data: { stakeholderType: to, version: { increment: 1 } },
+      });
+      return result.count;
+    }
+    case "activity_type": {
+      const result = await tx.ctisActivity.updateMany({
+        where: { activityType: from },
+        data: { activityType: to, version: { increment: 1 } },
+      });
+      return result.count;
+    }
+    case "vm_environment": {
+      const result = await tx.vmAsset.updateMany({
+        where: { environment: from },
+        data: { environment: to, version: { increment: 1 } },
+      });
+      return result.count;
+    }
+    case "vm_operating_system": {
+      const result = await tx.vmAsset.updateMany({
+        where: { operatingSystem: from },
+        data: { operatingSystem: to, version: { increment: 1 } },
+      });
+      return result.count;
+    }
+    case "vm_hypervisor": {
+      const result = await tx.vmAsset.updateMany({
+        where: { hypervisor: from },
+        data: { hypervisor: to, version: { increment: 1 } },
+      });
+      return result.count;
+    }
   }
 }
 
@@ -156,17 +211,24 @@ export async function listActiveReferenceOptions(category: ReferenceCategory) {
 
 /** Existing values remain valid on their original records even after retirement. */
 export async function referenceCodeIsSelectable(
-  tx: Pick<Prisma.TransactionClient, "referenceOption">,
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
   category: ReferenceCategory,
   code: string,
   oldCode?: string | null,
 ): Promise<boolean> {
+  // FOR KEY SHARE blocks changes to the unique (category, code) key until the
+  // writing transaction commits. This prevents a code rename from racing
+  // against regular stakeholder/activity/VM writes validated with this helper.
+  const rows = await tx.$queryRaw<Array<{ isActive: boolean }>>`
+    SELECT "isActive" FROM reference_options
+    WHERE category = ${category} AND code = ${code}
+    FOR KEY SHARE
+  `;
+  // Preserve the ability to edit a legacy record with an unchanged retired code.
+  // Writers additionally compare the previously-read code on UPDATE, so a
+  // stale browser cannot reintroduce an old value after a bulk rename.
   if (code === oldCode) return true;
-  const option = await tx.referenceOption.findUnique({
-    where: { category_code: { category, code } },
-    select: { isActive: true },
-  });
-  return option?.isActive ?? false;
+  return rows[0]?.isActive ?? false;
 }
 
 export async function createReferenceOption(input: ReferenceWrite, actorId: string) {
@@ -200,8 +262,29 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
 export async function updateReferenceOption(idInput: unknown, input: ReferenceWrite, actorId: string) {
   const id = identifier(idInput);
   return prisma.$transaction(async (tx) => {
+    // Lock this code before touching any operational record. Normal writers
+    // take FOR KEY SHARE via referenceCodeIsSelectable and therefore finish
+    // before we migrate their codes, or validate against the new catalog.
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM reference_options WHERE id = ${id} FOR UPDATE
+    `;
+    if (!locked.length) reject("REFERENCE_NOT_FOUND", 404);
     const current = await tx.referenceOption.findUnique({ where: { id } });
     if (!current) reject("REFERENCE_NOT_FOUND", 404);
+
+    const renamed = input.code !== undefined && input.code !== current.code;
+    if (renamed) {
+      if (input.expected_code !== current.code) reject("REFERENCE_CODE_CHANGED", 409);
+      if (isProtectedReferenceOption(parseReferenceCategory(current.category), current.code)) {
+        reject("REFERENCE_DEFAULT_PROTECTED", 409);
+      }
+      if (!input.confirm_code_change) reject("CODE_CHANGE_CONFIRMATION_REQUIRED");
+      const duplicate = await tx.referenceOption.findUnique({
+        where: { category_code: { category: current.category, code: input.code! } },
+        select: { id: true },
+      });
+      if (duplicate && duplicate.id !== id) reject("REFERENCE_CODE_EXISTS", 409);
+    }
     if (input.label !== undefined && input.label.toLowerCase() !== current.label.toLowerCase()) {
       const duplicateLabel = await tx.referenceOption.findFirst({
         where: {
@@ -212,9 +295,14 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
       });
       if (duplicateLabel) reject("REFERENCE_ALREADY_EXISTS", 409);
     }
+    const migrated = renamed
+      ? await migrateReferenceUsage(tx, parseReferenceCategory(current.category), current.code, input.code!)
+      : 0;
+
     await tx.referenceOption.update({
       where: { id },
       data: {
+        ...(renamed ? { code: input.code } : {}),
         ...(input.label !== undefined ? { label: input.label } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.sort_order !== undefined ? { sortOrder: input.sort_order } : {}),
@@ -223,16 +311,22 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
     });
     await tx.auditLog.create({
       data: {
-        actorId, action: "administration.reference.updated",
+        actorId,
+        action: renamed ? "administration.reference.code_changed" : "administration.reference.updated",
         entityType: "reference_option", entityId: id,
         details: {
-          category: current.category, code: current.code,
-          before: { label: current.label, sort_order: current.sortOrder, is_active: current.isActive },
+          category: current.category,
+          before: {
+            code: current.code, label: current.label,
+            sort_order: current.sortOrder, is_active: current.isActive,
+          },
           after: {
+            code: renamed ? input.code : current.code,
             label: input.label ?? current.label,
             sort_order: input.sort_order ?? current.sortOrder,
             is_active: input.is_active ?? current.isActive,
           },
+          migrated_records: migrated,
         },
       },
     });
