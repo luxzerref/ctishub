@@ -129,6 +129,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [drawerOpen, pathname, closeDrawer]);
 
+  // Authentication has its own full-screen design. Keep the workspace
+  // chrome (sidebar, topbar and breadcrumbs) out of the unauthenticated view.
+  // All hooks remain unconditional so navigation between routes is safe.
+  if (pathname === "/login") {
+    return (
+      <main className="login-route-main" id="main-content" tabIndex={-1}>
+        {children}
+      </main>
+    );
+  }
+
   return (
     <>
       <a className="skip-link" href="#main-content" inert={modalBackgroundInert}>
