@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
 
@@ -23,6 +25,26 @@ export function RoleManagement() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [permissionIds, setPermissionIds] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("name");
+  const [direction, setDirection] = useState<AdminTableDirection>("asc");
+
+  const visibleRoles = useMemo(() => selectAdminTableRows(data.roles, {
+    search,
+    searchText: (role) => [role.code, role.name, role.description ?? ""].join(" "),
+    filter: statusFilter,
+    matchesFilter: (role, filter) => matchesAdminStatus(role.isActive, filter),
+    sort, direction,
+    comparators: {
+      name: (a, b) => compareAdminText(a.name, b.name),
+      code: (a, b) => compareAdminText(a.code, b.code),
+      users: (a, b) => a._count.users - b._count.users,
+      permissions: (a, b) => a.permissions.length - b.permissions.length,
+      status: (a, b) => Number(a.isActive) - Number(b.isActive),
+    },
+  }), [data.roles, search, statusFilter, sort, direction]);
+
 
   const load = useCallback(async () => {
     try {
@@ -127,13 +149,36 @@ export function RoleManagement() {
           </div>
         </form>
       ) : null}
+      {!loading ? (
+        <AdminTableToolbar
+          title="role"
+          search={search}
+          onSearch={setSearch}
+          filter={statusFilter}
+          onFilter={setStatusFilter}
+          filters={adminStatusFilters}
+          sort={sort}
+          onSort={setSort}
+          sorts={[
+            { value: "name", label: "Nama role" },
+            { value: "code", label: "Kode role" },
+            { value: "users", label: "Jumlah pengguna" },
+            { value: "permissions", label: "Jumlah permission" },
+            { value: "status", label: "Status" },
+          ]}
+          direction={direction}
+          onDirection={setDirection}
+          total={data.roles.length}
+          visible={visibleRoles.length}
+        />
+      ) : null}
       {loading ? <p>Memuat role...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-roles">
             <thead><tr><th scope="col">Kode / Role</th><th scope="col">Pengguna</th><th scope="col">Permission</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
-              {data.roles.map((role) => (
+              {visibleRoles.map((role) => (
                 <tr key={role.id}>
                   <td><strong>{role.name}</strong><small className="admin-description">{role.code}</small></td>
                   <td>{role._count.users}</td>
@@ -151,7 +196,7 @@ export function RoleManagement() {
                   </td>
                 </tr>
               ))}
-              {!data.roles.length ? <tr><td className="admin-empty-state" colSpan={5}>Belum ada role.</td></tr> : null}
+              {!visibleRoles.length ? <tr><td className="admin-empty-state" colSpan={5}>{data.roles.length ? "Tidak ada role sesuai pencarian atau filter." : "Belum ada role."}</td></tr> : null}
             </tbody>
           </table>
         </div>
