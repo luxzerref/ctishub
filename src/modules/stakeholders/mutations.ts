@@ -303,7 +303,7 @@ export async function updateStakeholder(
       if (integration) await assertIntegrationActor(transaction, actorId, integration);
       const existing = await transaction.stakeholder.findFirst({
         where: { id, archivedAt: null },
-        select: { id: true, submittedAt: true, implementedAt: true, version: true },
+        select: { id: true, submittedAt: true, implementedAt: true, stakeholderType: true, version: true },
       });
       if (!existing) return false;
       if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
@@ -335,6 +335,7 @@ export async function updateStakeholder(
         where: {
           id,
           archivedAt: null,
+          ...(input.stakeholderType !== undefined ? { stakeholderType: existing.stakeholderType } : {}),
           ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
         },
         data: { ...data, version: { increment: 1 } },
