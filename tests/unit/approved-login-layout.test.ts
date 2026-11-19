@@ -58,7 +58,7 @@ describe("approved standalone JUSTCTIS HUB v1.0 login", () => {
     expect(html).toContain('name="email"');
     expect(html).toContain('name="password"');
     expect(html).toContain('type="password"');
-    expect(html).toContain('autocomplete="username"');
+    expect(html).toContain('autoComplete="username"');
     expect(html).toContain("Tampilkan kata sandi");
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('type="submit"');
