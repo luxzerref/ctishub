@@ -282,12 +282,13 @@ export function ReferenceManagement() {
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-reference">
             <thead><tr>
-              <th scope="col">Kode</th><th scope="col">Nama</th>
+              <th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Nama</th>
               <th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
-              {visibleRows.map((row) => (
+              {visibleRows.map((row, index) => (
                 <tr key={row.id}>
+                  <td className="admin-row-number">{index + 1}</td>
                   <td><code>{row.code}</code></td>
                   <td><strong>{row.label}</strong>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
@@ -319,7 +320,7 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={5}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </div>
