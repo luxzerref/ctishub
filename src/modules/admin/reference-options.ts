@@ -189,7 +189,8 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
       id: true, category: true, code: true, label: true, description: true,
       sortOrder: true, isActive: true,
     },
-    orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+    // User-facing choices are alphabetical; legacy sortOrder is no longer used.
+    orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
   const usage = await listReferenceUsageCounts(category, options.map((row) => row.code));
@@ -204,7 +205,7 @@ export async function listActiveReferenceOptions(category: ReferenceCategory) {
   return prisma.referenceOption.findMany({
     where: { category, isActive: true },
     select: { code: true, label: true },
-    orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+    orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
 }
