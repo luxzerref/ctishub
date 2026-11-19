@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = readFileSync(resolve("src/components/stakeholders/stakeholder-list.tsx"), "utf8");
+
+describe("Stakeholder table visible columns", () => {
+  it("provides accessible column selection while keeping identifier and actions visible", () => {
+    expect(source).toContain('<details className="stakeholder-column-chooser">');
+    expect(source).toContain('aria-label="Pilih kolom tabel stakeholder"');
+    expect(source).toContain("checked={visibleColumns.has(id)}");
+    expect(source).toContain("toggleColumn(id)");
+    for (const label of ["sector", "pic", "whitelist", "submitted", "implemented", "status"]) {
+      expect(source).toContain(`id: "${label}"`);
+      expect(source).toContain(`visibleColumns.has("${label}")`);
+    }
+    expect(source).toContain('scope="col">#</th>');
+    expect(source).toContain("{(page - 1) * pageSize + index + 1}");
+    expect(source).toContain("stakeholder.stakeholder_code");
+    expect(source).toContain('scope="col">Aksi</th>');
+    expect(source).toContain("Tampilkan semua");
+  });
+
+  it("does not use hidden columns for authorization or change the server query", () => {
+    expect(source).toContain("stakeholder.ip_access_restricted");
+    expect(source).toContain("Memerlukan permission stakeholder-ip:read");
+    expect(source).toContain('query.set("sector_id", sectorId)');
+    expect(source).toContain('query.set("stakeholder_status", status)');
+    expect(source).toContain('query.set("nda_status", ndaStatus)');
+  });
+});
