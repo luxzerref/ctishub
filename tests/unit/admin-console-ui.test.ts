@@ -34,7 +34,7 @@ describe("JUSTCTIS Administration UI permission smoke checks", () => {
     ]) expect(html).not.toContain(name);
   });
 
-  it("shows all permitted navigation sections and the two master-data panels for an authorized admin", () => {
+  it("shows permitted sections and focused Master Data subtabs for an authorized admin", () => {
     const html = renderAdmin({
       canMasterData: true,
       canUsers: true,
@@ -46,11 +46,16 @@ describe("JUSTCTIS Administration UI permission smoke checks", () => {
     });
     for (const item of ["Master Data", "Pengguna", "Role &amp; Permission",
       "Audit Log", "Migrasi Excel", "Integrasi"]) expect(html).toContain(item);
+    expect(html).toContain('aria-label="Kelompok Master Data"');
+    expect(html).toContain("Sektor");
+    expect(html).toContain("Pilihan Formulir");
     expect(html).toContain("Master Data — Sektor");
-    expect(html).toContain("Master Data — Pilihan Formulir");
     expect(html).toContain("Tambah Sektor");
-    expect(html).toContain("Tambah Pilihan");
     expect(html).toContain("Memuat sektor");
+    // Reference options load only when their subtab is selected; avoid two
+    // large tables and unnecessary API requests on initial page load.
+    expect(html).not.toContain("Master Data — Pilihan Formulir");
+    expect(html).not.toContain("Tambah Pilihan");
   });
 
   it("renders a users-only management view without exposing role editor or master data controls", () => {

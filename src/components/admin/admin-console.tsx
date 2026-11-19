@@ -41,8 +41,8 @@ function AuditManagement() {
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {loading ? <p>Memuat audit...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-audit">
             <thead><tr><th scope="col">Waktu (WIB)</th><th scope="col">Aktor</th>
               <th scope="col">Tindakan</th><th scope="col">Entitas</th></tr></thead>
             <tbody>
@@ -56,7 +56,7 @@ function AuditManagement() {
                   <td>{entry.entityType}</td>
                 </tr>
               ))}
-              {!records.length ? <tr><td colSpan={4}>Belum ada catatan administrasi.</td></tr> : null}
+              {!records.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada catatan administrasi.</td></tr> : null}
             </tbody>
           </table>
         </div>
@@ -84,6 +84,7 @@ export function AdminConsole({
     { id: "integrations" as const, name: "Integrasi", description: "Hermes Telegram" },
   ];
   const [section, setSection] = useState<Section>(available[0]?.id ?? "integrations");
+  const [masterSection, setMasterSection] = useState<"sectors" | "references">("sectors");
 
   return (
     <div className="admin-console">
@@ -108,10 +109,28 @@ export function AdminConsole({
         ))}
       </nav>
       {section === "sectors" && canMasterData ? (
-        <>
-          <SectorManagement />
-          <ReferenceManagement />
-        </>
+        <div className="admin-master-workspace">
+          <div aria-label="Kelompok Master Data" className="admin-master-switch" role="group">
+            <span>Pilih kelompok</span>
+            <button
+              aria-pressed={masterSection === "sectors"}
+              className={masterSection === "sectors" ? "admin-master-tab active" : "admin-master-tab"}
+              onClick={() => setMasterSection("sectors")}
+              type="button"
+            >
+              Sektor
+            </button>
+            <button
+              aria-pressed={masterSection === "references"}
+              className={masterSection === "references" ? "admin-master-tab active" : "admin-master-tab"}
+              onClick={() => setMasterSection("references")}
+              type="button"
+            >
+              Pilihan Formulir
+            </button>
+          </div>
+          {masterSection === "sectors" ? <SectorManagement /> : <ReferenceManagement />}
+        </div>
       ) : null}
       {section === "users" && canUsers ? <UserManagement currentUserId={currentUserId} /> : null}
       {section === "roles" && canRoles ? <RoleManagement /> : null}

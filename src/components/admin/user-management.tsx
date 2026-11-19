@@ -135,8 +135,8 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
         </form>
       ) : null}
       {loading ? <p>Memuat pengguna...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-users">
             <thead><tr><th scope="col">Pengguna</th><th scope="col">Role</th><th scope="col">Status</th>
               <th scope="col">Tindakan</th></tr></thead>
             <tbody>
@@ -147,7 +147,7 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
                   <tr key={user.id}>
                     <td><strong>{user.fullName}</strong><small className="admin-description">{user.email}</small></td>
                     <td>{user.roles.length ? user.roles.map((item) => item.role.name).join(", ") : "Tanpa role"}</td>
-                    <td>{user.isActive ? "Aktif" : "Nonaktif"}</td>
+                    <td><span className={user.isActive ? "admin-status admin-status-active" : "admin-status"}>{user.isActive ? "Aktif" : "Nonaktif"}</span></td>
                     <td className="admin-actions">
                       {protectedUser ? <span>{user.id === currentUserId ? "Akun sendiri" : "Akun sistem"}</span> : (
                         <>
@@ -161,7 +161,7 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
                   </tr>
                 );
               })}
-              {!data.users.length ? <tr><td colSpan={4}>Belum ada pengguna.</td></tr> : null}
+              {!data.users.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada pengguna.</td></tr> : null}
             </tbody>
           </table>
         </div>
