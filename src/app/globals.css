@@ -1128,3 +1128,49 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   .admin-reference-filter .admin-hint{flex:1 1 100%;}
   .admin-edit-form{grid-template-columns:minmax(0,1fr);margin:12px;}
 }
+
+/* Lock the whole workspace when a sessionVersion change revokes access.
+   The native modal dialog makes the rest of the document inert automatically. */
+.session-lock-dialog{
+  position:fixed;inset:0;margin:auto;width:min(450px,calc(100vw - 32px));
+  max-height:min(90vh,620px);overflow-y:auto;padding:30px;
+  border:1px solid var(--edge);border-radius:16px;
+  background:var(--panel);color:var(--ink);
+  box-shadow:0 28px 90px rgba(0,0,0,.38);text-align:center;
+}
+.session-lock-dialog::backdrop{
+  background:rgba(8,10,28,.84);
+  backdrop-filter:blur(9px);
+}
+.session-lock-symbol{
+  margin:0 auto 16px;width:60px;height:60px;border-radius:16px;
+  display:grid;place-items:center;border:1px solid var(--edge);
+  color:var(--menu-accent);background:var(--menu-tint);
+}
+.session-lock-symbol .ui-icon{width:28px;height:28px;}
+.session-lock-eyebrow{
+  font:700 10px var(--mono);letter-spacing:.11em;color:var(--menu-accent);
+}
+.session-lock-dialog h2{
+  font:700 23px/1.25 var(--tech);letter-spacing:.02em;margin:11px 0;
+}
+.session-lock-dialog>p{
+  color:var(--secondary);font:12px/1.7 var(--sans);margin:0 auto 20px;
+  max-width:360px;
+}
+.session-lock-dialog .session-lock-action{
+  width:100%;max-width:300px;min-height:42px;font-size:12px;
+}
+.session-lock-dialog .session-lock-note{
+  margin:14px 0 0;font:10px/1.5 var(--sans);color:var(--muted);
+}
+.session-login-notice{
+  max-width:480px;margin:14px auto 0;padding:12px 16px;
+  border:1px solid var(--menu-accent);border-radius:9px;
+  background:var(--menu-tint);color:var(--ink);
+  font:12px/1.6 var(--sans);
+}
+@media(max-width:560px){
+  .session-lock-dialog{padding:24px 19px;}
+  .session-lock-dialog h2{font-size:21px;}
+}
