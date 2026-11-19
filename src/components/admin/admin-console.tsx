@@ -56,7 +56,7 @@ function AuditManagement() {
                   <td>{entry.entityType}</td>
                 </tr>
               ))}
-              {!records.length ? <tr><td className="admin-empty-state" colSpan=catatan administrasi.>Belum ada $2</td></tr> : null}
+              {!records.length ? <tr><td className="admin-empty-state" colSpan={4}>Belum ada catatan administrasi.</td></tr> : null}
             </tbody>
           </table>
         </div>
