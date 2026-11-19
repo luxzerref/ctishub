@@ -128,8 +128,8 @@ export function RoleManagement() {
         </form>
       ) : null}
       {loading ? <p>Memuat role...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-roles">
             <thead><tr><th scope="col">Kode / Role</th><th scope="col">Pengguna</th><th scope="col">Permission</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
@@ -138,7 +138,7 @@ export function RoleManagement() {
                   <td><strong>{role.name}</strong><small className="admin-description">{role.code}</small></td>
                   <td>{role._count.users}</td>
                   <td>{role.permissions.length}</td>
-                  <td>{role.isActive ? "Aktif" : "Nonaktif"}</td>
+                  <td><span className={role.isActive ? "admin-status admin-status-active" : "admin-status"}>{role.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     {role.code.startsWith("system:") ? <span>Role sistem (terkunci)</span> : (
                       <>
@@ -151,7 +151,7 @@ export function RoleManagement() {
                   </td>
                 </tr>
               ))}
-              {!data.roles.length ? <tr><td colSpan={5}>Belum ada role.</td></tr> : null}
+              {!data.roles.length ? <tr><td className="admin-empty-state" colSpan=role.>Belum ada $2</td></tr> : null}
             </tbody>
           </table>
         </div>
