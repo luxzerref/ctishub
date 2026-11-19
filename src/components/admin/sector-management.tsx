@@ -138,8 +138,8 @@ export function SectorManagement() {
         </form>
       ) : null}
       {loading ? <p>Memuat sektor...</p> : (
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className="table-wrap admin-table-wrap">
+          <table className="data-table admin-table admin-table-sector">
             <thead><tr><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
@@ -148,7 +148,7 @@ export function SectorManagement() {
                   <td><code>{sector.code}</code></td>
                   <td><strong>{sector.name}</strong><small className="admin-description">{sector.description}</small></td>
                   <td>{sector._count.stakeholders} stakeholder</td>
-                  <td>{sector.isActive ? "Aktif" : "Nonaktif"}</td>
+                  <td><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     <button className="action-button secondary" disabled={saving} onClick={() => edit(sector)} type="button">Edit</button>
                     <button className="action-button secondary" disabled={saving} onClick={() => void toggle(sector)} type="button">
@@ -157,7 +157,7 @@ export function SectorManagement() {
                   </td>
                 </tr>
               ))}
-              {!sectors.length ? <tr><td colSpan={5}>Belum ada sektor terdaftar.</td></tr> : null}
+              {!sectors.length ? <tr><td className="admin-empty-state" colSpan=sektor terdaftar.>Belum ada $2</td></tr> : null}
             </tbody>
           </table>
         </div>
