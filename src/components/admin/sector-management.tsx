@@ -231,11 +231,12 @@ export function SectorManagement() {
       {loading ? <p>Memuat sektor...</p> : (
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-sector">
-            <thead><tr><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
+            <thead><tr><th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
-              {visibleSectors.map((sector) => (
+              {visibleSectors.map((sector, index) => (
                 <tr key={sector.id}>
+                  <td className="admin-row-number">{index + 1}</td>
                   <td><code>{sector.code}</code></td>
                   <td><strong>{sector.name}</strong><small className="admin-description">{sector.description}</small></td>
                   <td>{sector._count.stakeholders} stakeholder</td>
@@ -261,7 +262,7 @@ export function SectorManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={5}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
+              {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={6}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
             </tbody>
           </table>
         </div>

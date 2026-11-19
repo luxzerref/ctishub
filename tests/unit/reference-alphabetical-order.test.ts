@@ -68,6 +68,6 @@ describe("automatic A-Z reference choice ordering", () => {
     expect(source).toContain("<AdminTableToolbar");
     expect(source).toContain('onClick={() => void remove(row)}');
     expect(source).toContain("Nama (A–Z)");
-    expect(source).toContain("colSpan={5}");
+    expect(source).toContain("colSpan={6}");
   });
 });
