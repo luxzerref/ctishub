@@ -18,7 +18,7 @@ describe("Stakeholder directory polish without fabricated data", () => {
   });
 
   it("derives sector distribution and pagination from API response", () => {
-    expect(list).toContain("result.summary.sectors.reduce(");
+    expect(list).toContain("result?.summary.sectors.reduce(");
     expect(list).toContain("(sector.count / sectorTotal) * 100");
     expect(list).toContain('className="stakeholder-sector-stack"');
     expect(list).toContain('className="stakeholder-sector-legend"');
