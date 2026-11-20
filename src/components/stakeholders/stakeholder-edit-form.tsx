@@ -28,34 +28,51 @@ export function StakeholderEditForm({
   onCancel: () => void;
   onUpdated: () => void;
 }) {
-  const [sectors, setSectors] = useState<StakeholderFormSector[]>([]);
+  const currentSectorId = stakeholder.sector_id ?? stakeholder.sector?.id ?? "";
+  const [selectedSectorId, setSelectedSectorId] = useState(currentSectorId);
+  const [sectors, setSectors] = useState<StakeholderFormSector[]>(
+    stakeholder.sector && currentSectorId
+      ? [{ id: currentSectorId, name: stakeholder.sector.name }]
+      : [],
+  );
+  const [sectorsLoading, setSectorsLoading] = useState(true);
   const [sectorLoadError, setSectorLoadError] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setSelectedSectorId(currentSectorId);
+  }, [currentSectorId]);
+
+  useEffect(() => {
     const controller = new AbortController();
+    setSectorsLoading(true);
+    setSectorLoadError(false);
     fetch("/api/v1/stakeholders/sectors", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Sector request failed.");
         const result = await response.json() as { data: StakeholderFormSector[] };
         if (!controller.signal.aborted) {
           const choices = [...result.data];
-          if (stakeholder.sector_id && stakeholder.sector &&
-              !choices.some((item) => item.id === stakeholder.sector_id)) {
+          if (currentSectorId && stakeholder.sector &&
+              !choices.some((item) => item.id === currentSectorId)) {
             choices.push({
-              id: stakeholder.sector_id,
+              id: currentSectorId,
               name: stakeholder.sector.name + " (nonaktif)",
             });
           }
           setSectors(choices);
+          setSectorsLoading(false);
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setSectorLoadError(true);
+        if (!controller.signal.aborted) {
+          setSectorLoadError(true);
+          setSectorsLoading(false);
+        }
       });
     return () => controller.abort();
-  }, [stakeholder.sector, stakeholder.sector_id]);
+  }, [currentSectorId, stakeholder.sector?.id, stakeholder.sector?.name]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,8 +128,13 @@ export function StakeholderEditForm({
         </label>
         <label className="field">
           Sektor
-          <select defaultValue={stakeholder.sector_id ?? ""} name="sector_id">
-            <option value="">Belum ditetapkan</option>
+          <select
+            disabled={sectorsLoading || sectorLoadError}
+            name="sector_id"
+            onChange={(event) => setSelectedSectorId(event.target.value)}
+            value={selectedSectorId}
+          >
+            <option value="">{sectorsLoading ? "Memuat sektor…" : "Belum ditetapkan"}</option>
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
         </label>
@@ -136,7 +158,7 @@ export function StakeholderEditForm({
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
           <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
-          <button className="action-button" disabled={saving || sectorLoadError} type="submit">{saving ? "Menyimpan…" : "Simpan perubahan"}</button>
+          <button className="action-button" disabled={saving || sectorsLoading || sectorLoadError} type="submit">{saving ? "Menyimpan…" : "Simpan perubahan"}</button>
         </div>
       </form>
     </section>

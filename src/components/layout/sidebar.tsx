@@ -93,7 +93,6 @@ export function Sidebar({ collapsed, drawerOpen, isMobile, onClose, onToggleColl
               >
                 <Icon name={icon} />
                 <span className="nav-text">{label}</span>
-                {href === "/dashboard" ? <span className="nav-hotkey">01</span> : null}
               </Link>
             ))}
           </Fragment>
