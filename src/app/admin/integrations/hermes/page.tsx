@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { HermesAccountLinks } from "@/components/integrations/hermes-account-links";
+import { SectionHero } from "@/components/layout/section-hero";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
 export default async function HermesIntegrationPage() {
@@ -16,9 +17,11 @@ export default async function HermesIntegrationPage() {
 
   return (
     <>
-      <header className="section-heading">
-        <div><h1>Integrasi Hermes</h1><p>Hubungkan akun Telegram melalui challenge dan persetujuan CTIS.</p></div>
-      </header>
+      <SectionHero
+        eyebrow="CTIS INTEGRASI"
+        title="Integrasi Hermes"
+        description="Hubungkan akun Telegram melalui challenge dan persetujuan CTIS."
+      />
       <HermesAccountLinks />
     </>
   );

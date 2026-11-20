@@ -1,4 +1,5 @@
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { ActivityForm } from "@/components/activities/activity-form";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
@@ -9,13 +10,7 @@ export default async function NewActivityPage() {
   ]);
   return (
     <PermissionPage permission="activities:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / KEGIATAN</div>
-          <h1>Tambah Kegiatan</h1>
-          <p>Catat agenda operasional dan jadwal kegiatan CTIS.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS KEGIATAN" title="Tambah Kegiatan" description="Catat agenda dan jadwal kegiatan CTIS." />
       {createAuthorization.ok ? (
         <ActivityForm canReadStakeholders={stakeholderAuthorization.ok} />
       ) : (

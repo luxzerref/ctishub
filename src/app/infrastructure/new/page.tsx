@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { VmAssetForm } from "@/components/infrastructure/vm-asset-form";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
@@ -9,13 +10,7 @@ export default async function NewVmAssetPage() {
 
   return (
     <PermissionPage permission="infrastructure:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / OPERATIONS / INVENTARIS VM</div>
-          <h1>Tambah VM</h1>
-          <p>Masukkan metadata aset infrastruktur.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS INFRASTRUKTUR" title="Tambah VM" description="Masukkan metadata aset infrastruktur." />
       {authorization.ok ? (
         <VmAssetForm />
       ) : (

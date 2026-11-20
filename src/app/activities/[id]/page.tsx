@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { ActivityDetail } from "@/components/activities/activity-detail";
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
 export default async function ActivityDetailPage({
@@ -23,13 +24,7 @@ export default async function ActivityDetailPage({
     ]);
   return (
     <PermissionPage permission="activities:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / WORKSPACE</div>
-          <h1>Detail Kegiatan</h1>
-          <p>Informasi agenda dan aktivitas operasional CTIS.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS KEGIATAN" title="Detail Kegiatan" description="Informasi agenda dan aktivitas operasional CTIS." />
       <ActivityDetail
         canArchive={archiveAuthorization.ok}
         canReadStakeholders={stakeholderAuthorization.ok}

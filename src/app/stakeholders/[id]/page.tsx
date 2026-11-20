@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { StakeholderDetail } from "@/components/stakeholders/stakeholder-detail";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
@@ -38,13 +39,7 @@ export default async function StakeholderDetailPage({
 
   return (
     <PermissionPage permission="stakeholders:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / STAKEHOLDER</div>
-          <h1>Detail Stakeholder</h1>
-          <p>Profil, progres, persetujuan, dan aset yang tersedia.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS STAKEHOLDER" title="Detail Stakeholder" description="Profil, progres, persetujuan, dan aset stakeholder." />
       <StakeholderDetail
         canArchive={archiveAuthorization.ok}
         canCreateIpAsset={ipCreateAuthorization.ok}

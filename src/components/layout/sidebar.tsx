@@ -104,18 +104,6 @@ export function Sidebar({ collapsed, drawerOpen, isMobile, onClose, onToggleColl
         <div className="cyber-network-panel" aria-hidden="true">
           <CyberNetworkIllustration />
         </div>
-        <div className="status-tile">
-          <div>
-            <span className="light-dot" />
-            <strong> JUSTCTIS DEMO</strong>
-          </div>
-          <div className="status-spark" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, index) => (
-              <b key={index} />
-            ))}
-          </div>
-          <span className="status-subtitle">LOCAL READY / DEMO</span>
-        </div>
       </div>
     </aside>
   );

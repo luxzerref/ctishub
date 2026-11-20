@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { SectionHero } from "@/components/layout/section-hero";
 import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboard/summary";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
@@ -130,14 +131,11 @@ export function DashboardSummary() {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-copy">
-          <div className="eyebrow"><span>{"//"}</span> CTIS DASHBOARD</div>
-          <h1>RINGKASAN CTIS</h1>
-          <p>Statistik operasional dari basis data, mengikuti izin akun.</p>
-        </div>
-        <div className="hero-slogan">DATA FIRST.<br />SCOPE RESPECTED.</div>
-      </section>
+      <SectionHero
+        eyebrow="CTIS DASHBOARD"
+        title="RINGKASAN CTIS"
+        description="Statistik operasional dari basis data, mengikuti izin akun."
+      />
 
       <section aria-label="Filter dashboard" className="dashboard-filter-bar">
         <label>

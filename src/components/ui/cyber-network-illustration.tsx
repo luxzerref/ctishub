@@ -1,6 +1,6 @@
 /**
- * Decorative, theme-aware cyber topology. Inline vector only: no static
- * cityscape image, remote assets or operational network information.
+ * Pure decorative circuit tree. No remote assets, real endpoints or sensitive
+ * network topology. Stroke colors follow the current workspace theme.
  */
 export function CyberNetworkIllustration() {
   return (
@@ -8,49 +8,52 @@ export function CyberNetworkIllustration() {
       aria-hidden="true"
       className="cyber-network-svg"
       focusable="false"
-      viewBox="0 0 260 160"
+      viewBox="0 0 260 290"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <defs>
-        <linearGradient id="ctis-network-link" x1="0%" x2="100%" y1="100%" y2="0%">
-          <stop offset="0%" stopColor="var(--purple)" stopOpacity=".7" />
-          <stop offset="100%" stopColor="var(--cyan)" stopOpacity=".85" />
-        </linearGradient>
-        <radialGradient id="ctis-network-halo">
-          <stop offset="0%" stopColor="var(--menu-accent)" stopOpacity=".22" />
-          <stop offset="100%" stopColor="var(--menu-accent)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="130" cy="82" fill="url(#ctis-network-halo)" r="81" />
-      <g fill="none" stroke="url(#ctis-network-link)" strokeOpacity=".72" strokeWidth="1.5">
-        <path d="M130 80 64 34 30 78 71 128 130 80 189 37 229 78 193 131 130 80" />
-        <path d="M64 34 129 18 189 37M30 78 22 115 71 128 127 147 193 131 234 118 229 78" />
-        <path d="M71 128 64 34M189 37 193 131M130 80 129 18M130 80 127 147" />
+      <g fill="none" stroke="var(--circuit-ink)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3.25">
+        <path d="M127 294V252L95 219V178L70 153V107" />
+        <path d="M95 204V172L47 125V83" />
+        <path d="M70 145L91 124V98" />
+        <path d="M127 252V222L150 200V146L180 115V59" />
+        <path d="M150 189L128 167V121" />
+        <path d="M180 115L205 93V57" />
+        <path d="M150 163L162 149V104" />
+        <path d="M127 269L112 253V207" />
+        <path d="M47 125L26 107V80" />
+        <path d="M180 99L167 87V45" />
       </g>
-      <g fill="var(--panel)" stroke="var(--cyan)" strokeWidth="1.5">
-        <circle cx="64" cy="34" r="6" />
-        <circle cx="30" cy="78" r="5" />
-        <circle cx="71" cy="128" r="6" />
-        <circle cx="129" cy="18" r="5" />
-        <circle cx="189" cy="37" r="6" />
-        <circle cx="229" cy="78" r="5" />
-        <circle cx="193" cy="131" r="6" />
-        <circle cx="127" cy="147" r="5" />
-        <circle cx="22" cy="115" r="3.5" />
-        <circle cx="234" cy="118" r="3.5" />
+      <g fill="none" stroke="var(--circuit-blue)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3.3">
+        <path d="M153 294V249L190 212V167L219 138V94" />
+        <path d="M190 205L211 183V151" />
+        <path d="M153 258L125 230V188L105 168V121" />
+        <path d="M125 192L147 170V115" />
+        <path d="M105 168L85 147V120" />
+        <path d="M219 138L241 115V75" />
+        <path d="M147 142L174 115V72" />
+        <path d="M190 181L170 158V133" />
+        <path d="M153 274L177 251V230" />
       </g>
-      <g fill="var(--panel2)" stroke="var(--menu-accent)" strokeWidth="2">
-        <path d="m130 52 26 14v30l-26 15-26-15V66z" />
+      <g fill="var(--circuit-surface)" stroke="var(--circuit-ink)" strokeWidth="3.2">
+        <circle cx="70" cy="107" r="5" />
+        <circle cx="47" cy="83" r="5" />
+        <circle cx="91" cy="98" r="5" />
+        <circle cx="180" cy="59" r="5" />
+        <circle cx="205" cy="57" r="5" />
+        <circle cx="162" cy="104" r="5" />
+        <circle cx="128" cy="121" r="5" />
+        <circle cx="26" cy="80" r="5" />
+        <circle cx="167" cy="45" r="5" />
       </g>
-      <g fill="none" stroke="var(--menu-accent)" strokeLinecap="round" strokeWidth="2">
-        <path d="M130 63v26m-11-13h22" />
-        <circle cx="130" cy="81" r="14" />
-      </g>
-      <g fill="var(--menu-accent)">
-        <circle cx="64" cy="34" r="2" />
-        <circle cx="189" cy="37" r="2" />
-        <circle cx="71" cy="128" r="2" />
-        <circle cx="193" cy="131" r="2" />
+      <g fill="var(--circuit-surface)" stroke="var(--circuit-blue)" strokeWidth="3.2">
+        <circle cx="219" cy="94" r="5" />
+        <circle cx="211" cy="151" r="5" />
+        <circle cx="105" cy="121" r="5" />
+        <circle cx="147" cy="115" r="5" />
+        <circle cx="85" cy="120" r="5" />
+        <circle cx="241" cy="75" r="5" />
+        <circle cx="174" cy="72" r="5" />
+        <circle cx="170" cy="133" r="5" />
       </g>
     </svg>
   );
