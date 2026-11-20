@@ -65,6 +65,7 @@ export function StakeholderEditForm({
     const payload = {
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
+      legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
       stakeholder_type: String(form.get("stakeholder_type") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
@@ -100,8 +101,14 @@ export function StakeholderEditForm({
     <section aria-labelledby="stakeholder-edit-title" className="panel stakeholder-create-panel">
       <div className="panel-head"><div><h2 id="stakeholder-edit-title">Edit stakeholder</h2><p>Perubahan dicatat pada riwayat aktivitas dan audit.</p></div></div>
       <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
-        <label className="field">Kode stakeholder<input defaultValue={stakeholder.stakeholder_code} maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required /></label>
-        <label className="field">Nama stakeholder<input defaultValue={stakeholder.name} maxLength={160} name="name" required /></label>
+        <label className="field">Kode internal
+          <input defaultValue={stakeholder.stakeholder_code} maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
+          <small className="stakeholder-internal-hint">Tidak tampil di tabel/profil; edit hanya jika perlu.</small>
+        </label>
+        <label className="field">Nama singkat / alias<input defaultValue={stakeholder.name} maxLength={160} name="name" required /></label>
+        <label className="field">Nama lengkap / resmi
+          <input defaultValue={stakeholder.legal_name ?? ""} maxLength={200} name="legal_name" placeholder="Mis. Kementerian Keuangan" />
+        </label>
         <label className="field">
           Sektor
           <select defaultValue={stakeholder.sector_id ?? ""} name="sector_id">

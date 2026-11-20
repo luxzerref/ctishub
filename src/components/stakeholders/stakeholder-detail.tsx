@@ -8,6 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
+import { useReferenceOptions } from "@/components/ui/reference-select";
+import { formatStakeholderDisplayName, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
 import {
   StakeholderCsirtForm,
   StakeholderIpAssetForm,
@@ -129,6 +131,8 @@ export function StakeholderDetail({
   canUpdateCsirt?: boolean;
 }) {
   const searchParams = useSearchParams();
+  const { options: organizationTypes, loading: organizationTypesLoading, error: organizationTypesError } =
+    useReferenceOptions("organization_type");
   const requestedTab = searchParams.get("tab");
   const activeTab: TabId = detailTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
   const [stakeholderState, setStakeholderState] = useState<ResourceState<StakeholderOverviewDto>>({
@@ -173,6 +177,7 @@ export function StakeholderDetail({
     return <EmptyState description="Data mungkin telah diarsipkan atau tidak tersedia." title="Stakeholder tidak ditemukan" />;
   }
   const stakeholder = stakeholderState.value;
+  const stakeholderTypeLabel = resolveStakeholderTypeLabel(stakeholder.stakeholder_type, organizationTypes, organizationTypesLoading, organizationTypesError);
   async function changeArchiveState(archived: boolean) {
     const confirmation = archived
       ? "Arsipkan stakeholder ini? Data tidak akan dihapus."
@@ -204,9 +209,9 @@ export function StakeholderDetail({
       <p className="stakeholder-back"><Link href="/stakeholders">← Kembali ke daftar stakeholder</Link></p>
       <section aria-labelledby="stakeholder-detail-title" className="panel stakeholder-identity">
         <div className="stakeholder-identity-copy">
-          <span className="stakeholder-summary-eyebrow">{stakeholder.stakeholder_code} · {stakeholder.sector?.name ?? "Sektor belum ditetapkan"}</span>
-          <h2 id="stakeholder-detail-title">{stakeholder.name}</h2>
-          <p>{stakeholder.description || stakeholder.legal_name || "Profil stakeholder pada direktori CTIS."}</p>
+          <span className="stakeholder-summary-eyebrow">PROFIL STAKEHOLDER · {stakeholder.sector?.name ?? "Sektor belum ditetapkan"}</span>
+          <h2 id="stakeholder-detail-title">{formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)}</h2>
+          {stakeholder.description ? <p>{stakeholder.description}</p> : null}
           {stakeholder.is_demo ? <span className="stakeholder-demo-label">DATA SINTETIS · DEMO</span> : null}
         </div>
         <div className="stakeholder-identity-actions">
@@ -258,9 +263,9 @@ export function StakeholderDetail({
           <section aria-labelledby="stakeholder-main-info-title" className="panel">
             <div className="panel-head"><div><h2 id="stakeholder-main-info-title">Informasi Utama</h2><p>Ringkasan profil stakeholder</p></div></div>
             <dl className="stakeholder-detail-grid">
-              <div><dt>Nama legal</dt><dd>{stakeholder.legal_name ?? "—"}</dd></div>
+              <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
-              <div><dt>Tipe stakeholder</dt><dd>{stakeholder.stakeholder_type ?? "—"}</dd></div>
+              <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
               <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
               <div><dt>Pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
               <div><dt>Mulai implementasi</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
@@ -294,7 +299,7 @@ export function StakeholderDetail({
                       <div><dt>Kontak</dt><dd>{stakeholder.csirt.contact_name ?? "—"}</dd></div>
                       <div><dt>Verifikasi terakhir</dt><dd>{formatDate(stakeholder.csirt.last_verified_at)}</dd></div>
                     </dl>
-                    {stakeholder.csirt.notes ? <p>{stakeholder.csirt.notes}</p> : null}
+                    {stakeholder.csirt.notes ? <p className="stakeholder-csirt-note">{stakeholder.csirt.notes}</p> : null}
                   </>
                 ) : <p className="stakeholder-empty-inline">Belum ada informasi CSIRT.</p>
               ) : <p className="stakeholder-readonly-note">Informasi CSIRT memerlukan permission stakeholder-csirt:read.</p>}
