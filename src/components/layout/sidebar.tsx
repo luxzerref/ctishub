@@ -7,16 +7,19 @@ import { usePathname } from "next/navigation";
 import type { RefObject } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { CyberNetworkIllustration } from "@/components/ui/cyber-network-illustration";
 import { getActiveNavigationHref, navigationGroups } from "@/config/navigation";
 
 type SidebarProps = {
+  collapsed: boolean;
   drawerOpen: boolean;
   isMobile: boolean;
   onClose: () => void;
+  onToggleCollapsed: () => void;
   sidebarRef: RefObject<HTMLElement | null>;
 };
 
-export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarProps) {
+export function Sidebar({ collapsed, drawerOpen, isMobile, onClose, onToggleCollapsed, sidebarRef }: SidebarProps) {
   const pathname = usePathname();
   const activeHref = getActiveNavigationHref(pathname);
 
@@ -57,16 +60,33 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
         </button>
       </div>
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" id="ctis-sidebar-menu">
+        {!isMobile ? (
+          <div className="sidebar-display-toggle">
+            <button
+              aria-controls="ctis-sidebar-menu"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
+              className="sidebar-collapse-toggle"
+              onClick={onToggleCollapsed}
+              title={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
+              type="button"
+            >
+              <Icon name="chevron-right" />
+            </button>
+          </div>
+        ) : null}
         {navigationGroups.map((group, groupIndex) => (
           <Fragment key={group.label}>
             <p className={`nav-label${groupIndex === 0 ? "" : " nav-divider"}`}>{group.label}</p>
             {group.items.map(({ href, icon, label }) => (
               <Link
                 aria-current={activeHref === href ? "page" : undefined}
+                aria-label={collapsed ? label : undefined}
                 className={`nav-item${activeHref === href ? " active" : ""}`}
                 href={href}
                 key={href}
+                title={collapsed ? label : undefined}
                 onClick={() => {
                   if (isMobile) {
                     onClose();
@@ -74,7 +94,7 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
                 }}
               >
                 <Icon name={icon} />
-                {label}
+                <span className="nav-text">{label}</span>
                 {href === "/dashboard" ? <span className="nav-hotkey">01</span> : null}
               </Link>
             ))}
@@ -83,8 +103,8 @@ export function Sidebar({ drawerOpen, isMobile, onClose, sidebarRef }: SidebarPr
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="pixel-vista" aria-label="Ilustrasi kota digital CTIS, sama seperti halaman login">
-          <Image alt="" fill priority sizes="244px" src="/assets/login-cityscape.svg" />
+        <div className="cyber-network-panel" aria-hidden="true">
+          <CyberNetworkIllustration />
         </div>
         <div className="status-tile">
           <div>
