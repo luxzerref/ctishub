@@ -54,6 +54,7 @@
     },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.4"
-    }
+    },
+    "effect": "3.22.1"
   }
 }
