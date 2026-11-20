@@ -10,6 +10,7 @@ import { RoleManagement } from "@/components/admin/role-management";
 import { SectorManagement, apiRequest } from "@/components/admin/sector-management";
 import { UserManagement } from "@/components/admin/user-management";
 import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
+import { SectionHero } from "@/components/layout/section-hero";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 type Section = "sectors" | "users" | "roles" | "audit" | "imports" | "integrations";
@@ -149,13 +150,11 @@ export function AdminConsole({
 
   return (
     <div className="admin-console">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / ADMINISTRATION</div>
-          <h1>Administrasi</h1>
-          <p>Kelola referensi data, identitas pengguna, hak akses, dan integrasi JUSTCTIS HUB.</p>
-        </div>
-      </section>
+      <SectionHero
+        eyebrow="CTIS ADMINISTRATION"
+        title="Administrasi"
+        description="Referensi data, pengguna, hak akses, dan integrasi CTIS."
+      />
       <nav aria-label="Menu administrasi" className="admin-menu">
         {available.map((item) => (
           <button

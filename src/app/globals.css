@@ -2005,3 +2005,195 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   .admin-import-center .stakeholder-import-panel>.form-actions{align-items:stretch;flex-direction:column;}
   .admin-import-center .stakeholder-import-panel>.form-actions .action-button{width:100%;}
 }
+
+/* PR-F: shared circuit-tree sidebar and full-width CTIS section hero. */
+:root[data-theme] .app-shell {
+  --hero-warm:#a76b3e;
+  --hero-dot:rgba(183,120,71,.34);
+}
+:root[data-theme="dark"] .app-shell {
+  --hero-warm:#edb08d;
+  --hero-dot:rgba(218,158,112,.29);
+}
+:root[data-theme] .app-shell .section-hero {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  position:relative;
+  isolation:isolate;
+  height:auto;
+  min-height:172px;
+  margin:0 -20px 19px;
+  padding:26px 34px;
+  overflow:hidden;
+  border-bottom:1px solid var(--line);
+  background:
+    linear-gradient(100deg,var(--panel2) 0%,var(--panel2) 42%,var(--menu-tint) 140%),
+    var(--panel2);
+}
+:root[data-theme] .app-shell .section-hero::after {
+  content:"";
+  position:absolute;
+  inset:0 0 0 38%;
+  z-index:0;
+  opacity:.7;
+  background-image:radial-gradient(var(--hero-dot) .8px,transparent 1px);
+  background-size:21px 21px;
+  mask-image:linear-gradient(90deg,transparent,black 44%,black 90%,transparent);
+  pointer-events:none;
+}
+:root[data-theme] .app-shell .section-hero .hero-copy {
+  position:relative;
+  z-index:1;
+  flex:1 1 auto;
+  min-width:0;
+  max-width:900px;
+  margin:0;
+  padding:0;
+}
+:root[data-theme] .app-shell .section-hero .eyebrow {
+  color:var(--hero-warm);
+  font:600 11px/1.4 var(--mono);
+  letter-spacing:.075em;
+  text-transform:uppercase;
+}
+:root[data-theme] .app-shell .section-hero .eyebrow span {
+  margin-right:7px;
+  color:var(--mint);
+  font-weight:800;
+}
+:root[data-theme] .app-shell .section-hero h1 {
+  max-width:100%;
+  margin:11px 0 10px;
+  color:var(--ink);
+  font:700 clamp(30px,3.1vw,46px)/1.12 var(--tech);
+  letter-spacing:.038em;
+  text-transform:uppercase;
+  text-shadow:none;
+  overflow-wrap:anywhere;
+}
+:root[data-theme] .app-shell .section-hero p {
+  max-width:700px;
+  margin:0;
+  color:var(--secondary);
+  font:400 13px/1.55 var(--sans);
+  letter-spacing:0;
+}
+:root[data-theme] .app-shell .section-hero .hero-slogan {
+  z-index:1;
+  position:relative;
+  top:auto;
+  right:auto;
+  flex:0 0 auto;
+  align-self:center;
+  margin:0 0 0 auto;
+  padding:0 2px;
+  color:var(--hero-warm);
+  font:600 11px/1.75 var(--mono);
+  letter-spacing:.12em;
+  text-shadow:none;
+}
+:root[data-theme] .app-shell .section-hero .hero-slogan::after {
+  width:31px;
+  margin-top:14px;
+  background:var(--hero-warm);
+}
+:root[data-theme] .sidebar {
+  --circuit-ink:#535a68;
+  --circuit-blue:#2875c9;
+  --circuit-surface:var(--sidebar);
+}
+:root[data-theme="dark"] .sidebar {
+  --circuit-ink:#b6bec9;
+  --circuit-blue:#73b4fb;
+}
+:root[data-theme] .sidebar-bottom {
+  flex-shrink:0;
+  min-height:0;
+  padding:20px 6px 0;
+}
+:root[data-theme] .sidebar-bottom .cyber-network-panel {
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  width:100%;
+  height:clamp(170px,26vh,288px);
+  min-height:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  overflow:hidden;
+  background:none;
+  pointer-events:none;
+}
+:root[data-theme] .sidebar-bottom .cyber-network-svg {
+  width:100%;
+  height:100%;
+  max-height:none;
+  display:block;
+}
+:root[data-theme] .sidebar-nav {
+  gap:5px;
+  padding-bottom:14px;
+}
+:root[data-theme] .nav-label {
+  margin-top:12px;
+  margin-bottom:12px;
+}
+:root[data-theme] .nav-divider {
+  margin-top:20px;
+}
+:root[data-theme] .nav-item {
+  min-height:44px;
+  border-radius:8px;
+}
+:root[data-theme] .coming-soon-panel {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:10px;
+}
+:root[data-theme] .coming-soon-panel h2 {
+  margin:0;
+  font:700 19px/1.3 var(--tech);
+  color:var(--ink);
+}
+:root[data-theme] .coming-soon-panel .coming-soon-message {
+  margin:0;
+  color:var(--secondary);
+}
+:root[data-theme] .admin-console > .section-hero {
+  width:auto;
+  margin-top:0;
+  margin-bottom:4px;
+}
+@media(max-width:1060px) {
+  :root[data-theme] .app-shell .section-hero {min-height:158px;padding:24px;}
+  :root[data-theme] .app-shell .section-hero h1 {font-size:clamp(27px,3vw,39px);}
+  :root[data-theme] .app-shell .section-hero .hero-slogan {font-size:9px;letter-spacing:.07em;}
+}
+@media(max-width:840px) {
+  :root[data-theme] .app-shell .section-hero {min-height:145px;}
+  :root[data-theme] .sidebar-bottom .cyber-network-panel {height:200px;}
+}
+@media(max-width:640px) {
+  :root[data-theme] .app-shell .section-hero {
+    min-height:142px;
+    margin-inline:-12px;
+    padding:22px 18px;
+  }
+  :root[data-theme] .app-shell .section-hero::after {inset-inline-start:28%;opacity:.4;}
+  :root[data-theme] .app-shell .section-hero h1 {
+    margin-block:9px;
+    font-size:clamp(26px,6.5vw,34px);
+    letter-spacing:.02em;
+  }
+  :root[data-theme] .app-shell .section-hero p {font-size:11px;}
+  :root[data-theme] .app-shell .section-hero .eyebrow {font-size:9px;}
+  :root[data-theme] .app-shell .section-hero .hero-slogan {display:none;}
+}
+@media(max-height:750px) and (min-width:841px) {
+  :root[data-theme] .sidebar-bottom .cyber-network-panel {height:136px;}
+}

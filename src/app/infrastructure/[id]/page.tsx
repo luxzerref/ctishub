@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { VmAssetDetail } from "@/components/infrastructure/vm-asset-detail";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
@@ -25,13 +26,7 @@ export default async function VmAssetDetailPage({ params }: { params: Promise<{ 
 
   return (
     <PermissionPage permission="infrastructure:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / OPERATIONS / INVENTARIS VM</div>
-          <h1>Detail VM</h1>
-          <p>Informasi aset dan akses Credential Vault.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS INFRASTRUKTUR" title="Detail VM" description="Informasi aset dan akses Credential Vault." />
       <VmAssetDetail
         canArchive={archiveAuthorization.ok}
         canReadCredentials={credentialReadAuthorization.ok}

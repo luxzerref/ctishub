@@ -14,7 +14,9 @@ describe("workspace cyber network illustration", () => {
     expect(art).toContain("<svg");
     expect(art).toContain('aria-hidden="true"');
     expect(art).toContain("<circle");
-    expect(art).toContain('stroke="url(#ctis-network-link)"');
+    expect(art).toContain('stroke="var(--circuit-blue)"');
+    expect(art).toContain('stroke="var(--circuit-ink)"');
+    expect(sidebar).not.toContain('className="status-tile"');
     expect(login).toContain("login-hero-cityscape");
     expect(css).toContain('background-image:url("/assets/login-cityscape.svg")');
     expect(css).toContain(".cyber-network-panel");

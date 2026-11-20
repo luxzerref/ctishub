@@ -1,4 +1,5 @@
 import { PermissionPage } from "@/components/auth/permission-page";
+import { SectionHero } from "@/components/layout/section-hero";
 import { VmInventory } from "@/components/infrastructure/vm-inventory";
 import { requireServerPermission } from "@/modules/auth/authorization";
 
@@ -11,13 +12,7 @@ export default async function InfrastructurePage() {
 
   return (
     <PermissionPage permission="infrastructure:read">
-      <section className="section-heading">
-        <div>
-          <div className="crumb">CTIS / OPERATIONS</div>
-          <h1>Inventaris Infrastruktur</h1>
-          <p>Daftar aset VM berdasarkan inventaris tersimpan.</p>
-        </div>
-      </section>
+      <SectionHero eyebrow="CTIS INFRASTRUKTUR" title="Inventaris Infrastruktur" description="Daftar aset virtual machine dan infrastruktur tersimpan." />
       <VmInventory
         canArchive={archiveAuthorization.ok}
         canCreate={createAuthorization.ok}
