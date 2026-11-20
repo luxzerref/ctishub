@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { ReferenceSelect } from "@/components/ui/reference-select";
+import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
 
@@ -23,7 +24,7 @@ export function StakeholderCreateForm({
 }: {
   sectors: StakeholderFormSector[];
   onCancel: () => void;
-  onCreated: () => void;
+  onCreated: (created: CreatedStakeholderNotice) => void;
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,7 +57,13 @@ export function StakeholderCreateForm({
             : "Stakeholder belum berhasil disimpan. Periksa isian dan coba lagi.");
         return;
       }
-      onCreated();
+      // A 201 response means the record was saved even if JSON cannot be decoded.
+      // Never resubmit a successful mutation solely because the profile ID is unavailable.
+      const responseBody: unknown = await response.json().catch(() => null);
+      onCreated({
+        id: readCreatedStakeholderId(responseBody),
+        name: payload.name.trim(),
+      });
     } catch {
       setError("Layanan tidak dapat dijangkau. Coba kembali.");
     } finally {
