@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
+import { Icon, type IconName } from "@/components/ui/icon";
 
 type Kind = "activities" | "vm-assets";
 type Module = "stakeholders" | Kind;
@@ -109,11 +110,14 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
           <p>Impor massal CSV/XLSX, maksimal 500 baris dan 2 MB. Semua baris wajib valid sebelum impor.</p>
         </div>
       </div>
-      <p className="admin-hint">
-        {isActivity
-          ? "Gunakan source_code unik, waktu lokal WIB (YYYY-MM-DD HH:mm), dan kode stakeholder terdaftar. Pisahkan beberapa stakeholder dengan titik koma."
-          : "Gunakan asset_code unik serta kode Master Data untuk OS, hypervisor, dan lingkungan. Jangan unggah password, token, atau private key."}
-      </p>
+      <details className="admin-import-help">
+        <summary><Icon name="file" /> Petunjuk kolom & batasan</summary>
+        <p>
+          {isActivity
+            ? "Gunakan source_code unik, waktu WIB YYYY-MM-DD HH:mm, dan kode stakeholder terdaftar; pisahkan beberapa kode dengan titik koma."
+            : "Gunakan asset_code unik serta referensi Master Data OS, hypervisor, dan lingkungan. Jangan mengunggah kredensial atau secret."}
+        </p>
+      </details>
       <div className="stakeholder-import-templates">
         <a className="action-button secondary" href={url + "?format=xlsx"}>Unduh template XLSX</a>
         <a className="action-button secondary" href={url + "?format=csv"}>Unduh template CSV</a>
@@ -145,12 +149,17 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {report ? (
         <div aria-live="polite" className="stakeholder-import-report">
-          <p role="status">
-            {report.created !== undefined
-              ? report.created + " data berhasil diimpor. Tidak ada baris yang ditimpa."
-              : "Preview: " + report.valid + " valid, " + report.invalid +
-                " perlu diperbaiki. Impor hanya diizinkan saat seluruh baris valid."}
-          </p>
+          <div className="admin-import-result-header">
+            <p role="status">
+              {report.created !== undefined
+                ? report.created + " data berhasil diimpor. Tidak ada baris yang ditimpa."
+                : "Hasil preview. Impor hanya tersedia ketika seluruh baris valid."}
+            </p>
+            <div className="admin-import-result-counts" aria-label="Hasil validasi">
+              <span className="admin-import-valid">{report.valid} valid</span>
+              <span className={report.invalid ? "admin-import-invalid" : "admin-import-valid"}>{report.invalid} perlu diperbaiki</span>
+            </div>
+          </div>
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr>
@@ -188,6 +197,11 @@ export function SpreadsheetMigrationCenter({
     ...(canVmAssets ? ["vm-assets" as const] : []),
   ];
   const [module, setModule] = useState<Module>(enabled[0] ?? "stakeholders");
+  const tabs: Array<{ key: Module; label: string; hint: string; icon: IconName }> = [
+    { key: "stakeholders", label: "Stakeholder", hint: "Organisasi", icon: "users" },
+    { key: "activities", label: "Kegiatan", hint: "Agenda & jadwal", icon: "grid" },
+    { key: "vm-assets", label: "Inventaris VM", hint: "Aset infrastruktur", icon: "shield" },
+  ];
 
   return (
     <div className="admin-import-center">
@@ -195,28 +209,33 @@ export function SpreadsheetMigrationCenter({
         <div className="panel-head">
           <div>
             <h2>Migrasi Spreadsheet</h2>
-            <p>Siapkan master data, lakukan preview, lalu konfirmasi impor setelah backup dan pengujian staging.</p>
+            <p>Gunakan template, preview, lalu konfirmasi impor.</p>
           </div>
         </div>
-        <p className="admin-hint">
-          Data demo tidak dihapus otomatis. Gunakan database staging terlebih dahulu.
-          Impor Kegiatan dan VM harus diaktifkan secara eksplisit oleh operator server.
-        </p>
-        <nav aria-label="Pilih jenis impor" className="admin-menu">
-          {enabled.map((key) => (
+        <nav aria-label="Pilih jenis impor" className="admin-import-tabs">
+          {tabs.filter((tab) => enabled.includes(tab.key)).map((tab) => (
             <button
-              aria-pressed={module === key}
-              className={module === key ? "admin-menu-item active" : "admin-menu-item"}
-              key={key}
-              onClick={() => setModule(key)}
+              aria-pressed={module === tab.key}
+              className={module === tab.key ? "admin-import-tab active" : "admin-import-tab"}
+              key={tab.key}
+              onClick={() => setModule(tab.key)}
               type="button"
             >
-              <strong>{key === "stakeholders" ? "Stakeholder" : key === "activities" ? "Kegiatan" : "Inventaris VM"}</strong>
-              <small>{key === "stakeholders" ? "Organisasi dan kode sektor" :
-                key === "activities" ? "Agenda, tanggal, dan relasi stakeholder" : "Aset, OS, hypervisor dan lingkungan"}</small>
+              <Icon name={tab.icon} />
+              <span><strong>{tab.label}</strong><small>{tab.hint}</small></span>
             </button>
           ))}
         </nav>
+        <ol aria-label="Alur migrasi" className="admin-import-flow">
+          <li>Template</li><li>Pilih File</li><li>Preview</li><li>Impor</li>
+        </ol>
+        <details className="admin-import-help admin-import-center-help">
+          <summary><Icon name="file" /> Keamanan & prasyarat</summary>
+          <p>
+            Data demo tidak dihapus otomatis. Lakukan backup dan uji staging.
+            Impor Kegiatan dan VM memerlukan aktivasi eksplisit operator server.
+          </p>
+        </details>
         {!enabled.length ? (
           <p>Belum ada permission impor untuk akun ini. Hubungi administrator hak akses.</p>
         ) : null}

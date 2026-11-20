@@ -10,8 +10,17 @@ import { RoleManagement } from "@/components/admin/role-management";
 import { SectorManagement, apiRequest } from "@/components/admin/sector-management";
 import { UserManagement } from "@/components/admin/user-management";
 import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
+import { Icon, type IconName } from "@/components/ui/icon";
 
 type Section = "sectors" | "users" | "roles" | "audit" | "imports" | "integrations";
+const adminSectionIcons: Record<Section, IconName> = {
+  sectors: "layers",
+  users: "users",
+  roles: "shield",
+  audit: "file",
+  imports: "grid",
+  integrations: "settings",
+};
 type AuditRecord = {
   id: string; action: string; entityType: string; entityId: string; createdAt: string;
   actor: { fullName: string; email: string } | null;
@@ -156,7 +165,10 @@ export function AdminConsole({
             onClick={() => setSection(item.id)}
             type="button"
           >
-            <strong>{item.name}</strong><small>{item.description}</small>
+            <Icon name={adminSectionIcons[item.id]} />
+            <span className="admin-menu-copy">
+              <strong>{item.name}</strong><small>{item.description}</small>
+            </span>
           </button>
         ))}
       </nav>
