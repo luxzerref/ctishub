@@ -25,11 +25,11 @@ type SectorResponse = { data: Array<{ id: string; code: string; name: string }> 
 
 const pageSize = 20;
 
-function StakeholderNameCell({ id, name, legalName }: { id: string; name: string; legalName: string | null }) {
+function StakeholderNameCell({ id, name, legalName, logoUrl }: { id: string; name: string; legalName: string | null; logoUrl?: string | null }) {
   const parts = getStakeholderDisplayParts(name, legalName);
   return (
     <div className="stakeholder-name-cell">
-      <StakeholderAvatar name={name} />
+      <StakeholderAvatar name={name} logoUrl={logoUrl} />
       <Link className="stakeholder-name-link" href={`/stakeholders/${encodeURIComponent(id)}`}>
         <strong>{parts.alias}</strong>
         {parts.officialName ? <small>{parts.officialName}</small> : null}
@@ -471,6 +471,7 @@ export function StakeholderList({
                         id={stakeholder.id}
                         name={stakeholder.name}
                         legalName={stakeholder.legal_name}
+                        logoUrl={stakeholder.logo_url}
                       />
                     </td>
                     {visibleColumns.has("sector") ? <td><SectorBadge sector={stakeholder.sector} /></td> : null}

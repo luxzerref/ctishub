@@ -38,8 +38,8 @@ describe("Stakeholder-friendly UI display", () => {
     const icons = readFileSync(resolve("src/components/ui/icon.tsx"), "utf8");
     expect(list).toContain("getStakeholderDisplayParts(name, legalName)");
     expect(detail).toContain("getStakeholderDisplayParts(stakeholder.name, stakeholder.legal_name)");
-    expect(list).toContain("<StakeholderAvatar name={name} />");
-    expect(detail).toContain("<StakeholderAvatar large name={stakeholder.name} />");
+    expect(list).toContain("<StakeholderAvatar name={name} logoUrl={logoUrl} />");
+    expect(detail).toContain("<StakeholderAvatar large name={stakeholder.name} logoUrl={stakeholder.logo_url} />");
     expect(list).toContain("<SectorBadge sector={stakeholder.sector} />");
     expect(detail).toContain("<SectorBadge sector={stakeholder.sector} />");
     expect(list).not.toContain("{stakeholder.stakeholder_code}");

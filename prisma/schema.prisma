@@ -145,6 +145,7 @@ model Stakeholder {
   version         Int       @default(1)
 
   sector            Sector?                       @relation(fields: [sectorId], references: [id])
+  logo              StakeholderLogo?
   createdBy         User?                         @relation("StakeholderCreatedBy", fields: [createdById], references: [id])
   milestones        StakeholderMilestone[]
   workflowInstances StakeholderWorkflowInstance[]
@@ -155,6 +156,20 @@ model Stakeholder {
   ctisActivities     CtisActivityStakeholder[]
 
   @@map("stakeholders")
+}
+
+// Small, private PNG image stored in PostgreSQL so that all app instances
+// read the same logo. The bytes are intentionally excluded from list queries.
+model StakeholderLogo {
+  stakeholderId String   @id
+  mimeType      String
+  bytes         Bytes
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(6)
+
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  @@map("stakeholder_logos")
 }
 
 model StakeholderMilestone {

@@ -6,6 +6,7 @@ import type { StakeholderOverviewDto } from "@/modules/stakeholders/read";
 import type { StakeholderFormSector } from "@/components/stakeholders/stakeholder-create-form";
 import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 import { ReferenceSelect } from "@/components/ui/reference-select";
+import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 
 const statusLabels: Record<string, string> = {
   active: "Aktif",
@@ -23,10 +24,12 @@ export function StakeholderEditForm({
   stakeholder,
   onCancel,
   onUpdated,
+  onLogoChanged,
 }: {
   stakeholder: StakeholderOverviewDto;
   onCancel: () => void;
   onUpdated: () => void;
+  onLogoChanged: (logoUrl: string | null) => void;
 }) {
   const currentSectorId = stakeholder.sector_id ?? stakeholder.sector?.id ?? "";
   const [selectedSectorId, setSelectedSectorId] = useState(currentSectorId);
@@ -39,6 +42,10 @@ export function StakeholderEditForm({
   const [sectorLoadError, setSectorLoadError] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoSaving, setLogoSaving] = useState(false);
+  const [logoError, setLogoError] = useState("");
+  const [logoMessage, setLogoMessage] = useState("");
 
   useEffect(() => {
     setSelectedSectorId(currentSectorId);
@@ -73,6 +80,46 @@ export function StakeholderEditForm({
       });
     return () => controller.abort();
   }, [currentSectorId, stakeholder.sector?.id, stakeholder.sector?.name]);
+
+  async function changeLogo(method: "PUT" | "DELETE") {
+    setLogoError("");
+    setLogoMessage("");
+    if (method === "PUT" && (!logoFile || logoFile.type !== "image/png" || logoFile.size > 512 * 1024)) {
+      setLogoError("Pilih logo PNG maksimal 512 KB.");
+      return;
+    }
+    setLogoSaving(true);
+    try {
+      const response = await fetch(`/api/v1/stakeholders/${encodeURIComponent(stakeholder.id)}/logo`, {
+        method,
+        ...(method === "PUT" && logoFile
+          ? { headers: { "Content-Type": "image/png" }, body: logoFile }
+          : {}),
+      });
+      if (!response.ok) {
+        setLogoError(response.status === 403
+          ? "Akun tidak diizinkan mengganti logo instansi."
+          : response.status === 413 || response.status === 415
+            ? "Logo tidak valid. Gunakan PNG maksimal 512 KB dan 1024 px."
+            : "Logo belum berhasil disimpan. Coba kembali.");
+        return;
+      }
+      const data: { data?: { logo_url?: string } } | null =
+        method === "PUT" ? await response.json().catch(() => null) : null;
+      const logoUrl = method === "DELETE" ? null : data?.data?.logo_url;
+      if (method === "PUT" && !logoUrl) {
+        setLogoError("Logo tersimpan, tetapi tautan preview belum tersedia. Muat ulang halaman.");
+        return;
+      }
+      setLogoFile(null);
+      setLogoMessage(method === "DELETE" ? "Logo dikembalikan ke gambar default." : "Logo instansi berhasil diperbarui.");
+      onLogoChanged(logoUrl ?? null);
+    } catch {
+      setLogoError("Layanan tidak dapat dijangkau. Coba kembali.");
+    } finally {
+      setLogoSaving(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,6 +165,39 @@ export function StakeholderEditForm({
     <section aria-labelledby="stakeholder-edit-title" className="panel stakeholder-create-panel">
       <div className="panel-head"><div><h2 id="stakeholder-edit-title">Edit stakeholder</h2><p>Perubahan dicatat pada riwayat aktivitas dan audit.</p></div></div>
       <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
+        <fieldset className="stakeholder-logo-editor">
+          <legend>Logo instansi</legend>
+          <div className="stakeholder-logo-editor-preview">
+            <StakeholderAvatar large name={stakeholder.name} logoUrl={stakeholder.logo_url} />
+            <div>
+              <strong>{stakeholder.logo_url ? "Logo saat ini" : "Gambar default instansi"}</strong>
+              <p>Unggah PNG maksimal 512 KB, dimensi maksimal 1024 × 1024 px.</p>
+              <small>Logo disimpan terpisah dari profil dan setiap perubahan dicatat di Audit Log.</small>
+            </div>
+          </div>
+          <label className="field">
+            Pilih gambar logo
+            <input
+              accept="image/png"
+              aria-label="Pilih logo instansi PNG"
+              disabled={logoSaving}
+              onChange={(event) => setLogoFile(event.currentTarget.files?.[0] ?? null)}
+              type="file"
+            />
+          </label>
+          <div className="stakeholder-logo-editor-actions">
+            <button className="action-button secondary" disabled={!logoFile || logoSaving || saving}
+              onClick={() => void changeLogo("PUT")} type="button">
+              {logoSaving ? "Memproses…" : "Unggah logo"}
+            </button>
+            {stakeholder.logo_url ? (
+              <button className="tiny-button" disabled={logoSaving || saving}
+                onClick={() => void changeLogo("DELETE")} type="button">Gunakan gambar default</button>
+            ) : null}
+          </div>
+          {logoError ? <p className="form-error" role="alert">{logoError}</p> : null}
+          {logoMessage ? <p className="stakeholder-logo-message" role="status">{logoMessage}</p> : null}
+        </fieldset>
         <label className="field">Kode internal
           <input defaultValue={stakeholder.stakeholder_code} maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
           <small className="stakeholder-internal-hint">Tidak tampil di tabel/profil; edit hanya jika perlu.</small>
@@ -157,8 +237,8 @@ export function StakeholderEditForm({
         <label className="field">Keterangan<textarea defaultValue={stakeholder.description ?? ""} maxLength={4000} name="notes" /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
-          <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
-          <button className="action-button" disabled={saving || sectorsLoading || sectorLoadError} type="submit">{saving ? "Menyimpan…" : "Simpan perubahan"}</button>
+          <button className="action-button secondary" disabled={saving || logoSaving} onClick={onCancel} type="button">Batal</button>
+          <button className="action-button" disabled={saving || logoSaving || sectorsLoading || sectorLoadError} type="submit">{saving ? "Menyimpan…" : "Simpan perubahan"}</button>
         </div>
       </form>
     </section>

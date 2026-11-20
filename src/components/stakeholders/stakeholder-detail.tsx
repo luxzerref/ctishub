@@ -215,7 +215,7 @@ export function StakeholderDetail({
       </p>
       <section aria-labelledby="stakeholder-detail-title" className="panel stakeholder-identity">
         <div className="stakeholder-profile-heading">
-          <StakeholderAvatar large name={stakeholder.name} />
+          <StakeholderAvatar large name={stakeholder.name} logoUrl={stakeholder.logo_url} />
           <div className="stakeholder-identity-copy">
             <span className="stakeholder-summary-eyebrow">PROFIL STAKEHOLDER</span>
             <h2 id="stakeholder-detail-title">{displayName.alias}</h2>
@@ -260,6 +260,10 @@ export function StakeholderDetail({
       {editOpen && canUpdate && !stakeholder.archived_at ? (
         <StakeholderEditForm
           onCancel={() => setEditOpen(false)}
+          onLogoChanged={(logoUrl) => setStakeholderState((current) => ({
+            ...current,
+            value: current.value ? { ...current.value, logo_url: logoUrl } : current.value,
+          }))}
           onUpdated={() => {
             setEditOpen(false);
             setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }));
