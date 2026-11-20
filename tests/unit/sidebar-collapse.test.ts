@@ -22,6 +22,9 @@ describe("desktop sidebar collapse", () => {
     expect(sidebar).toContain('title={collapsed ? label : undefined}');
     expect(sidebar).toContain('<span className="nav-text">{label}</span>');
     expect(sidebar).toContain('aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}');
+    expect(sidebar).toContain('className="sidebar-collapse-toggle sidebar-brand-toggle"');
+    expect(sidebar.indexOf("sidebar-brand-toggle")).toBeLessThan(sidebar.indexOf('<nav className="sidebar-nav"'));
+    expect(sidebar).not.toContain('className="sidebar-display-toggle"');
     expect(sidebar).toContain("aria-expanded={!collapsed}");
     expect(sidebar).toContain('aria-current={activeHref === href ? "page" : undefined}');
     expect(sidebar).toContain('if (isMobile)');
@@ -33,6 +36,11 @@ describe("desktop sidebar collapse", () => {
     expect(css).toContain("@media(min-width:841px)");
     expect(css).toContain("@media(max-width:840px)");
     expect(css).toContain(".app-shell.sidebar-collapsed .nav-text,");
+    expect(css).toContain(".app-shell.sidebar-collapsed .sidebar-nav{padding:50px 7px 8px;gap:7px;}");
+    expect(css).toContain('top:calc(100% + 10px);');
+    expect(css).toContain('height:68px;');
+    expect(css).toContain('.app-shell .topbar {');
+    expect(css).toContain('.app-shell .brand-area {');
     expect(css).toContain(".app-shell.sidebar-collapsed .sidebar-bottom{display:none;}");
     expect(shell).toContain("isMobile && drawerOpen");
   });
