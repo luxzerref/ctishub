@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
-import { formatStakeholderDisplayName } from "@/modules/stakeholders/display";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
 
@@ -64,7 +63,7 @@ export function StakeholderCreateForm({
       const responseBody: unknown = await response.json().catch(() => null);
       onCreated({
         id: readCreatedStakeholderId(responseBody),
-        name: formatStakeholderDisplayName(payload.name, payload.legal_name),
+        name: payload.name.trim(),
       });
     } catch {
       setError("Layanan tidak dapat dijangkau. Coba kembali.");

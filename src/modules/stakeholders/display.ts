@@ -1,11 +1,22 @@
-/** Friendly UI labels; stable codes remain in storage/API. */
-export function formatStakeholderDisplayName(alias: string, legalName: string | null | undefined): string {
+/** Stable technical identifiers stay in storage/API; names use separate UI lines. */
+export function getStakeholderDisplayParts(alias: string, legalName: string | null | undefined) {
   const shortName = alias.trim();
   const officialName = legalName?.trim();
-  if (!officialName || officialName.toLocaleLowerCase("id-ID") === shortName.toLocaleLowerCase("id-ID")) {
-    return shortName;
-  }
-  return `${shortName} (${officialName})`;
+  return {
+    alias: shortName,
+    officialName: officialName && officialName.toLocaleLowerCase("id-ID") !== shortName.toLocaleLowerCase("id-ID")
+      ? officialName
+      : null,
+  };
+}
+
+/** Monogram fallback until logo upload/storage is introduced separately. */
+export function getStakeholderMonogram(alias: string): string {
+  const words = alias.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "CT";
+  return words.length > 1
+    ? words.slice(0, 2).map((word) => word.slice(0, 1)).join("").toLocaleUpperCase("id-ID")
+    : (words[0] ?? "CT").slice(0, 2).toLocaleUpperCase("id-ID");
 }
 
 export function resolveStakeholderTypeLabel(

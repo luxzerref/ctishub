@@ -2,6 +2,7 @@ import type { SVGProps } from "react";
 
 export type IconName =
   | "activity"
+  | "arrow-left"
   | "arrow-right"
   | "bell"
   | "chart"
@@ -15,6 +16,7 @@ export type IconName =
   | "log-out"
   | "lock"
   | "menu"
+  | "pencil"
   | "search"
   | "settings"
   | "shield"
@@ -25,6 +27,7 @@ export type IconName =
 
 const paths: Record<IconName, string> = {
   activity: "M3 12h3l2-7 4 14 2-7h7",
+  "arrow-left": "M19 12H5m6-6-6 6 6 6",
   "arrow-right": "M5 12h14m-5-5 5 5-5 5",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   chart: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-6m4 6V5",
@@ -38,6 +41,7 @@ const paths: Record<IconName, string> = {
   "log-out": "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4m-4 4v2",
   menu: "M4 6h16M4 12h16M4 18h16",
+  pencil: "m16 4 4 4-11 11-5 1 1-5L16 4Zm-11 16h14",
   search: "m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z",
   settings: "M12 15.25A3.25 3.25 0 1 0 12 8.75a3.25 3.25 0 0 0 0 6.5ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.1 2.1-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56v.08h-3v-.08a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-2.1-2.1.06-.06A1.7 1.7 0 0 0 7.06 15 1.7 1.7 0 0 0 5.5 13.97h-.08v-3h.08A1.7 1.7 0 0 0 7.06 9.94a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.1-2.1.06.06a1.7 1.7 0 0 0 1.88.34 1.7 1.7 0 0 0 1.03-1.56v-.08h3v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.1 2.1-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.56 1.03h.08v3h-.08A1.7 1.7 0 0 0 19.4 15Z",
   shield: "M12 3 4.5 6v5c0 4.7 3.1 8.8 7.5 10 4.4-1.2 7.5-5.3 7.5-10V6zM9 12l2 2 4-4",

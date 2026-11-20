@@ -9,7 +9,10 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { useReferenceOptions } from "@/components/ui/reference-select";
-import { formatStakeholderDisplayName, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
+import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
+import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
+import { SectorBadge } from "@/components/stakeholders/sector-badge";
+import { Icon } from "@/components/ui/icon";
 import {
   StakeholderCsirtForm,
   StakeholderIpAssetForm,
@@ -177,6 +180,7 @@ export function StakeholderDetail({
     return <EmptyState description="Data mungkin telah diarsipkan atau tidak tersedia." title="Stakeholder tidak ditemukan" />;
   }
   const stakeholder = stakeholderState.value;
+  const displayName = getStakeholderDisplayParts(stakeholder.name, stakeholder.legal_name);
   const stakeholderTypeLabel = resolveStakeholderTypeLabel(stakeholder.stakeholder_type, organizationTypes, organizationTypesLoading, organizationTypesError);
   async function changeArchiveState(archived: boolean) {
     const confirmation = archived
@@ -206,25 +210,43 @@ export function StakeholderDetail({
 
   return (
     <>
-      <p className="stakeholder-back"><Link href="/stakeholders">← Kembali ke daftar stakeholder</Link></p>
+      <p className="stakeholder-back">
+        <Link href="/stakeholders"><Icon name="arrow-left" /> Kembali</Link>
+      </p>
       <section aria-labelledby="stakeholder-detail-title" className="panel stakeholder-identity">
-        <div className="stakeholder-identity-copy">
-          <span className="stakeholder-summary-eyebrow">PROFIL STAKEHOLDER · {stakeholder.sector?.name ?? "Sektor belum ditetapkan"}</span>
-          <h2 id="stakeholder-detail-title">{formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)}</h2>
-          {stakeholder.description ? <p>{stakeholder.description}</p> : null}
-          {stakeholder.is_demo ? <span className="stakeholder-demo-label">DATA SINTETIS · DEMO</span> : null}
+        <div className="stakeholder-profile-heading">
+          <StakeholderAvatar large name={stakeholder.name} />
+          <div className="stakeholder-identity-copy">
+            <span className="stakeholder-summary-eyebrow">PROFIL STAKEHOLDER</span>
+            <h2 id="stakeholder-detail-title">{displayName.alias}</h2>
+            {displayName.officialName ? <p className="stakeholder-official-name">{displayName.officialName}</p> : null}
+            <div className="stakeholder-profile-meta">
+              <SectorBadge sector={stakeholder.sector} />
+              {stakeholder.is_demo ? <span className="stakeholder-demo-label">DEMO</span> : null}
+            </div>
+            {stakeholder.description ? <p className="stakeholder-profile-note">{stakeholder.description}</p> : null}
+          </div>
         </div>
         <div className="stakeholder-identity-actions">
           <span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span>
           {!stakeholder.archived_at && canUpdate ? (
-            <button className="action-button secondary" onClick={() => setEditOpen((current) => !current)} type="button">
-              {editOpen ? "Tutup edit" : "Edit"}
-            </button>
+            <button
+              aria-label={editOpen ? "Tutup formulir edit stakeholder" : "Edit stakeholder"}
+              className="stakeholder-profile-icon-button"
+              onClick={() => setEditOpen((current) => !current)}
+              title={editOpen ? "Tutup Edit" : "Edit"}
+              type="button"
+            ><Icon name="pencil" /></button>
           ) : null}
           {!stakeholder.archived_at && canArchive ? (
-            <button className="action-button danger" disabled={archiveBusy} onClick={() => void changeArchiveState(true)} type="button">
-              Arsipkan
-            </button>
+            <button
+              aria-label="Arsipkan stakeholder (bukan hapus permanen)"
+              className="stakeholder-profile-icon-button stakeholder-profile-icon-danger"
+              disabled={archiveBusy}
+              onClick={() => void changeArchiveState(true)}
+              title="Arsipkan (bukan hapus permanen)"
+              type="button"
+            ><Icon name="trash" /></button>
           ) : null}
           {stakeholder.archived_at && canRestore ? (
             <button className="action-button" disabled={archiveBusy} onClick={() => void changeArchiveState(false)} type="button">

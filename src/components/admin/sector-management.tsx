@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 import { Icon } from "@/components/ui/icon";
+import { SectorBadge } from "@/components/stakeholders/sector-badge";
 
 import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
 
@@ -238,7 +239,7 @@ export function SectorManagement() {
                 <tr key={sector.id}>
                   <td className="admin-row-number">{index + 1}</td>
                   <td><code>{sector.code}</code></td>
-                  <td><strong>{sector.name}</strong><small className="admin-description">{sector.description}</small></td>
+                  <td><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small></td>
                   <td>{sector._count.stakeholders} stakeholder</td>
                   <td><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">

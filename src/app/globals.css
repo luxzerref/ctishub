@@ -1761,3 +1761,68 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 @media(prefers-reduced-motion:reduce){
   .sidebar-collapse-toggle .ui-icon{transition:none;}
 }
+/* UI-C: two-line stakeholder names, monogram identity and sector colors. */
+.stakeholder-name-cell{display:flex;align-items:center;gap:11px;min-width:0}
+.stakeholder-name-link{display:flex;flex-direction:column;gap:3px;min-width:0;line-height:1.3}
+.stakeholder-name-link strong{color:var(--ink);font:700 13px/1.3 var(--sans);overflow-wrap:anywhere}
+.stakeholder-name-link small{color:var(--secondary);font:400 12px/1.4 var(--sans);white-space:normal;overflow-wrap:anywhere}
+.stakeholder-avatar{flex:0 0 38px;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--edge);border-radius:9px;background:var(--menu-tint);color:var(--menu-accent);font:700 13px/1 var(--tech)}
+.stakeholder-avatar-large{flex-basis:64px;width:64px;height:64px;border-radius:13px;font-size:21px}
+.sector-badge{--sector-fg:#58667d;--sector-bg:#eef1f5;--sector-border:#c9d1dc;display:inline-flex;align-items:center;justify-content:center;min-height:26px;max-width:100%;padding:4px 9px;border:1px solid var(--sector-border);border-radius:6px;background:var(--sector-bg);color:var(--sector-fg);font:700 10px/1.35 var(--sans);text-align:center;overflow-wrap:anywhere}
+.sector-badge-government{--sector-fg:#315f9c;--sector-bg:#eaf2ff;--sector-border:#bdd2f1}
+.sector-badge-energy{--sector-fg:#98611c;--sector-bg:#fff2dc;--sector-border:#efd6a5}
+.sector-badge-health{--sector-fg:#a54757;--sector-bg:#ffebef;--sector-border:#ebbbca}
+.sector-badge-finance{--sector-fg:#286f4e;--sector-bg:#e8f6ee;--sector-border:#abdac1}
+.sector-badge-ict{--sector-fg:#1d7894;--sector-bg:#e4f5fa;--sector-border:#a4d7e9}
+.sector-badge-defense{--sector-fg:#853951;--sector-bg:#f9eaf0;--sector-border:#dfb5c7}
+.sector-badge-transport{--sector-fg:#5f4d98;--sector-bg:#f0ebfb;--sector-border:#c9b9eb}
+.sector-badge-food{--sector-fg:#56792c;--sector-bg:#f0f7de;--sector-border:#cbdca7}
+.sector-badge-neutral{--sector-fg:#58667d;--sector-bg:#eef1f5;--sector-border:#c9d1dc}
+:root[data-theme="dark"] .sector-badge-government{--sector-fg:#b4d0fa;--sector-bg:#1a304f;--sector-border:#466d98}
+:root[data-theme="dark"] .sector-badge-energy{--sector-fg:#f1c992;--sector-bg:#40301e;--sector-border:#84663a}
+:root[data-theme="dark"] .sector-badge-health{--sector-fg:#f4b4c0;--sector-bg:#432a36;--sector-border:#8d526a}
+:root[data-theme="dark"] .sector-badge-finance{--sector-fg:#a8e4bf;--sector-bg:#193729;--sector-border:#47745b}
+:root[data-theme="dark"] .sector-badge-ict{--sector-fg:#a6e1f2;--sector-bg:#1b3744;--sector-border:#487c90}
+:root[data-theme="dark"] .sector-badge-defense{--sector-fg:#e6acbd;--sector-bg:#402936;--sector-border:#89566a}
+:root[data-theme="dark"] .sector-badge-transport{--sector-fg:#d0c2f6;--sector-bg:#302b4a;--sector-border:#695d9d}
+:root[data-theme="dark"] .sector-badge-food{--sector-fg:#d0e6a4;--sector-bg:#2a391d;--sector-border:#687f45}
+:root[data-theme="dark"] .sector-badge-neutral{--sector-fg:#c7d0df;--sector-bg:#2b3542;--sector-border:#526175}
+.stakeholder-profile-heading{display:flex;align-items:flex-start;gap:16px;min-width:0;flex:1}
+.stakeholder-identity-copy .stakeholder-official-name{margin:0 0 10px;color:var(--secondary);font:400 14px/1.5 var(--sans);overflow-wrap:anywhere}
+.stakeholder-profile-meta{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:10px 0 0}
+.stakeholder-identity-copy .stakeholder-profile-note{max-width:64ch;margin:10px 0 0;color:var(--muted);font:400 11px/1.5 var(--sans);overflow-wrap:anywhere}
+.stakeholder-profile-icon-button{flex:0 0 39px;width:39px;height:39px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--edge);border-radius:8px;background:var(--panel2);color:var(--secondary);cursor:pointer}
+.stakeholder-profile-icon-button .ui-icon{width:18px;height:18px}
+.stakeholder-profile-icon-button:hover{border-color:var(--menu-accent);background:var(--menu-tint);color:var(--menu-accent)}
+.stakeholder-profile-icon-danger{color:var(--red)}
+.stakeholder-profile-icon-danger:hover{border-color:var(--ui-danger-border);background:var(--ui-danger-bg);color:var(--ui-danger-fg)}
+.stakeholder-profile-icon-button:focus-visible{outline:2px solid var(--menu-accent);outline-offset:2px}
+.stakeholder-back a{display:inline-flex;align-items:center;gap:7px}
+.stakeholder-back a .ui-icon{width:15px;height:15px}
+.stakeholder-summary{grid-template-columns:minmax(160px,.75fr) minmax(240px,1fr) minmax(330px,1.75fr);gap:12px}
+.stakeholder-total-card{min-height:142px;padding:15px 18px}
+.stakeholder-mini-card{min-height:65px;padding:10px 14px}
+.stakeholder-mini-card strong{margin-top:4px}
+.stakeholder-sector-chart .panel-head{min-height:47px;padding:9px 14px}
+.stakeholder-sector-bars{max-height:156px;gap:9px;padding:12px 14px}
+.stakeholder-sector-bars li{grid-template-columns:minmax(110px,1.1fr) minmax(76px,1.8fr) 29px;gap:9px;min-width:0;font-size:10px}
+.stakeholder-sector-bars li .sector-badge{justify-self:start;text-align:left}
+.stakeholder-sector-track{height:7px}
+.stakeholder-sector-track i{background:var(--sector-fill,#798fa9);box-shadow:none}
+.stakeholder-sector-track i.sector-fill-government{--sector-fill:#5486c5}
+.stakeholder-sector-track i.sector-fill-energy{--sector-fill:#d79b46}
+.stakeholder-sector-track i.sector-fill-health{--sector-fill:#d77e96}
+.stakeholder-sector-track i.sector-fill-finance{--sector-fill:#53ab7b}
+.stakeholder-sector-track i.sector-fill-ict{--sector-fill:#4ab8d0}
+.stakeholder-sector-track i.sector-fill-defense{--sector-fill:#ad667d}
+.stakeholder-sector-track i.sector-fill-transport{--sector-fill:#9a85d4}
+.stakeholder-sector-track i.sector-fill-food{--sector-fill:#a4c269}
+.stakeholder-sector-track i.sector-fill-neutral{--sector-fill:#8c9cac}
+.stakeholder-sector-toggle{flex:0 0 30px;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--edge);border-radius:6px;background:var(--panel2);color:var(--secondary);cursor:pointer}
+.stakeholder-sector-toggle .ui-icon{width:16px;height:16px}
+.stakeholder-sector-toggle[aria-expanded="false"] .ui-icon{transform:rotate(-90deg)}
+.stakeholder-sector-toggle:hover{background:var(--menu-tint);color:var(--menu-accent)}
+.stakeholder-sector-toggle:focus-visible{outline:2px solid var(--menu-accent);outline-offset:2px}
+.admin-console .admin-table-sector .sector-badge{max-width:100%}
+@media(max-width:1050px){.stakeholder-summary{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}.stakeholder-sector-chart{grid-column:1/-1}}
+@media(max-width:640px){.stakeholder-summary{grid-template-columns:minmax(0,1fr)}.stakeholder-sector-chart{grid-column:auto}.stakeholder-profile-heading{gap:12px}.stakeholder-avatar-large{width:52px;height:52px;flex-basis:52px;font-size:17px}.stakeholder-identity{align-items:flex-start;flex-direction:column}.stakeholder-identity-actions{width:100%;justify-content:flex-start}.stakeholder-table th,.stakeholder-table td{padding-inline:12px}.stakeholder-name-link small{font-size:11px}}

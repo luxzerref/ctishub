@@ -16,7 +16,7 @@ describe("Stakeholder table visible columns", () => {
     }
     expect(source).toContain('scope="col">#</th>');
     expect(source).toContain("{(page - 1) * pageSize + index + 1}");
-    expect(source).toContain("formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)");
+    expect(source).toContain("getStakeholderDisplayParts(name, legalName)");
     expect(source).not.toContain("stakeholder-code");
     expect(source).toContain('scope="col">Aksi</th>');
     expect(source).toContain("Tampilkan semua");

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { formatStakeholderDisplayName } from "@/modules/stakeholders/display";
+import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
+import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
+import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,6 +24,19 @@ import type {
 type SectorResponse = { data: Array<{ id: string; code: string; name: string }> };
 
 const pageSize = 20;
+
+function StakeholderNameCell({ id, name, legalName }: { id: string; name: string; legalName: string | null }) {
+  const parts = getStakeholderDisplayParts(name, legalName);
+  return (
+    <div className="stakeholder-name-cell">
+      <StakeholderAvatar name={name} />
+      <Link className="stakeholder-name-link" href={`/stakeholders/${encodeURIComponent(id)}`}>
+        <strong>{parts.alias}</strong>
+        {parts.officialName ? <small>{parts.officialName}</small> : null}
+      </Link>
+    </div>
+  );
+}
 const selectableColumns = [
   { id: "sector", label: "Sektor" },
   { id: "pic", label: "PIC" },
@@ -80,6 +95,7 @@ export function StakeholderList({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [sectorsExpanded, setSectorsExpanded] = useState(true);
   const [createdStakeholder, setCreatedStakeholder] = useState<CreatedStakeholderNotice | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -275,19 +291,28 @@ export function StakeholderList({
           </div>
           <section aria-labelledby="stakeholder-sector-chart-title" className="panel stakeholder-sector-chart">
             <div className="panel-head">
-              <div>
-                <h2 id="stakeholder-sector-chart-title">Jumlah Stakeholder pada Sektor</h2>
-                <p>Distribusi berdasarkan sektor pada tabel</p>
-              </div>
+              <h2 id="stakeholder-sector-chart-title">Distribusi Sektor</h2>
+              <button
+                aria-controls="stakeholder-sector-bars"
+                aria-expanded={sectorsExpanded}
+                aria-label={sectorsExpanded ? "Tutup distribusi sektor" : "Buka distribusi sektor"}
+                className="stakeholder-sector-toggle"
+                onClick={() => setSectorsExpanded((current) => !current)}
+                title={sectorsExpanded ? "Tutup" : "Perluas"}
+                type="button"
+              >
+                <Icon name="chevron-down" />
+              </button>
             </div>
-            <ul className="stakeholder-sector-bars">
+            <ul className="stakeholder-sector-bars" hidden={!sectorsExpanded} id="stakeholder-sector-bars">
               {result.summary.sectors.map((sector) => {
                 const max = Math.max(1, ...result.summary.sectors.map((item) => item.count));
+                const tone = getSectorTone(sector.sector_code, sector.sector_name);
                 return (
                   <li key={sector.sector_id ?? sector.sector_code}>
-                    <span title={sector.sector_name}>{sector.sector_name}</span>
+                    <SectorBadge sector={{ code: sector.sector_code, name: sector.sector_name }} />
                     <span aria-hidden="true" className="stakeholder-sector-track">
-                      <i style={{ width: `${Math.max(3, (sector.count / max) * 100)}%` }} />
+                      <i className={`sector-fill-${tone}`} style={{ width: `${Math.max(3, (sector.count / max) * 100)}%` }} />
                     </span>
                     <strong>{sector.count}</strong>
                   </li>
@@ -424,11 +449,13 @@ export function StakeholderList({
                   <tr key={stakeholder.id}>
                     <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
                     <td className="td-primary">
-                      <Link href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>
-                        {formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)}
-                      </Link>
+                      <StakeholderNameCell
+                        id={stakeholder.id}
+                        name={stakeholder.name}
+                        legalName={stakeholder.legal_name}
+                      />
                     </td>
-                    {visibleColumns.has("sector") ? <td>{stakeholder.sector?.name ?? <span className="text-muted">Belum ditetapkan</span>}</td> : null}
+                    {visibleColumns.has("sector") ? <td><SectorBadge sector={stakeholder.sector} /></td> : null}
                     {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
                     {visibleColumns.has("submitted") ? <td>{formatDate(stakeholder.submitted_at)}</td> : null}
