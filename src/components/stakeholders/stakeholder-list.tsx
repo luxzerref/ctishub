@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
+import type { CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 import type {
   NdaStatusFilter,
   StakeholderListResult,
@@ -77,6 +78,7 @@ export function StakeholderList({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createdStakeholder, setCreatedStakeholder] = useState<CreatedStakeholderNotice | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
@@ -198,7 +200,10 @@ export function StakeholderList({
             <button
               aria-expanded={createOpen}
               className="action-button"
-              onClick={() => setCreateOpen((current) => !current)}
+              onClick={() => {
+                setCreatedStakeholder(null);
+                setCreateOpen((current) => !current);
+              }}
               type="button"
             >
               {createOpen ? "Tutup form" : "+ Tambah Stakeholder"}
@@ -219,12 +224,33 @@ export function StakeholderList({
       {createOpen ? (
         <StakeholderCreateForm
           onCancel={() => setCreateOpen(false)}
-          onCreated={() => {
+          onCreated={(created) => {
             setCreateOpen(false);
+            setCreatedStakeholder(created);
             setRetry((current) => current + 1);
           }}
           sectors={sectors}
         />
+      ) : null}
+      {createdStakeholder ? (
+        <div aria-label="Konfirmasi pembuatan stakeholder" className="stakeholder-create-confirmation" role="status">
+          <strong>Stakeholder berhasil dibuat: {createdStakeholder.name}.</strong>
+          {createdStakeholder.id ? (
+            <Link href={`/stakeholders/${encodeURIComponent(createdStakeholder.id)}`}>
+              Lihat Profil
+            </Link>
+          ) : (
+            <span>Profil tersedia melalui daftar Stakeholder.</span>
+          )}
+          <button
+            aria-label="Tutup pemberitahuan stakeholder berhasil dibuat"
+            className="tiny-button"
+            onClick={() => setCreatedStakeholder(null)}
+            type="button"
+          >
+            Tutup
+          </button>
+        </div>
       ) : null}
       {importOpen && canImport ? (
         <StakeholderImportForm onImported={() => setRetry((current) => current + 1)} />

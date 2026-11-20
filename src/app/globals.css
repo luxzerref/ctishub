@@ -404,6 +404,15 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 @media(max-width:1050px){.stakeholder-summary{grid-template-columns:minmax(160px,.8fr) minmax(220px,1.1fr)}.stakeholder-sector-chart{grid-column:1/-1}.stakeholder-sector-bars{grid-template-columns:repeat(2,minmax(0,1fr));max-height:150px}.stakeholder-overview-layout{grid-template-columns:1fr}}
 @media(max-width:640px){.stakeholder-summary{grid-template-columns:1fr}.stakeholder-total-card{min-height:130px}.stakeholder-sector-chart{grid-column:auto}.stakeholder-sector-bars{grid-template-columns:1fr}.stakeholder-tools{align-items:stretch}.stakeholder-filter{flex:1}.stakeholder-filter .pill-select{width:100%;min-width:0}.stakeholder-identity{align-items:flex-start;flex-direction:column;padding:14px}.stakeholder-identity h2{font-size:19px}.stakeholder-overview-layout{grid-template-columns:minmax(0,1fr)}.stakeholder-record-facts{grid-template-columns:1fr}.stakeholder-approval-list li{grid-template-columns:70px minmax(0,1fr)}.stakeholder-approval-list time{grid-column:2}.stakeholder-timeline{padding-right:12px}.stakeholder-identity>.status-chip{align-self:flex-start}}
 .stakeholder-create-action{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:-4px 0 14px}
+.stakeholder-create-confirmation{
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+  margin:0 0 14px;padding:12px 14px;
+  border:1px solid var(--edge);border-radius:7px;background:var(--panel2);
+}
+.stakeholder-create-confirmation strong{font-size:12px;line-height:1.5}
+.stakeholder-create-confirmation a{font-size:12px;font-weight:700;color:var(--cyan);text-decoration:underline}
+.stakeholder-create-confirmation span{font-size:12px;color:var(--muted)}
+.stakeholder-create-confirmation .tiny-button{margin-left:auto}
 .stakeholder-create-panel{margin-bottom:14px;padding:16px}
 .stakeholder-mutation-form{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 16px 16px}
 .stakeholder-mutation-form .field textarea,.stakeholder-mutation-form .form-actions,.stakeholder-mutation-form .form-error{grid-column:1/-1}
