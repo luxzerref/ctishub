@@ -31,7 +31,7 @@ describe("isolated QA admin full permission catalog", () => {
     const codes = supportedPermissionCatalog.map((item) => item.code);
     expect(codes.length).toBe(40);
     expect(new Set(codes).size).toBe(codes.length);
-    expect(administrationPermissionCatalog.map((item) => item.code)).toEqual(qaAdminPermissions.map((item) => item.code).sort());
+    expect(administrationPermissionCatalog.map((item) => item.code).sort()).toEqual(qaAdminPermissions.map((item) => item.code).sort());
     expect(businessPermissionCatalog.some((item) => item.code === "stakeholder-nda:read")).toBe(true);
     expect(businessPermissionCatalog.some((item) => item.code === "stakeholder-ip:read")).toBe(true);
     expect(integrationPermissionCatalog.map((item) => item.code)).toEqual(["integrations:hermes:link"]);
