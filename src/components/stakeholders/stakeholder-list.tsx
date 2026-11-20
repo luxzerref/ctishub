@@ -184,6 +184,10 @@ export function StakeholderList({
   };
   const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || includeArchived);
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
+  const sectorTotal = Math.max(1, result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0);
+  const paginationPages = Array.from(new Set([
+    1, Math.max(1, page - 1), page, Math.min(totalPages, page + 1), totalPages,
+  ])).sort((a, b) => a - b);
 
   async function changeArchiveState(id: string, archived: boolean) {
     const confirmation = archived
@@ -224,7 +228,8 @@ export function StakeholderList({
               }}
               type="button"
             >
-              {createOpen ? "Tutup form" : "+ Tambah Stakeholder"}
+              <Icon name={createOpen ? "arrow-left" : "plus"} />
+              {createOpen ? "Tutup form" : "Tambah Stakeholder"}
             </button>
           ) : null}
           {canImport ? (
@@ -234,6 +239,7 @@ export function StakeholderList({
               onClick={() => setImportOpen((current) => !current)}
               type="button"
             >
+              <Icon name={importOpen ? "arrow-left" : "upload"} />
               {importOpen ? "Tutup import" : "Import CSV/XLSX"}
             </button>
           ) : null}
@@ -279,6 +285,7 @@ export function StakeholderList({
             <span className="stakeholder-summary-eyebrow">DIREKTORI CTIS</span>
             <h2>Jumlah Stakeholder</h2>
             <strong>{result.summary.total}</strong>
+            <span aria-hidden="true" className="stakeholder-total-icon"><Icon name="building" /></span>
             <span>entitas terdaftar</span>
           </article>
           <div aria-label="Jumlah berdasarkan status" className="stakeholder-status-cards">
@@ -304,22 +311,30 @@ export function StakeholderList({
                 <Icon name="chevron-down" />
               </button>
             </div>
-            <ul className="stakeholder-sector-bars" hidden={!sectorsExpanded} id="stakeholder-sector-bars">
-              {result.summary.sectors.map((sector) => {
-                const max = Math.max(1, ...result.summary.sectors.map((item) => item.count));
-                const tone = getSectorTone(sector.sector_code, sector.sector_name);
-                return (
-                  <li key={sector.sector_id ?? sector.sector_code}>
-                    <SectorBadge sector={{ code: sector.sector_code, name: sector.sector_name }} />
-                    <span aria-hidden="true" className="stakeholder-sector-track">
-                      <i className={`sector-fill-${tone}`} style={{ width: `${Math.max(3, (sector.count / max) * 100)}%` }} />
-                    </span>
-                    <strong>{sector.count}</strong>
-                  </li>
-                );
-              })}
-              {result.summary.sectors.length === 0 ? <li className="text-muted">Belum ada data sektor</li> : null}
-            </ul>
+            <div className="stakeholder-sector-body" hidden={!sectorsExpanded} id="stakeholder-sector-bars">
+              {result.summary.sectors.length ? (
+                <>
+                  <div aria-hidden="true" className="stakeholder-sector-stack">
+                    {result.summary.sectors.map((sector) => (
+                      <span
+                        className={`sector-fill-${getSectorTone(sector.sector_code, sector.sector_name)}`}
+                        key={sector.sector_id ?? sector.sector_code}
+                        style={{ width: `${(sector.count / sectorTotal) * 100}%` }}
+                      />
+                    ))}
+                  </div>
+                  <ul className="stakeholder-sector-legend">
+                    {result.summary.sectors.map((sector) => (
+                      <li key={sector.sector_id ?? sector.sector_code}>
+                        <span aria-hidden="true" className={`stakeholder-sector-dot sector-fill-${getSectorTone(sector.sector_code, sector.sector_name)}`} />
+                        <span title={sector.sector_name}>{sector.sector_name}</span>
+                        <strong>{sector.count}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : <p className="stakeholder-sector-empty">Belum ada data sektor</p>}
+            </div>
           </section>
         </section>
       ) : null}
@@ -417,7 +432,10 @@ export function StakeholderList({
       {!loading && !error && result && result.data.length > 0 ? (
         <section aria-labelledby="stakeholder-table-title" className="panel stakeholder-panel">
           <div className="panel-head">
-            <div><h2 id="stakeholder-table-title">DAFTAR STAKEHOLDER</h2><p>{result.meta.total} data sesuai filter</p></div>
+            <div className="stakeholder-table-heading">
+              <span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="users" /></span>
+              <div><h2 id="stakeholder-table-title">Daftar Stakeholder</h2><p>{result.meta.total} data sesuai filter</p></div>
+            </div>
           </div>
           <div className="table-wrap">
             <table className="data-table stakeholder-table">
@@ -498,10 +516,26 @@ export function StakeholderList({
             </table>
           </div>
           <nav aria-label="Halaman daftar stakeholder" className="stakeholder-pagination">
-            <span>Halaman {page} dari {totalPages}</span>
-            <div>
-              <button className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">Sebelumnya</button>
-              <button className="tiny-button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} type="button">Berikutnya</button>
+            <span>Halaman {page} dari {totalPages} · {result.meta.total} data</span>
+            <div className="stakeholder-pagination-controls">
+              <button aria-label="Halaman sebelumnya" className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">
+                <Icon name="arrow-left" />
+              </button>
+              {paginationPages.map((number, index) => (
+                <span className="stakeholder-pagination-item" key={number}>
+                  {index > 0 && number - (paginationPages[index - 1] ?? number) > 1 ? <span aria-hidden="true">…</span> : null}
+                  <button
+                    aria-current={page === number ? "page" : undefined}
+                    aria-label={`Halaman ${number}`}
+                    className={page === number ? "tiny-button selected" : "tiny-button"}
+                    onClick={() => setPage(number)}
+                    type="button"
+                  >{number}</button>
+                </span>
+              ))}
+              <button aria-label="Halaman berikutnya" className="tiny-button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} type="button">
+                <Icon name="arrow-right" />
+              </button>
             </div>
           </nav>
         </section>
