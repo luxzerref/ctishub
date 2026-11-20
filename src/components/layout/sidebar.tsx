@@ -49,6 +49,19 @@ export function Sidebar({ collapsed, drawerOpen, isMobile, onClose, onToggleColl
             <div className="brand-build">V1.0 · CTIS INTEGRATED WORKSPACE</div>
           </div>
         </div>
+        {!isMobile ? (
+          <button
+            aria-controls="ctis-sidebar-menu"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
+            className="sidebar-collapse-toggle sidebar-brand-toggle"
+            onClick={onToggleCollapsed}
+            title={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
+            type="button"
+          >
+            <Icon name="chevron-right" />
+          </button>
+        ) : null}
         <button
           aria-label="Tutup navigasi"
           className="icon-button sidebar-close"
@@ -61,21 +74,6 @@ export function Sidebar({ collapsed, drawerOpen, isMobile, onClose, onToggleColl
       </div>
 
       <nav className="sidebar-nav" id="ctis-sidebar-menu">
-        {!isMobile ? (
-          <div className="sidebar-display-toggle">
-            <button
-              aria-controls="ctis-sidebar-menu"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
-              className="sidebar-collapse-toggle"
-              onClick={onToggleCollapsed}
-              title={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
-              type="button"
-            >
-              <Icon name="chevron-right" />
-            </button>
-          </div>
-        ) : null}
         {navigationGroups.map((group, groupIndex) => (
           <Fragment key={group.label}>
             <p className={`nav-label${groupIndex === 0 ? "" : " nav-divider"}`}>{group.label}</p>
