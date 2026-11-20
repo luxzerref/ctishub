@@ -49,16 +49,17 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
           <b className="notification-indicator" />
         </button>
         {showAccount ? (
-          <>
-            <div className="profile-button" aria-label="Pengguna aktif">
-              <Image alt="" height={33} src="/assets/avatar-1.svg" width={33} />
-              <span>
-                <strong>{session.user?.name ?? session.user?.email}</strong>
-                <small>Akun CTIS</small>
-              </span>
-            </div>
-            <LogoutButton />
-          </>
+          <div className="profile-button" aria-label="Pengguna aktif">
+            <Image alt="" height={33} src="/assets/avatar-1.svg" width={33} />
+            <span>
+              <strong>{session.user?.name ?? session.user?.email}</strong>
+              <small>Akun CTIS</small>
+            </span>
+          </div>
+        ) : null}
+        <ThemeControls />
+        {showAccount ? (
+          <LogoutButton />
         ) : (
           <Link className="profile-button" href="/login">
             <span>
@@ -68,7 +69,6 @@ export function Topbar({ drawerOpen, isMobile, menuButtonRef, onMenuClick }: Top
             <Icon name="chevron-down" />
           </Link>
         )}
-        <ThemeControls />
       </div>
     </header>
   );
