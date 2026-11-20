@@ -121,3 +121,10 @@ di [QA akses baca Stakeholder](qa-stakeholders-read-access.md).
 
 Registrasi tidak mengubah permission role sistem, tidak membuat akun baru,
 dan tidak otomatis memberikan akses bisnis kepada administrator.
+
+## Opsi admin QA untuk pengujian semua modul
+
+Jika pengujian lintas modul membutuhkan katalog permission lengkap dan akses penuh
+untuk satu administrator QA, ikuti prosedur terisolasi di
+[QA akses penuh Administrator](qa-admin-full-permissions.md). Operasi ini opsional,
+membutuhkan referensi audit serta konfirmasi eksplisit, dan tidak berlaku untuk produksi.
