@@ -12,10 +12,11 @@ export async function saveStakeholderLogo(
     });
     if (!stakeholder) return false;
 
+    const dbBytes = Uint8Array.from(png);
     await tx.stakeholderLogo.upsert({
       where: { stakeholderId },
-      create: { stakeholderId, mimeType: "image/png", bytes: png },
-      update: { mimeType: "image/png", bytes: png },
+      create: { stakeholderId, mimeType: "image/png", bytes: dbBytes },
+      update: { mimeType: "image/png", bytes: dbBytes },
     });
     await tx.auditLog.create({
       data: {
