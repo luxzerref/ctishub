@@ -27,7 +27,7 @@ describe("CTIS stakeholder QA corrections", () => {
     expect(edit).toContain('onChange={(event) => setSelectedSectorId(event.target.value)}');
     expect(edit).not.toContain('defaultValue={stakeholder.sector_id ?? ""}');
     expect(edit).toContain('setSectorsLoading(false)');
-    expect(edit).toContain('disabled={saving || sectorsLoading || sectorLoadError}');
+    expect(edit).toContain('disabled={saving || logoSaving || sectorsLoading || sectorLoadError}');
     expect(edit).toContain('name: stakeholder.sector.name + " (nonaktif)"');
     expect(edit).toContain('sector_id: String(form.get("sector_id") ?? "") || null');
   });
