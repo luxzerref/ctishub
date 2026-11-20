@@ -25,7 +25,8 @@ function renderAdmin(overrides: Partial<AdminProps> = {}) {
 describe("JUSTCTIS Administration UI permission smoke checks", () => {
   it("renders page identity without unauthorized management or Hermes links", () => {
     const html = renderAdmin();
-    expect(html).toContain("CTIS / ADMINISTRATION");
+    expect(html).toContain("CTIS ADMINISTRATION");
+    expect(html).toContain('class="hero section-hero"');
     expect(html).toContain("<h1>Administrasi</h1>");
     expect(html).toContain('aria-label="Menu administrasi"');
     expect(html).toContain("Tidak ada submenu Administrasi");
