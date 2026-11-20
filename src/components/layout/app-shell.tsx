@@ -8,10 +8,13 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
+const SIDEBAR_COLLAPSED_KEY = "justctis.sidebar.collapsed";
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [isMobile, setIsMobile] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -24,6 +27,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     restoreFocus.current = true;
     setDrawerOpen(false);
   }, []);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+    } catch {
+      // Use the expanded sidebar when browser persistence is unavailable.
+    }
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      // The toggle stays usable without local storage.
+    }
+  };
+  const desktopSidebarCollapsed = !isMobile && sidebarCollapsed;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 840px)");
@@ -147,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <div className="ambient ambient-1" aria-hidden="true" />
       <div className="ambient ambient-2" aria-hidden="true" />
-      <div className="app-shell">
+      <div className={`app-shell${desktopSidebarCollapsed ? " sidebar-collapsed" : ""}`}>
         {isMobile && drawerOpen ? (
           <button
             aria-label="Tutup navigasi"
@@ -157,9 +179,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         ) : null}
         <Sidebar
+          collapsed={desktopSidebarCollapsed}
           drawerOpen={drawerOpen}
           isMobile={isMobile}
           onClose={closeDrawer}
+          onToggleCollapsed={toggleSidebarCollapsed}
           sidebarRef={sidebarRef}
         />
         <Topbar
