@@ -350,7 +350,6 @@ export async function listStakeholders(
         submittedAt: true,
         implementedAt: true,
         sector: { select: { id: true, code: true, name: true } },
-      logo: { select: { updatedAt: true } },
         logo: { select: { updatedAt: true } },
         workflowInstances: {
           where: { status: "active" },
