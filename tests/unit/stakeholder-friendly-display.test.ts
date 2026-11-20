@@ -2,16 +2,21 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { formatStakeholderDisplayName, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
+import { getStakeholderDisplayParts, getStakeholderMonogram, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
 
 describe("Stakeholder-friendly UI display", () => {
-  it("shows alias and official name without duplicating identical values", () => {
-    expect(formatStakeholderDisplayName("KEMENKEU", "Kementerian Keuangan"))
-      .toBe("KEMENKEU (Kementerian Keuangan)");
-    expect(formatStakeholderDisplayName("KEMENKEU", null)).toBe("KEMENKEU");
-    expect(formatStakeholderDisplayName("KEMENKEU", "kemenkeu")).toBe("KEMENKEU");
-    expect(formatStakeholderDisplayName(" KEMENKEU ", " Kementerian Keuangan "))
-      .toBe("KEMENKEU (Kementerian Keuangan)");
+  it("keeps alias and official name as separate fields, not parentheses", () => {
+    expect(getStakeholderDisplayParts("KEMENKEU", "Kementerian Keuangan"))
+      .toEqual({ alias: "KEMENKEU", officialName: "Kementerian Keuangan" });
+    expect(getStakeholderDisplayParts("KEMENKEU", null))
+      .toEqual({ alias: "KEMENKEU", officialName: null });
+    expect(getStakeholderDisplayParts("KEMENKEU", "kemenkeu"))
+      .toEqual({ alias: "KEMENKEU", officialName: null });
+    expect(getStakeholderDisplayParts(" KEMENKEU ", " Kementerian Keuangan "))
+      .toEqual({ alias: "KEMENKEU", officialName: "Kementerian Keuangan" });
+    expect(getStakeholderMonogram("KEMENKEU")).toBe("KE");
+    expect(getStakeholderMonogram("ADM PEMERINTAH")).toBe("AP");
+    expect(getStakeholderMonogram("")).toBe("CT");
   });
 
   it("maps technical organization type codes to Master Data labels", () => {
@@ -31,8 +36,12 @@ describe("Stakeholder-friendly UI display", () => {
     const create = readFileSync(resolve("src/components/stakeholders/stakeholder-create-form.tsx"), "utf8");
     const edit = readFileSync(resolve("src/components/stakeholders/stakeholder-edit-form.tsx"), "utf8");
     const icons = readFileSync(resolve("src/components/ui/icon.tsx"), "utf8");
-    expect(list).toContain("formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)");
-    expect(detail).toContain("formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)");
+    expect(list).toContain("getStakeholderDisplayParts(name, legalName)");
+    expect(detail).toContain("getStakeholderDisplayParts(stakeholder.name, stakeholder.legal_name)");
+    expect(list).toContain("<StakeholderAvatar name={name} />");
+    expect(detail).toContain("<StakeholderAvatar large name={stakeholder.name} />");
+    expect(list).toContain("<SectorBadge sector={stakeholder.sector} />");
+    expect(detail).toContain("<SectorBadge sector={stakeholder.sector} />");
     expect(list).not.toContain("{stakeholder.stakeholder_code}");
     expect(detail).not.toContain("{stakeholder.stakeholder_code}");
     expect(detail).toContain('useReferenceOptions("organization_type")');
