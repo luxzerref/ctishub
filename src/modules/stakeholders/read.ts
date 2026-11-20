@@ -38,6 +38,7 @@ export type StakeholderReadRecord = Pick<
   | "updatedAt"
 > & {
   sector: { id: string; code: string; name: string } | null;
+  logo?: { updatedAt: Date } | null;
 };
 
 export type StakeholderReadDto = {
@@ -47,6 +48,7 @@ export type StakeholderReadDto = {
   legal_name: string | null;
   sector_id: string | null;
   sector: { id: string; code: string; name: string } | null;
+  logo_url?: string | null;
   stakeholder_type: string | null;
   status: string;
   created_at: string;
@@ -244,6 +246,7 @@ export function toStakeholderReadDto(record: StakeholderReadRecord): Stakeholder
     legal_name: record.legalName,
     sector_id: record.sectorId,
     sector: record.sector,
+    logo_url: record.logo ? `/api/v1/stakeholders/${encodeURIComponent(record.id)}/logo?v=${record.logo.updatedAt.getTime()}` : null,
     stakeholder_type: record.stakeholderType,
     status: record.status,
     created_at: record.createdAt.toISOString(),
@@ -347,6 +350,8 @@ export async function listStakeholders(
         submittedAt: true,
         implementedAt: true,
         sector: { select: { id: true, code: true, name: true } },
+      logo: { select: { updatedAt: true } },
+        logo: { select: { updatedAt: true } },
         workflowInstances: {
           where: { status: "active" },
           orderBy: { updatedAt: "desc" },
@@ -466,6 +471,7 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
       createdAt: true,
       updatedAt: true,
       sector: { select: { id: true, code: true, name: true } },
+      logo: { select: { updatedAt: true } },
     },
   });
   return record ? toStakeholderReadDto(record) : null;
@@ -491,6 +497,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       notes: true,
       isDemo: true,
       sector: { select: { id: true, code: true, name: true } },
+      logo: { select: { updatedAt: true } },
       ...(access.csirt ? {
         csirt: {
           select: {
