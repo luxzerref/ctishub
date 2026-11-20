@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" role="img" aria-labelledby="title">
+  <title id="title">Gambar default instansi</title>
+  <rect x="0" y="0" width="80" height="80" rx="15" fill="#eaf2fd"/>
+  <circle cx="62" cy="18" r="13" fill="#d8e7fb"/>
+  <path d="M15 31 40 14 65 31" fill="none" stroke="#396b9e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 31h38M23 56h34M19 63h42" stroke="#396b9e" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M28 33v21M40 33v21M52 33v21" stroke="#5b89b6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M40 14v-4" stroke="#396b9e" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
