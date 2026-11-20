@@ -78,7 +78,7 @@ export async function PUT(request: Request, context: Context) {
     const bytes = await readStakeholderLogoBytes(request);
     const saved = await saveStakeholderLogo(id, bytes, authorization.actor.id);
     if (!saved) return stakeholderApiError(404, "NOT_FOUND", "Stakeholder not found or archived.");
-    return NextResponse.json({ data: { id, updated: true } }, { status: 200, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ data: { id, logo_url: `/api/v1/stakeholders/${encodeURIComponent(id)}/logo?v=${Date.now()}` } }, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof StakeholderLogoValidationError) {
       return stakeholderApiError(error.status, error.code, "Logo PNG must be valid and at most 512 KB / 1024 px.");

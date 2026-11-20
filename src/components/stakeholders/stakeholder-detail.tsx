@@ -260,7 +260,10 @@ export function StakeholderDetail({
       {editOpen && canUpdate && !stakeholder.archived_at ? (
         <StakeholderEditForm
           onCancel={() => setEditOpen(false)}
-          onLogoChanged={() => setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }))}
+          onLogoChanged={(logoUrl) => setStakeholderState((current) => ({
+            ...current,
+            value: current.value ? { ...current.value, logo_url: logoUrl } : current.value,
+          }))}
           onUpdated={() => {
             setEditOpen(false);
             setStakeholderState((current) => ({ ...current, retry: current.retry + 1 }));

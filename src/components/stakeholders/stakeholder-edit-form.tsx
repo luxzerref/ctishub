@@ -29,7 +29,7 @@ export function StakeholderEditForm({
   stakeholder: StakeholderOverviewDto;
   onCancel: () => void;
   onUpdated: () => void;
-  onLogoChanged: () => void;
+  onLogoChanged: (logoUrl: string | null) => void;
 }) {
   const currentSectorId = stakeholder.sector_id ?? stakeholder.sector?.id ?? "";
   const [selectedSectorId, setSelectedSectorId] = useState(currentSectorId);
@@ -104,9 +104,16 @@ export function StakeholderEditForm({
             : "Logo belum berhasil disimpan. Coba kembali.");
         return;
       }
+      const data: { data?: { logo_url?: string } } | null =
+        method === "PUT" ? await response.json().catch(() => null) : null;
+      const logoUrl = method === "DELETE" ? null : data?.data?.logo_url;
+      if (method === "PUT" && !logoUrl) {
+        setLogoError("Logo tersimpan, tetapi tautan preview belum tersedia. Muat ulang halaman.");
+        return;
+      }
       setLogoFile(null);
       setLogoMessage(method === "DELETE" ? "Logo dikembalikan ke gambar default." : "Logo instansi berhasil diperbarui.");
-      onLogoChanged();
+      onLogoChanged(logoUrl ?? null);
     } catch {
       setLogoError("Layanan tidak dapat dijangkau. Coba kembali.");
     } finally {
