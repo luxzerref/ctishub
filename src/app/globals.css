@@ -2197,3 +2197,148 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 @media(max-height:750px) and (min-width:841px) {
   :root[data-theme] .sidebar-bottom .cyber-network-panel {height:136px;}
 }
+/* PR-G: visual polish for Stakeholder, preserving real API counts and access controls. */
+:root[data-theme] .app-shell .stakeholder-create-action{
+  align-items:center;gap:10px;margin:1px 0 17px;
+}
+:root[data-theme] .app-shell .stakeholder-create-action .action-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:43px;border-color:#287c48;background:#328752;color:#fff;
+  border-radius:8px;padding:10px 17px;font:700 12px/1.25 var(--sans);
+  box-shadow:0 4px 12px rgba(27,75,48,.12);
+}
+:root[data-theme] .app-shell .stakeholder-create-action .action-button:hover:not(:disabled){
+  background:#277643;
+}
+:root[data-theme] .app-shell .stakeholder-create-action .action-button.secondary{
+  border-color:#3c427c;background:#353d7d;color:#fff;
+  box-shadow:0 4px 12px rgba(38,42,92,.1);
+}
+:root[data-theme] .app-shell .stakeholder-create-action .action-button.secondary:hover:not(:disabled){
+  background:#293369;
+}
+:root[data-theme] .app-shell .stakeholder-create-action .action-button .ui-icon{
+  width:17px;height:17px;
+}
+:root[data-theme] .app-shell .stakeholder-summary{
+  align-items:stretch;grid-template-columns:minmax(172px,.9fr) minmax(230px,1.1fr) minmax(330px,1.7fr);
+  gap:12px;margin-bottom:16px;
+}
+:root[data-theme] .app-shell .stakeholder-total-card{
+  position:relative;min-height:148px;padding:18px 20px;
+  border-radius:9px;
+}
+:root[data-theme] .app-shell .stakeholder-total-card > strong{
+  font-size:clamp(33px,3vw,43px);line-height:1.2;
+}
+:root[data-theme] .app-shell .stakeholder-total-icon{
+  position:absolute;right:18px;bottom:26px;
+  width:46px;height:46px;display:grid;place-items:center;
+  border-radius:11px;background:var(--menu-tint);color:var(--menu-accent);
+}
+:root[data-theme] .app-shell .stakeholder-total-icon .ui-icon{
+  width:25px;height:25px;
+}
+:root[data-theme] .app-shell .stakeholder-mini-card{
+  min-height:69px;border-radius:9px;padding:12px 15px;
+}
+:root[data-theme] .app-shell .stakeholder-mini-card strong{
+  font-size:25px;
+}
+:root[data-theme] .app-shell .stakeholder-sector-chart{
+  border-radius:9px;
+}
+:root[data-theme] .app-shell .stakeholder-sector-chart .panel-head{
+  min-height:49px;padding:9px 15px;
+}
+:root[data-theme] .app-shell .stakeholder-sector-body{
+  min-height:92px;max-height:162px;overflow:auto;
+  padding:14px 15px;scrollbar-width:thin;
+}
+:root[data-theme] .app-shell .stakeholder-sector-stack{
+  display:flex;overflow:hidden;width:100%;height:12px;
+  margin:0 0 16px;border-radius:99px;background:var(--panel3);
+}
+:root[data-theme] .app-shell .stakeholder-sector-stack > span{
+  min-width:0;height:100%;flex-shrink:0;
+}
+:root[data-theme] .app-shell .stakeholder-sector-legend{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px 13px;list-style:none;margin:0;padding:0;
+}
+:root[data-theme] .app-shell .stakeholder-sector-legend li{
+  display:flex;align-items:center;gap:6px;min-width:0;
+  color:var(--secondary);font:500 10px/1.4 var(--sans);
+}
+:root[data-theme] .app-shell .stakeholder-sector-legend li > span:nth-child(2){
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+:root[data-theme] .app-shell .stakeholder-sector-legend strong{
+  margin-left:2px;white-space:nowrap;font:700 10px var(--mono);color:var(--ink);
+}
+:root[data-theme] .app-shell .stakeholder-sector-dot{
+  display:inline-block;width:9px;height:9px;flex:0 0 9px;border-radius:50%;
+}
+:root[data-theme] .app-shell .sector-fill-government{background:#4c84d8}
+:root[data-theme] .app-shell .sector-fill-energy{background:#d5a04a}
+:root[data-theme] .app-shell .sector-fill-health{background:#e48391}
+:root[data-theme] .app-shell .sector-fill-finance{background:#49ac79}
+:root[data-theme] .app-shell .sector-fill-ict{background:#41bdd1}
+:root[data-theme] .app-shell .sector-fill-defense{background:#aa697e}
+:root[data-theme] .app-shell .sector-fill-transport{background:#9970d1}
+:root[data-theme] .app-shell .sector-fill-food{background:#8fb957}
+:root[data-theme] .app-shell .sector-fill-neutral{background:#929fb6}
+:root[data-theme] .app-shell .stakeholder-sector-empty{
+  margin:8px 0;color:var(--muted);font-size:11px;
+}
+:root[data-theme] .app-shell .stakeholder-table-heading{
+  display:flex;align-items:center;gap:12px;min-width:0;
+}
+:root[data-theme] .app-shell .stakeholder-table-heading-icon{
+  display:grid;place-items:center;flex:0 0 34px;
+  width:34px;height:34px;border-radius:8px;
+  background:var(--panel2);color:var(--menu-accent);
+}
+:root[data-theme] .app-shell .stakeholder-table-heading-icon .ui-icon{
+  width:21px;height:21px;
+}
+:root[data-theme] .app-shell .stakeholder-table-heading h2{
+  font-size:15px;text-transform:none;
+}
+:root[data-theme] .app-shell .stakeholder-table th,
+:root[data-theme] .app-shell .stakeholder-table td{
+  padding-top:17px;padding-bottom:17px;
+}
+:root[data-theme] .app-shell .stakeholder-pagination{
+  gap:16px;min-height:65px;flex-wrap:wrap;
+}
+:root[data-theme] .app-shell .stakeholder-pagination-controls{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+}
+:root[data-theme] .app-shell .stakeholder-pagination-item{
+  display:inline-flex;align-items:center;gap:6px;
+}
+:root[data-theme] .app-shell .stakeholder-pagination-controls .tiny-button{
+  display:grid;place-items:center;min-width:32px;min-height:33px;
+  padding:6px 7px;border-radius:7px;
+}
+:root[data-theme] .app-shell .stakeholder-pagination-controls .tiny-button.selected{
+  background:var(--ink);border-color:var(--ink);color:var(--panel);
+}
+:root[data-theme] .app-shell .stakeholder-pagination-controls .tiny-button .ui-icon{
+  width:15px;height:15px;
+}
+@media(max-width:1100px){
+  :root[data-theme] .app-shell .stakeholder-summary{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  :root[data-theme] .app-shell .stakeholder-sector-chart{grid-column:1/-1;}
+}
+@media(max-width:640px){
+  :root[data-theme] .app-shell .stakeholder-summary{grid-template-columns:1fr;}
+  :root[data-theme] .app-shell .stakeholder-sector-chart{grid-column:auto;}
+  :root[data-theme] .app-shell .stakeholder-sector-legend{grid-template-columns:repeat(2,minmax(0,1fr));}
+  :root[data-theme] .app-shell .stakeholder-create-action{justify-content:stretch;}
+  :root[data-theme] .app-shell .stakeholder-create-action .action-button{flex:1 1 auto;}
+  :root[data-theme] .app-shell .stakeholder-pagination{align-items:flex-start;flex-direction:column;}
+}
