@@ -8,6 +8,7 @@ export type IconName =
   | "chevron-down"
   | "chevron-right"
   | "file"
+  | "eye"
   | "grid"
   | "house"
   | "layers"
@@ -30,6 +31,7 @@ const paths: Record<IconName, string> = {
   "chevron-down": "m6 9 6 6 6-6",
   "chevron-right": "m9 18 6-6-6-6",
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Zm10 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
   grid: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
   house: "m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   layers: "m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5",

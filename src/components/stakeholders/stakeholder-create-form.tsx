@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
+import { formatStakeholderDisplayName } from "@/modules/stakeholders/display";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
 
@@ -37,6 +38,7 @@ export function StakeholderCreateForm({
     const payload = {
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
+      legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
       stakeholder_type: String(form.get("stakeholder_type") ?? "") || "organization",
       pic_name: String(form.get("pic_name") ?? "") || null,
@@ -62,7 +64,7 @@ export function StakeholderCreateForm({
       const responseBody: unknown = await response.json().catch(() => null);
       onCreated({
         id: readCreatedStakeholderId(responseBody),
-        name: payload.name.trim(),
+        name: formatStakeholderDisplayName(payload.name, payload.legal_name),
       });
     } catch {
       setError("Layanan tidak dapat dijangkau. Coba kembali.");
@@ -78,12 +80,17 @@ export function StakeholderCreateForm({
       </div>
       <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
         <label className="field">
-          Kode stakeholder
+          Kode internal
           <input autoComplete="off" maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
+          <small className="stakeholder-internal-hint">Untuk identifikasi database, tidak tampil di tabel/profil.</small>
         </label>
         <label className="field">
-          Nama stakeholder
-          <input maxLength={160} name="name" required />
+          Nama singkat / alias
+          <input maxLength={160} name="name" placeholder="Mis. KEMENKEU" required />
+        </label>
+        <label className="field">
+          Nama lengkap / resmi
+          <input maxLength={200} name="legal_name" placeholder="Mis. Kementerian Keuangan" />
         </label>
         <label className="field">
           Sektor

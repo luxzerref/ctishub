@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
+import { formatStakeholderDisplayName } from "@/modules/stakeholders/display";
 import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -422,8 +424,9 @@ export function StakeholderList({
                   <tr key={stakeholder.id}>
                     <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
                     <td className="td-primary">
-                      <Link href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>{stakeholder.name}</Link>
-                      <small className="stakeholder-code">{stakeholder.stakeholder_code}</small>
+                      <Link href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>
+                        {formatStakeholderDisplayName(stakeholder.name, stakeholder.legal_name)}
+                      </Link>
                     </td>
                     {visibleColumns.has("sector") ? <td>{stakeholder.sector?.name ?? <span className="text-muted">Belum ditetapkan</span>}</td> : null}
                     {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
@@ -433,17 +436,21 @@ export function StakeholderList({
                     {visibleColumns.has("status") ? <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
                     <td>
                       <div className="stakeholder-row-actions">
-                        <Link className="stakeholder-view-action" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}>Lihat</Link>
+                        <Link
+                          aria-label={`Lihat profil ${stakeholder.name}`}
+                          className="stakeholder-action-icon stakeholder-action-view"
+                          href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}
+                          title="Lihat Profil"
+                        ><Icon name="eye" /></Link>
                         {!includeArchived && canArchive ? (
                           <button
-                            aria-label={`Arsipkan ${stakeholder.name}`}
-                            className="stakeholder-row-action-button"
+                            aria-label={`Arsipkan ${stakeholder.name} (bukan hapus permanen)`}
+                            className="stakeholder-action-icon stakeholder-action-archive"
                             disabled={mutatingId === stakeholder.id}
                             onClick={() => void changeArchiveState(stakeholder.id, true)}
+                            title="Arsipkan (bukan hapus permanen)"
                             type="button"
-                          >
-                            Arsipkan
-                          </button>
+                          ><Icon name="trash" /></button>
                         ) : null}
                         {includeArchived && canRestore ? (
                           <button
