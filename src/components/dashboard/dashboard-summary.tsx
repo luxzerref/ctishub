@@ -21,7 +21,7 @@ type StakeholderStatus = (typeof stakeholderStatuses)[number];
 const numberFormat = new Intl.NumberFormat("id-ID");
 const stakeholderStatusLabels: Record<StakeholderStatus, string> = {
   active: "Aktif",
-  expired: "Kadaluwarsa",
+  expired: "Kedaluwarsa",
   in_progress: "Proses",
   queued: "Antrian",
   interested: "Minat",
@@ -50,8 +50,26 @@ const sectorIcons: Record<SectorTone, IconName> = {
 const monitoringCountLabels: Record<StakeholderStatus, string> = {
   active: "Stakeholder Aktif", in_progress: "Stakeholder Proses",
   queued: "Stakeholder Antrian", interested: "Stakeholder Minat",
-  expired: "Stakeholder Kadaluwarsa",
+  expired: "Stakeholder Kedaluwarsa",
 };
+
+const defaultVisibleStatuses: StakeholderStatus[] = ["active", "in_progress", "queued"];
+const monitoringDescriptions: Record<StakeholderStatus, string> = {
+  active: "Stakeholder yang telah menjadi konstituen dan dapat berkontribusi secara aktif melalui platform CTIS.",
+  in_progress: "Stakeholder yang telah mengikuti kickoff meeting, tetapi belum menjalani bimbingan teknis sehingga belum dapat berkontribusi secara aktif melalui platform CTIS.",
+  queued: "Stakeholder yang telah mengajukan surat permohonan dan sedang menunggu tindak lanjut dari tim internal BSSN.",
+  interested: "Stakeholder yang telah menyatakan minat untuk bergabung dalam platform CTIS.",
+  expired: "Stakeholder dengan masa berlaku partisipasi yang telah berakhir.",
+};
+
+const internalModules: Array<{ title: string; description: string; href: string; icon: IconName }> = [
+  { title: "Kegiatan Tim", description: "Kelola aktivitas dan kolaborasi tim.", href: "/activities", icon: "users" },
+  { title: "Agenda & Kalender", description: "Lihat agenda dan jadwal kegiatan.", href: "/calendar", icon: "activity" },
+  { title: "Aset & Infrastruktur", description: "Pantau inventaris VM dan aset.", href: "/infrastructure", icon: "layers" },
+  { title: "Pelaporan", description: "Akses laporan operasional.", href: "/reports", icon: "chart" },
+  { title: "Dokumen", description: "Kelola dokumen dan NDA.", href: "/documents", icon: "file" },
+  { title: "Keuangan & Dinas", description: "Akses administrasi keuangan dan dinas.", href: "/finance", icon: "file" },
+];
 
 function stakeholderHref(filters: { sectorId?: string | null; status?: string }): string {
   const params = new URLSearchParams();
@@ -94,10 +112,10 @@ function Skeleton() {
   );
 }
 
-export function DashboardSummary() {
+export function DashboardSummary({ view = "progress" }: { view?: "progress" | "internal" } = {}) {
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null);
   const [sectorFilter, setSectorFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [selectedStatuses, setSelectedStatuses] = useState<StakeholderStatus[]>(defaultVisibleStatuses);
   const [showUnassigned, setShowUnassigned] = useState(false);
   const [showZero, setShowZero] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -108,8 +126,9 @@ export function DashboardSummary() {
     setLoading(true);
     setError(false);
     const params = new URLSearchParams();
-    if (sectorFilter) params.set("sector_id", sectorFilter);
-    if (statusFilter) params.set("stakeholder_status", statusFilter);
+    if (view === "progress" && sectorFilter) params.set("sector_id", sectorFilter);
+    // The API retains all statuses. Checkboxes control displayed series only,
+    // keeping the headline total and sector distribution honest.
     const query = params.toString();
     try {
       const response = await fetch(`/api/v1/dashboard/summary${query ? `?${query}` : ""}`, {
@@ -125,7 +144,7 @@ export function DashboardSummary() {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [sectorFilter, statusFilter]);
+  }, [sectorFilter, view]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,9 +171,13 @@ export function DashboardSummary() {
     ]) ?? []),
     [stakeholder],
   );
-  const visibleStatusCards = statusCards.filter(({ status }) => showZero || (statusCounts.get(status) ?? 0) > 0);
-  const visibleMonitoringPanels = monitoringPanels.filter(({ status }) => showZero || (statusCounts.get(status) ?? 0) > 0);
-  const unassignedCount = stakeholder?.by_sector.find(({ sector_id }) => sector_id === null)?.count ?? 0;
+  const selectedStatusSet = useMemo(() => new Set(selectedStatuses), [selectedStatuses]);
+  const visibleStatusCards = statusCards.filter(({ status }) =>
+    selectedStatusSet.has(status) && (showZero || (statusCounts.get(status) ?? 0) > 0));
+  const visibleMonitoringPanels = monitoringPanels.filter(({ status }) =>
+    selectedStatusSet.has(status) && (showZero || (statusCounts.get(status) ?? 0) > 0));
+  const selectedStatusCount = selectedStatuses.reduce((total, status) =>
+    total + (statusCounts.get(status) ?? 0), 0);
   const sectorMaximum = Math.max(1, ...visibleSectors.map(({ count }) => count));
   const vmStatuses = summary?.vm_inventory?.by_status.filter(({ count }) => showZero || count > 0) ?? [];
   const vmEnvironments = summary?.vm_inventory?.by_environment.filter(({ environment, count }) =>
@@ -164,11 +187,14 @@ export function DashboardSummary() {
   return (
     <>
       <SectionHero
-        eyebrow="CTIS DASHBOARD"
-        title="RINGKASAN CTIS"
-        description="Statistik operasional dari basis data, mengikuti izin akun."
+        eyebrow={view === "progress" ? "CTIS IMPLEMENTATION" : "CTIS OPERATIONS"}
+        title={view === "progress" ? "DASHBOARD PROGRESS IMPLEMENTASI" : "DASHBOARD INTERNAL TIM"}
+        description={view === "progress"
+          ? "Distribusi stakeholder dan tahapan implementasi platform CTIS."
+          : "Agenda, aktivitas tim, aset, dan akses ke pelaporan operasional."}
       />
 
+      {view === "progress" ? (
       <section aria-label="Filter dashboard" className="dashboard-filter-bar">
         <label>
           <span>Sektor</span>
@@ -185,19 +211,24 @@ export function DashboardSummary() {
             ))}
           </select>
         </label>
-        <label>
-          <span>Status Stakeholder</span>
-          <select
-            disabled={!summary?.stakeholders}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            value={statusFilter}
-          >
-            <option value="">Semua status</option>
-            {stakeholderStatuses.map((status) => (
-              <option key={status} value={status}>{stakeholderStatusLabels[status]}</option>
+        <fieldset className="dashboard-status-picker" disabled={!summary?.stakeholders}>
+          <legend>Status yang ditampilkan</legend>
+          <div className="dashboard-status-picker-options">
+            {statusCards.map(({ status, tone }) => (
+              <label className={`dashboard-status-choice ${tone}`} key={status}>
+                <input
+                  checked={selectedStatusSet.has(status)}
+                  onChange={(event) => setSelectedStatuses((current) =>
+                    event.target.checked
+                      ? stakeholderStatuses.filter((item) => item === status || current.includes(item))
+                      : current.filter((item) => item !== status))}
+                  type="checkbox"
+                />
+                <span>{stakeholderStatusLabels[status]}</span>
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <div aria-label="Opsi visualisasi" className="dashboard-visibility-options" role="group">
           <label className="dashboard-visibility-toggle">
             <input
@@ -220,7 +251,7 @@ export function DashboardSummary() {
           className="pill-select"
           onClick={() => {
             setSectorFilter("");
-            setStatusFilter("");
+            setSelectedStatuses([...defaultVisibleStatuses]);
             setShowUnassigned(false);
             setShowZero(false);
           }}
@@ -229,6 +260,7 @@ export function DashboardSummary() {
           Reset filter
         </button>
       </section>
+      ) : null}
 
       {loading ? <Skeleton /> : null}
       {error ? (
@@ -244,7 +276,7 @@ export function DashboardSummary() {
       ) : null}
       {!loading && !error && summary ? (
         <>
-          {stakeholder ? (
+          {view === "progress" ? (stakeholder ? (
             <>
               <section aria-label="Executive overview stakeholder" className="dashboard-executive">
                 <section aria-labelledby="dashboard-stakeholder-total-title" className="panel dashboard-executive-panel dashboard-summary-panel">
@@ -253,7 +285,7 @@ export function DashboardSummary() {
                       <span className="panel-icon"><Icon name="users" /></span>
                       <div>
                         <h2 id="dashboard-stakeholder-total-title">JUMLAH STAKEHOLDER</h2>
-                        <p>Record non-arsip dalam scope izin akun.</p>
+                        <p>Jumlah keseluruhan stakeholder yang terdata di database CTIS.</p>
                       </div>
                     </div>
                   </div>
@@ -277,13 +309,28 @@ export function DashboardSummary() {
                       </Link>
                     ))}
                   </div>
-                  <p className="dashboard-semantics-note">
-                    Status Aktif mengikuti nilai database dan tidak menyatakan Selesai Implementasi.
-                    Kriteria progres resmi menunggu SOP-001.
-                    {!showUnassigned && unassignedCount > 0 ? (
-                      <span className="dashboard-hidden-count"> Total tetap mencakup {numberFormat.format(unassignedCount)} stakeholder tanpa sektor; aktifkan opsi tampilkan belum ditetapkan untuk melihat rinciannya.</span>
-                    ) : null}
-                  </p>
+                  <div className="dashboard-selected-coverage">
+                    <div className="dashboard-selected-coverage-label">
+                      <span>Stakeholder pada status yang ditampilkan</span>
+                      <strong>{numberFormat.format(selectedStatusCount)}
+                        <small> dari {numberFormat.format(stakeholder.total)}</small>
+                      </strong>
+                    </div>
+                    <div
+                      aria-label={`${numberFormat.format(selectedStatusCount)} dari ${numberFormat.format(stakeholder.total)} stakeholder pada status yang dipilih`}
+                      className="dashboard-selected-coverage-track"
+                      role="img"
+                    >
+                      {visibleStatusCards.map(({ status, tone }) => (
+                        <span
+                          aria-hidden="true"
+                          className={`dashboard-selected-coverage-segment ${tone}`}
+                          key={status}
+                          style={{ width: `${stakeholder.total > 0 ? ((statusCounts.get(status) ?? 0) / stakeholder.total) * 100 : 0}%` }}
+                        />
+                      ))}
+                    </div>
+                  </div>
                   {stakeholder.by_status.some(({ status }) => !stakeholderStatuses.some((known) => known === status)) ? (
                     <div className="dashboard-unknown-status">
                       <strong>Status di luar daftar terdefinisi</strong>
@@ -302,7 +349,7 @@ export function DashboardSummary() {
                       <span className="panel-icon cyan"><Icon name="chart" /></span>
                       <div>
                         <h2 id="dashboard-sector-title">JUMLAH STAKEHOLDER PADA SEKTOR</h2>
-                        <p>Nama sektor mengikuti master data; diurutkan dari jumlah terbesar.</p>
+                        <p>Distribusi stakeholder menurut sektor IIV dalam Perpres Nomor 82 Tahun 2022; “Lainnya” merupakan kategori internal CTIS.</p>
                       </div>
                     </div>
                   </div>
@@ -342,7 +389,6 @@ export function DashboardSummary() {
                   const count = statusCounts.get(status) ?? 0;
                   const rows = visibleDashboardSectorStatusRows(visibleSectors, sectorCounts, status, showZero);
                   const maximum = Math.max(1, ...rows.map(({ statusCount }) => statusCount));
-                  const leading = [...rows].sort((left, right) => right.statusCount - left.statusCount)[0];
                   return (
                     <section aria-labelledby={`dashboard-monitor-${status}`} className={`panel dashboard-monitor-panel ${tone}`} key={status}>
                       <div className="panel-head">
@@ -350,7 +396,7 @@ export function DashboardSummary() {
                           <span className="dashboard-monitor-heading-icon"><Icon name={statusIcons[status]} /></span>
                           <div className="dashboard-monitor-heading-copy">
                             <h2 id={`dashboard-monitor-${status}`}>{title}</h2>
-                            <p>{status === "active" ? "Status database Aktif; bukan kesimpulan penyelesaian SOP." : `Status database ${stakeholderStatusLabels[status]}.`}</p>
+                            <p>{monitoringDescriptions[status]}</p>
                           </div>
                         </div>
                       </div>
@@ -380,19 +426,6 @@ export function DashboardSummary() {
                           <li className="dashboard-chart-empty">Tidak ada data untuk kombinasi filter ini.</li>
                         )}
                       </ul>
-                      {rows.length > 0 && rows.length <= 4 && count > 0 && leading ? (
-                        <div className="dashboard-monitor-insight">
-                          <span className="dashboard-monitor-insight-eyebrow">SOROTAN SEKTOR</span>
-                          <strong>{leading.sector_name}</strong>
-                          <div className="dashboard-monitor-insight-detail">
-                            <span>{numberFormat.format(leading.statusCount)} dari {numberFormat.format(count)} stakeholder</span>
-                            <b>{Math.round((leading.statusCount / count) * 100)}%</b>
-                          </div>
-                          <span aria-hidden="true" className="dashboard-monitor-insight-track">
-                            <i style={{ width: `${(leading.statusCount / count) * 100}%` }} />
-                          </span>
-                        </div>
-                      ) : null}
                     </section>
                   );
                 })}
@@ -404,8 +437,22 @@ export function DashboardSummary() {
               <h2>Analitik Stakeholder tidak tersedia</h2>
               <p>Data Stakeholder memerlukan permission <code>stakeholders:read</code>.</p>
             </section>
-          )}
+          )) : null}
 
+          {view === "internal" ? (
+          <>
+            <section aria-label="Akses cepat modul internal" className="dashboard-internal-shortcuts">
+              {internalModules.map(({ title, description, href, icon }) => (
+                <Link className="dashboard-internal-shortcut" href={href} key={href}>
+                  <span className="dashboard-internal-shortcut-icon"><Icon name={icon} /></span>
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{description}</small>
+                  </span>
+                  <Icon name="arrow-right" />
+                </Link>
+              ))}
+            </section>
           <section aria-label="Ringkasan operasional" className="dashboard-operations">
             <section aria-labelledby="dashboard-agenda-title" className="panel dashboard-operation-panel">
               <div className="panel-head">
@@ -482,6 +529,34 @@ export function DashboardSummary() {
               )}
             </section>
           </section>
+          <section aria-labelledby="dashboard-recent-title" className="panel dashboard-internal-recent">
+            <div className="panel-head">
+              <div className="panel-head-left">
+                <span className="panel-icon"><Icon name="activity" /></span>
+                <div>
+                  <h2 id="dashboard-recent-title">AKTIVITAS STAKEHOLDER TERBARU</h2>
+                  <p>Jejak aktivitas operasional terbaru yang dapat diakses akun.</p>
+                </div>
+              </div>
+            </div>
+            {summary.recent_activity === null ? (
+              <p className="dashboard-permission-note">Aktivitas terbaru memerlukan izin baca aktivitas stakeholder.</p>
+            ) : summary.recent_activity.length ? (
+              <ul className="dashboard-internal-recent-list">
+                {summary.recent_activity.slice(0, 5).map((activity) => (
+                  <li key={activity.id}>
+                    <strong>{activity.stakeholder_name}</strong>
+                    <span>{activity.description}</span>
+                    <time dateTime={activity.created_at}>{formatDateTime(activity.created_at)}</time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-state dashboard-operation-empty">Belum ada aktivitas terbaru.</p>
+            )}
+          </section>
+          </>
+          ) : null}
         </>
       ) : null}
 
