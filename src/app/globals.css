@@ -2373,3 +2373,87 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .stakeholder-logo-editor .stakeholder-logo-message{margin:0;color:var(--mint);font:11px var(--sans);}
 @media(max-width:640px){.stakeholder-logo-editor{grid-column:auto}.stakeholder-logo-editor-preview{align-items:flex-start}}
 
+
+
+/* Dashboard presentation V2: restrained color-coded status and sector analytics. */
+:root[data-theme] .dashboard-status-card {
+  --dashboard-card-accent: #6187bd;
+  border:1px solid color-mix(in srgb,var(--dashboard-card-accent) 33%,var(--edge));
+  border-top:3px solid var(--dashboard-card-accent);
+  border-radius:9px;
+  background:color-mix(in srgb,var(--dashboard-card-accent) 11%,var(--panel));
+  padding:12px 12px 11px;
+  transition:background .16s ease,transform .16s ease,border-color .16s ease;
+}
+:root[data-theme] .dashboard-status-card:hover {
+  transform:translateY(-2px);
+  border-color:var(--dashboard-card-accent);
+  background:color-mix(in srgb,var(--dashboard-card-accent) 17%,var(--panel));
+}
+:root[data-theme] .dashboard-status-card strong {color:var(--ink);font-size:21px;}
+:root[data-theme] .dashboard-status-card.teal{--dashboard-card-accent:#20a98c;}
+:root[data-theme] .dashboard-status-card.amber{--dashboard-card-accent:#d59a32;}
+:root[data-theme] .dashboard-status-card.purple{--dashboard-card-accent:#9876d5;}
+:root[data-theme] .dashboard-status-card.cyan{--dashboard-card-accent:#319bc7;}
+:root[data-theme] .dashboard-status-card.rose{--dashboard-card-accent:#d37791;}
+:root[data-theme] .dashboard-status-card span{font-weight:600;}
+:root[data-theme] .dashboard-total strong {
+  background:linear-gradient(110deg,var(--ink) 15%,var(--menu-accent) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.dashboard-visibility-options {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;
+  margin-left:auto;padding:2px 0;
+}
+.dashboard-filter-bar .dashboard-visibility-toggle {
+  display:inline-flex;align-items:center;gap:7px;min-width:0;
+  font:600 11px/1.4 var(--sans);color:var(--secondary);cursor:pointer;
+}
+.dashboard-visibility-toggle input{width:15px;height:15px;margin:0;accent-color:var(--menu-accent);}
+.dashboard-visibility-toggle span{white-space:nowrap;}
+.dashboard-hidden-count{display:block;margin-top:5px;color:var(--secondary);font-weight:600;}
+.dashboard-sector-tone-government{--dashboard-sector-color:#5384d1;--dashboard-sector-soft:#8fb5ed;}
+.dashboard-sector-tone-energy{--dashboard-sector-color:#dc9b36;--dashboard-sector-soft:#f0bf72;}
+.dashboard-sector-tone-transport{--dashboard-sector-color:#9570d4;--dashboard-sector-soft:#c0a6ed;}
+.dashboard-sector-tone-finance{--dashboard-sector-color:#229f83;--dashboard-sector-soft:#68c9ae;}
+.dashboard-sector-tone-health{--dashboard-sector-color:#d46c91;--dashboard-sector-soft:#edacbe;}
+.dashboard-sector-tone-ict{--dashboard-sector-color:#269dc0;--dashboard-sector-soft:#79cde4;}
+.dashboard-sector-tone-food{--dashboard-sector-color:#84aa41;--dashboard-sector-soft:#b5d77a;}
+.dashboard-sector-tone-defense{--dashboard-sector-color:#b96782;--dashboard-sector-soft:#dc9fb3;}
+.dashboard-sector-tone-neutral{--dashboard-sector-color:#6b829a;--dashboard-sector-soft:#a2b4c5;}
+:root[data-theme] .dashboard-sector-bars .dashboard-bar-track i {
+  background:linear-gradient(90deg,var(--dashboard-sector-color,#6b829a),var(--dashboard-sector-soft,#a2b4c5));
+  box-shadow:0 0 8px color-mix(in srgb,var(--dashboard-sector-color,#6b829a) 28%,transparent);
+}
+.dashboard-sector-name{display:flex;align-items:center;gap:8px;}
+.dashboard-sector-name::before{
+  content:"";width:7px;height:7px;border-radius:50%;flex:0 0 7px;
+  background:var(--dashboard-sector-color,#6b829a);
+}
+:root[data-theme] .dashboard-monitor-panel {
+  --dashboard-monitor-accent:#278c7c;
+  border-top:3px solid var(--dashboard-monitor-accent);
+}
+:root[data-theme] .dashboard-monitor-panel.teal{--dashboard-monitor-accent:#1ca78a;}
+:root[data-theme] .dashboard-monitor-panel.amber{--dashboard-monitor-accent:#cc9434;}
+:root[data-theme] .dashboard-monitor-panel.purple{--dashboard-monitor-accent:#9475d1;}
+:root[data-theme] .dashboard-monitor-panel .panel-head {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--dashboard-monitor-accent) 9%,var(--panel)),transparent);
+}
+:root[data-theme] .dashboard-monitor-panel .panel-head h2,
+:root[data-theme] .dashboard-monitor-panel .dashboard-monitor-kpi{
+  color:var(--dashboard-monitor-accent);
+}
+:root[data-theme] .dashboard-monitor-panel .dashboard-monitor-bars li a>i b{
+  background:linear-gradient(90deg,var(--dashboard-sector-color,#6b829a),var(--dashboard-sector-soft,#a2b4c5));
+}
+@media(max-width:1000px){
+  .dashboard-visibility-options{margin-left:0;width:100%;}
+}
+@media(max-width:560px){
+  .dashboard-filter-bar .dashboard-visibility-toggle{flex:1 1 100%;}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme] .dashboard-status-card{transition:none;}
+  :root[data-theme] .dashboard-status-card:hover{transform:none;}
+}

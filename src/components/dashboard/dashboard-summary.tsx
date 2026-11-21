@@ -5,6 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { SectionHero } from "@/components/layout/section-hero";
+import { getSectorTone } from "@/components/stakeholders/sector-badge";
+import {
+  visibleDashboardSectors,
+  visibleDashboardSectorOptions,
+  visibleDashboardSectorStatusRows,
+} from "@/modules/dashboard/presentation";
 import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboard/summary";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
@@ -21,14 +27,14 @@ const stakeholderStatusLabels: Record<StakeholderStatus, string> = {
   interested: "Minat",
 };
 const statusCards: Array<{ status: StakeholderStatus; tone: string }> = [
-  { status: "active", tone: "cyan" },
+  { status: "active", tone: "teal" },
   { status: "in_progress", tone: "amber" },
   { status: "queued", tone: "purple" },
-  { status: "interested", tone: "teal" },
+  { status: "interested", tone: "cyan" },
   { status: "expired", tone: "rose" },
 ];
 const monitoringPanels: Array<{ status: StakeholderStatus; title: string; tone: string }> = [
-  { status: "active", title: "STAKEHOLDER AKTIF PER SEKTOR", tone: "cyan" },
+  { status: "active", title: "STAKEHOLDER AKTIF PER SEKTOR", tone: "teal" },
   { status: "in_progress", title: "STAKEHOLDER PROSES PER SEKTOR", tone: "amber" },
   { status: "queued", title: "STAKEHOLDER DALAM ANTRIAN PER SEKTOR", tone: "purple" },
 ];
@@ -78,6 +84,8 @@ export function DashboardSummary() {
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null);
   const [sectorFilter, setSectorFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [showUnassigned, setShowUnassigned] = useState(false);
+  const [showZero, setShowZero] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -116,7 +124,13 @@ export function DashboardSummary() {
     () => new Map(stakeholder?.by_status.map(({ status, count }) => [status, count]) ?? []),
     [stakeholder],
   );
-  const sectorOptions = stakeholder?.sector_options ?? [];
+  const visibility = useMemo(() => ({ showUnassigned, showZero }), [showUnassigned, showZero]);
+  const visibleSectors = useMemo(() =>
+    visibleDashboardSectors(stakeholder?.by_sector ?? [], visibility),
+  [stakeholder, visibility]);
+  const sectorOptions = useMemo(() =>
+    visibleDashboardSectorOptions(stakeholder?.sector_options ?? [], stakeholder?.by_sector ?? [], visibility),
+  [stakeholder, visibility]);
   const sectorCounts = useMemo(
     () => new Map(stakeholder?.by_sector_status.map(({ sector_id, status, count }) => [
       `${sector_id ?? unassignedSectorFilter}:${status}`,
@@ -124,10 +138,14 @@ export function DashboardSummary() {
     ]) ?? []),
     [stakeholder],
   );
-  const barMaximum = (status: StakeholderStatus) =>
-    Math.max(1, ...(stakeholder?.by_sector.map(({ sector_id }) =>
-      sectorCounts.get(`${sector_id ?? unassignedSectorFilter}:${status}`) ?? 0,
-    ) ?? []));
+  const visibleStatusCards = statusCards.filter(({ status }) => showZero || (statusCounts.get(status) ?? 0) > 0);
+  const visibleMonitoringPanels = monitoringPanels.filter(({ status }) => showZero || (statusCounts.get(status) ?? 0) > 0);
+  const unassignedCount = stakeholder?.by_sector.find(({ sector_id }) => sector_id === null)?.count ?? 0;
+  const sectorMaximum = Math.max(1, ...visibleSectors.map(({ count }) => count));
+  const vmStatuses = summary?.vm_inventory?.by_status.filter(({ count }) => showZero || count > 0) ?? [];
+  const vmEnvironments = summary?.vm_inventory?.by_environment.filter(({ environment, count }) =>
+    (showZero || count > 0) && (showUnassigned || Boolean(environment?.trim())),
+  ) ?? [];
 
   return (
     <>
@@ -166,11 +184,31 @@ export function DashboardSummary() {
             ))}
           </select>
         </label>
+        <div aria-label="Opsi visualisasi" className="dashboard-visibility-options" role="group">
+          <label className="dashboard-visibility-toggle">
+            <input
+              checked={showUnassigned}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                setShowUnassigned(enabled);
+                if (!enabled && sectorFilter === unassignedSectorFilter) setSectorFilter("");
+              }}
+              type="checkbox"
+            />
+            <span>Tampilkan belum ditetapkan</span>
+          </label>
+          <label className="dashboard-visibility-toggle">
+            <input checked={showZero} onChange={(event) => setShowZero(event.target.checked)} type="checkbox" />
+            <span>Tampilkan nilai 0</span>
+          </label>
+        </div>
         <button
           className="pill-select"
           onClick={() => {
             setSectorFilter("");
             setStatusFilter("");
+            setShowUnassigned(false);
+            setShowZero(false);
           }}
           type="button"
         >
@@ -210,7 +248,7 @@ export function DashboardSummary() {
                     <span>Stakeholder</span>
                   </div>
                   <div className="dashboard-status-cards">
-                    {statusCards.map(({ status, tone }) => (
+                    {visibleStatusCards.map(({ status, tone }) => (
                       <Link
                         aria-label={`Lihat stakeholder status ${stakeholderStatusLabels[status]}, ${numberFormat.format(statusCounts.get(status) ?? 0)} data`}
                         className={`dashboard-status-card ${tone}`}
@@ -225,6 +263,9 @@ export function DashboardSummary() {
                   <p className="dashboard-semantics-note">
                     Status Aktif mengikuti nilai database dan tidak menyatakan Selesai Implementasi.
                     Kriteria progres resmi menunggu SOP-001.
+                    {!showUnassigned && unassignedCount > 0 ? (
+                      <span className="dashboard-hidden-count"> Total tetap mencakup {numberFormat.format(unassignedCount)} stakeholder tanpa sektor; aktifkan opsi tampilkan belum ditetapkan untuk melihat rinciannya.</span>
+                    ) : null}
                   </p>
                   {stakeholder.by_status.some(({ status }) => !stakeholderStatuses.some((known) => known === status)) ? (
                     <div className="dashboard-unknown-status">
@@ -248,19 +289,18 @@ export function DashboardSummary() {
                       </div>
                     </div>
                   </div>
-                  {stakeholder.total > 0 && stakeholder.by_sector.length ? (
+                  {visibleSectors.length ? (
                     <ul className="dashboard-sector-bars">
-                      {stakeholder.by_sector.map((sector) => {
-                        const maximum = Math.max(1, ...stakeholder.by_sector.map(({ count }) => count));
+                      {visibleSectors.map((sector) => {
                         return (
-                          <li key={sector.sector_id ?? sector.sector_code}>
+                          <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name)}`} key={sector.sector_id ?? sector.sector_code}>
                             <Link
                               aria-label={`Lihat ${numberFormat.format(sector.count)} stakeholder pada sektor ${sector.sector_name}`}
                               href={stakeholderHref({ sectorId: sector.sector_id })}
                             >
                               <span className="dashboard-sector-name">{sector.sector_name}</span>
                               <span aria-hidden="true" className="dashboard-bar-track">
-                                <i style={{ width: `${(sector.count / maximum) * 100}%` }} />
+                                <i style={{ width: `${(sector.count / sectorMaximum) * 100}%` }} />
                               </span>
                               <strong>{numberFormat.format(sector.count)}</strong>
                             </Link>
@@ -269,15 +309,17 @@ export function DashboardSummary() {
                       })}
                     </ul>
                   ) : (
-                    <p className="empty-state">Belum ada data stakeholder pada sektor mana pun.</p>
+                    <p className="empty-state">Tidak ada sektor dengan data untuk filter dan opsi tampilan ini.</p>
                   )}
                 </section>
               </section>
 
+              {visibleMonitoringPanels.length ? (
               <section aria-label="Monitoring implementasi berdasarkan status" className="dashboard-monitoring">
-                {monitoringPanels.map(({ status, title, tone }) => {
+                {visibleMonitoringPanels.map(({ status, title, tone }) => {
                   const count = statusCounts.get(status) ?? 0;
-                  const maximum = barMaximum(status);
+                  const rows = visibleDashboardSectorStatusRows(visibleSectors, sectorCounts, status, showZero);
+                  const maximum = Math.max(1, ...rows.map(({ statusCount }) => statusCount));
                   return (
                     <section aria-labelledby={`dashboard-monitor-${status}`} className={`panel dashboard-monitor-panel ${tone}`} key={status}>
                       <div className="panel-head">
@@ -288,10 +330,10 @@ export function DashboardSummary() {
                       </div>
                       <strong className="dashboard-monitor-kpi">{numberFormat.format(count)}</strong>
                       <ul className="dashboard-monitor-bars">
-                        {stakeholder.total > 0 && stakeholder.by_sector.length ? stakeholder.by_sector.map((sector) => {
-                          const sectorCount = sectorCounts.get(`${sector.sector_id ?? unassignedSectorFilter}:${status}`) ?? 0;
+                        {rows.length ? rows.map((sector) => {
+                          const sectorCount = sector.statusCount;
                           return (
-                            <li key={sector.sector_id ?? sector.sector_code}>
+                            <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name)}`} key={sector.sector_id ?? sector.sector_code}>
                               <Link
                                 aria-label={`Lihat ${numberFormat.format(sectorCount)} stakeholder status ${stakeholderStatusLabels[status]} pada sektor ${sector.sector_name}`}
                                 href={stakeholderHref({ sectorId: sector.sector_id, status })}
@@ -310,6 +352,7 @@ export function DashboardSummary() {
                   );
                 })}
               </section>
+              ) : null}
             </>
           ) : (
             <section aria-live="polite" className="panel dashboard-locked">
@@ -379,13 +422,13 @@ export function DashboardSummary() {
                   <div className="dashboard-vm-distributions">
                     <div>
                       <h3>Status</h3>
-                      {summary.vm_inventory.by_status.length ? summary.vm_inventory.by_status.map(({ status, count }) => (
+                      {vmStatuses.length ? vmStatuses.map(({ status, count }) => (
                         <p key={status}><span>{status === "active" ? "Aktif" : status}</span><strong>{numberFormat.format(count)}</strong></p>
                       )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
                     <div>
                       <h3>Environment</h3>
-                      {summary.vm_inventory.by_environment.length ? summary.vm_inventory.by_environment.map(({ environment, count }) => (
+                      {vmEnvironments.length ? vmEnvironments.map(({ environment, count }) => (
                         <p key={environment ?? "unassigned"}><span>{environment ?? "Belum ditetapkan"}</span><strong>{numberFormat.format(count)}</strong></p>
                       )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
