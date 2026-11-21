@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return adminRequest("administration:manage-master-data", "create reference option", async (actor) => {
     const input = parseReferenceCreate(await jsonObject(request, [
-      "category", "code", "label", "description", "sort_order", "is_active",
+      "category", "code", "label", "description", "sort_order", "is_active", "sector_id",
     ]));
     const id = await createReferenceOption(input, actor.id);
     return Response.json({ data: { id } }, { status: 201 });

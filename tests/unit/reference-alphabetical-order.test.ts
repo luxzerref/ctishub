@@ -28,9 +28,14 @@ describe("automatic A-Z reference choice ordering", () => {
   it.each(referenceCategories)(
     "sorts $label dropdown choices by visible name, not legacy sortOrder",
     async ({ code }) => {
-      await listActiveReferenceOptions(code);
+      await listActiveReferenceOptions(code, code === "industry_subsector" ? "sector-test" : undefined);
       expect(db.referenceOption.findMany).toHaveBeenCalledWith({
-        where: { category: code, isActive: true },
+        where: {
+          category: code,
+          isActive: true,
+          ...(code === "industry_subsector" ? { sectorId: "sector-test" } : {}),
+          ...(code === "organization_type" ? { code: { not: "organization" } } : {}),
+        },
         select: { code: true, label: true },
         orderBy: alphabeticalOrder,
         take: 500,
@@ -46,7 +51,7 @@ describe("automatic A-Z reference choice ordering", () => {
         where: { category: code },
         select: {
           id: true, category: true, code: true, label: true,
-          description: true, sortOrder: true, isActive: true,
+          description: true, sectorId: true, sortOrder: true, isActive: true,
         },
         orderBy: alphabeticalOrder,
         take: 500,
@@ -68,6 +73,6 @@ describe("automatic A-Z reference choice ordering", () => {
     expect(source).toContain("<AdminTableToolbar");
     expect(source).toContain('onClick={() => void remove(row)}');
     expect(source).toContain("Nama (A–Z)");
-    expect(source).toContain("colSpan={6}");
+    expect(source).toContain('colSpan={category === "industry_subsector" ? 7 : 6}');
   });
 });

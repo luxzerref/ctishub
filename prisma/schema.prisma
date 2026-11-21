@@ -100,6 +100,7 @@ model Sector {
 
   stakeholders Stakeholder[]
 
+  subsectorOptions ReferenceOption[] @relation("SubsectorSector")
   @@map("sectors")
 }
 
@@ -115,9 +116,16 @@ model ReferenceOption {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+  sectorId String?
+
+
+  sector Sector? @relation("SubsectorSector", fields: [sectorId], references: [id], onDelete: Restrict)
+  stakeholderOwnerships Stakeholder[] @relation("StakeholderOwnershipOption")
+  stakeholderSubsectors Stakeholder[] @relation("StakeholderSubsectorOption")
 
   @@unique([category, code])
   @@index([category, isActive, sortOrder])
+  @@index([category, sectorId, isActive, label])
   @@map("reference_options")
 }
 
@@ -126,8 +134,11 @@ model Stakeholder {
   code            String    @unique
   name            String
   legalName       String?
-  stakeholderType String?   @default("organization")
+  stakeholderType String?   
   sectorId        String?
+  ownershipOptionId String?
+  subsectorOptionId String?
+  parentStakeholderId String?
   primaryContact  String?
   email           String?
   phone           String?
@@ -155,6 +166,14 @@ model Stakeholder {
   activities        StakeholderActivity[]
   ctisActivities     CtisActivityStakeholder[]
 
+  ownershipOption ReferenceOption? @relation("StakeholderOwnershipOption", fields: [ownershipOptionId], references: [id], onDelete: Restrict)
+  subsectorOption ReferenceOption? @relation("StakeholderSubsectorOption", fields: [subsectorOptionId], references: [id], onDelete: Restrict)
+  parentStakeholder Stakeholder? @relation("StakeholderHierarchy", fields: [parentStakeholderId], references: [id], onDelete: Restrict)
+  childStakeholders Stakeholder[] @relation("StakeholderHierarchy")
+
+  @@index([ownershipOptionId])
+  @@index([subsectorOptionId])
+  @@index([parentStakeholderId])
   @@map("stakeholders")
 }
 

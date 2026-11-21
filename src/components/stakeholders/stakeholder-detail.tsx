@@ -292,6 +292,13 @@ export function StakeholderDetail({
               <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
               <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
+              <div><dt>Kepemilikan</dt><dd>{stakeholder.ownership_label ?? "Belum diisi"}</dd></div>
+              <div><dt>Subsektor</dt><dd>{stakeholder.industry_subsector_label ?? "Belum diisi"}</dd></div>
+              <div><dt>Organisasi induk</dt><dd>{stakeholder.parent_stakeholder
+                ? <Link href={`/stakeholders/${encodeURIComponent(stakeholder.parent_stakeholder.id)}`}>
+                    {stakeholder.parent_stakeholder.name}
+                  </Link>
+                : "Belum diisi"}</dd></div>
               <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
               <div><dt>Pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
               <div><dt>Mulai implementasi</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>

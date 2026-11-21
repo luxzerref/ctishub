@@ -169,6 +169,8 @@ describe("reference usage badges and labels", () => {
       }]);
       const groupKey: Record<ReferenceCategory, string> = {
         organization_type: "stakeholderType",
+        ownership_type: "stakeholderType",
+        industry_subsector: "stakeholderType",
         activity_type: "activityType",
         vm_environment: "environment",
         vm_operating_system: "operatingSystem",

@@ -11,6 +11,10 @@ describe("Master Data row numbers", () => {
     expect(source).toContain('<th className="admin-row-number" scope="col">No.</th>');
     expect(source).toContain(`{${collection}.map((${item}, index) => (`);
     expect(source).toContain('<td className="admin-row-number">{index + 1}</td>');
-    expect(source).toContain("colSpan={6}");
+    expect(source).toContain(
+      source.includes("Master Data — Pilihan Formulir")
+        ? 'colSpan={category === "industry_subsector" ? 7 : 6}'
+        : "colSpan={6}",
+    );
   });
 });

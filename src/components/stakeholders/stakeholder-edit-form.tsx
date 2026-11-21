@@ -6,6 +6,7 @@ import type { StakeholderOverviewDto } from "@/modules/stakeholders/read";
 import type { StakeholderFormSector } from "@/components/stakeholders/stakeholder-create-form";
 import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 import { ReferenceSelect } from "@/components/ui/reference-select";
+import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 
 const statusLabels: Record<string, string> = {
@@ -132,6 +133,9 @@ export function StakeholderEditForm({
       legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
       stakeholder_type: String(form.get("stakeholder_type") ?? "") || null,
+      ownership_type: String(form.get("ownership_type") ?? "") || null,
+      industry_subsector: String(form.get("industry_subsector") ?? "") || null,
+      parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
       submitted_at: String(form.get("submitted_at") ?? "") || null,
@@ -213,6 +217,7 @@ export function StakeholderEditForm({
             name="sector_id"
             onChange={(event) => setSelectedSectorId(event.target.value)}
             value={selectedSectorId}
+            required
           >
             <option value="">{sectorsLoading ? "Memuat sektor…" : "Belum ditetapkan"}</option>
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
@@ -222,9 +227,15 @@ export function StakeholderEditForm({
         <label className="field">
           Jenis Organisasi
           <ReferenceSelect category="organization_type"
-            currentValue={stakeholder.stakeholder_type ?? "organization"}
+            currentValue={stakeholder.stakeholder_type}
             name="stakeholder_type" optional={false} />
         </label>
+        <StakeholderProfileFields key={stakeholder.id} sectorId={selectedSectorId}
+          initialSectorId={currentSectorId}
+          initialOwnership={stakeholder.ownership_type}
+          initialSubsector={stakeholder.industry_subsector}
+          initialParent={stakeholder.parent_stakeholder}
+          stakeholderId={stakeholder.id} />
         <label className="field">PIC<input defaultValue={stakeholder.pic_name ?? ""} maxLength={160} name="pic_name" /></label>
         <label className="field">
           Status

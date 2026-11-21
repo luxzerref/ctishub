@@ -14,6 +14,9 @@ const templateHeaders = [
   "sector_code",
   "legal_name",
   "stakeholder_type",
+  "ownership_type",
+  "industry_subsector",
+  "parent_stakeholder_code",
   "pic_name",
   "submitted_at",
   "implemented_at",
@@ -126,6 +129,7 @@ async function readRows(buffer: Buffer, filename: string): Promise<Array<{ row: 
 function toMutationInput(
   values: Record<string, string>,
   sectorId: string | null,
+  parentId: string | null,
 ): StakeholderMutationInput {
   return parseStakeholderMutation({
     code: values.code,
@@ -134,6 +138,9 @@ function toMutationInput(
     sector_id: sectorId,
     legal_name: values.legal_name || null,
     stakeholder_type: values.stakeholder_type || null,
+    ownership_type: values.ownership_type || null,
+    industry_subsector: values.industry_subsector || null,
+    parent_stakeholder_id: parentId,
     pic_name: values.pic_name || null,
     submitted_at: values.submitted_at || null,
     implemented_at: values.implemented_at || null,
@@ -152,6 +159,19 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     select: { code: true },
   });
   const activeOrganizationTypes = new Set(organizationTypes.map((item) => item.code));
+  const requestedParentCodes = [...new Set(rows.map(({ values }) => values.parent_stakeholder_code).filter(Boolean))];
+  const [ownershipOptions, subsectorOptions, parents] = await Promise.all([
+    prisma.referenceOption.findMany({ where: { category: "ownership_type", isActive: true }, select: { code: true } }),
+    prisma.referenceOption.findMany({ where: { category: "industry_subsector", isActive: true },
+      select: { code: true, sectorId: true } }),
+    requestedParentCodes.length
+      ? prisma.stakeholder.findMany({ where: { archivedAt: null, code: { in: requestedParentCodes } },
+          select: { id: true, code: true } })
+      : Promise.resolve([]),
+  ]);
+  const validOwnership = new Set(ownershipOptions.map((item) => item.code));
+  const subsectorsByCode = new Map(subsectorOptions.map((item) => [item.code, item.sectorId]));
+  const parentIds = new Map(parents.map((item) => [item.code, item.id]));
 
 
   const results: StakeholderImportRowResult[] = [];
@@ -167,10 +187,20 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     const sectorCode = values.sector_code?.toLowerCase();
     const sectorId = sectorCode ? sectorIds.get(sectorCode) : null;
     if (sectorCode && !sectorId) errors.push("INVALID_SECTOR");
-    const organizationType = values.stakeholder_type || "organization";
-    if (!activeOrganizationTypes.has(organizationType)) errors.push("INVALID_STAKEHOLDER_TYPE");
+    const organizationType = values.stakeholder_type || "";
+    if (!sectorId || !organizationType) errors.push("REQUIRED_CLASSIFICATION");
+    if (!/^ORG00[1-9]$/.test(organizationType) || !activeOrganizationTypes.has(organizationType)) {
+      errors.push("INVALID_STAKEHOLDER_TYPE");
+    }
+    if (values.ownership_type && !validOwnership.has(values.ownership_type)) errors.push("INVALID_OWNERSHIP");
+    if (values.industry_subsector && subsectorsByCode.get(values.industry_subsector) !== sectorId) {
+      errors.push("INVALID_SUBSECTOR");
+    }
+    const parentId = values.parent_stakeholder_code
+      ? parentIds.get(values.parent_stakeholder_code) ?? null : null;
+    if (values.parent_stakeholder_code && !parentId) errors.push("INVALID_PARENT");
     try {
-      const input = toMutationInput(values, sectorId ?? null);
+      const input = toMutationInput(values, sectorId ?? null, parentId);
       if (!input.code || !input.name) throw new Error("REQUIRED_FIELD");
       if (incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
       if (incomingNames.has(input.name.toLowerCase())) errors.push("DUPLICATE_FILE_NAME");
@@ -252,7 +282,7 @@ export async function importStakeholders(
       if (conflicts.length) throw new StakeholderImportError(409, "IMPORT_CONFLICT");
     }
     const organizationCodes = [...new Set(preview.validRows.map(
-      ({ input }) => input.stakeholderType || "organization",
+      ({ input }) => input.stakeholderType!,
     ))];
     // Hold KEY SHARE locks on validated codes for the entire import, so a
     // concurrent admin code rename cannot leave newly imported rows on the
@@ -261,6 +291,24 @@ export async function importStakeholders(
       if (!await referenceCodeIsSelectable(transaction, "organization_type", code)) {
         throw new StakeholderImportError(409, "IMPORT_CONFLICT");
       }
+    }
+    const referencedOptions = await transaction.referenceOption.findMany({
+      where: { OR: [
+        { category: "ownership_type", code: { in: preview.validRows.map(({ input }) => input.ownershipTypeCode).filter((v): v is string => Boolean(v)) } },
+        { category: "industry_subsector", code: { in: preview.validRows.map(({ input }) => input.industrySubsectorCode).filter((v): v is string => Boolean(v)) } },
+      ] },
+      select: { id: true, category: true, code: true, sectorId: true },
+    });
+    const referenceMap = new Map(referencedOptions.map((item) => [`${item.category}:${item.code}`, item]));
+    for (const option of referencedOptions) {
+      if (!await referenceCodeIsSelectable(transaction, option.category as "ownership_type" | "industry_subsector", option.code)) {
+        throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+      }
+    }
+    const parentIds = [...new Set(preview.validRows.map(({ input }) => input.parentStakeholderId).filter((id): id is string => Boolean(id)))];
+    if (parentIds.length) {
+      const found = await transaction.stakeholder.count({ where: { id: { in: parentIds }, archivedAt: null } });
+      if (found !== parentIds.length) throw new StakeholderImportError(409, "IMPORT_CONFLICT");
     }
     const sectorIds = [...new Set(preview.validRows.map(({ input }) => input.sectorId).filter((id): id is string => Boolean(id)))];
     if (sectorIds.length) {
@@ -271,15 +319,26 @@ export async function importStakeholders(
     }
     for (const row of preview.validRows) {
       const input = row.input;
-      if (!input.status) throw new StakeholderImportError(422, "INVALID_ROW");
+      if (!input.status || !input.sectorId || !input.stakeholderType) {
+        throw new StakeholderImportError(422, "INVALID_ROW");
+      }
+      const ownership = input.ownershipTypeCode ? referenceMap.get(`ownership_type:${input.ownershipTypeCode}`) : null;
+      const subsector = input.industrySubsectorCode ? referenceMap.get(`industry_subsector:${input.industrySubsectorCode}`) : null;
+      if ((input.ownershipTypeCode && !ownership) ||
+          (input.industrySubsectorCode && (!subsector || subsector.sectorId !== input.sectorId))) {
+        throw new StakeholderImportError(409, "IMPORT_CONFLICT");
+      }
       const stakeholder = await transaction.stakeholder.create({
         data: {
           code: row.code,
           name: row.name,
           status: input.status,
           legalName: input.legalName ?? null,
-          stakeholderType: input.stakeholderType ?? "organization",
-          sectorId: input.sectorId ?? null,
+          stakeholderType: input.stakeholderType,
+          sectorId: input.sectorId,
+          ownershipOptionId: ownership?.id ?? null,
+          subsectorOptionId: subsector?.id ?? null,
+          parentStakeholderId: input.parentStakeholderId ?? null,
           picName: input.picName ?? null,
           submittedAt: input.submittedAt ?? null,
           implementedAt: input.implementedAt ?? null,

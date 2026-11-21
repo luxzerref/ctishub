@@ -6,6 +6,8 @@ import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { useCallback, useEffect, useState } from "react";
+import { useReferenceOptions } from "@/components/ui/reference-select";
+import { displayReferenceValue } from "@/modules/reference/catalog";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -39,6 +41,9 @@ function StakeholderNameCell({ id, name, legalName, logoUrl }: { id: string; nam
 }
 const selectableColumns = [
   { id: "sector", label: "Sektor" },
+  { id: "organization", label: "Jenis organisasi" },
+  { id: "ownership", label: "Kepemilikan" },
+  { id: "subsector", label: "Subsektor" },
   { id: "pic", label: "PIC" },
   { id: "whitelist", label: "Aset Whitelist" },
   { id: "submitted", label: "Pengajuan" },
@@ -87,6 +92,12 @@ export function StakeholderList({
   const [search, setSearch] = useState("");
   const [sectorId, setSectorId] = useState(initialSectorId);
   const [status, setStatus] = useState(initialStatus);
+  const [organizationType, setOrganizationType] = useState("");
+  const [ownershipType, setOwnershipType] = useState("");
+  const [industrySubsector, setIndustrySubsector] = useState("");
+  const { options: organizationTypes } = useReferenceOptions("organization_type");
+  const { options: ownershipTypes } = useReferenceOptions("ownership_type");
+  const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
   const [sort, setSort] = useState<StakeholderSortField>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
@@ -134,6 +145,9 @@ export function StakeholderList({
       if (search) query.set("search", search);
       if (sectorId) query.set("sector_id", sectorId);
       if (status) query.set("stakeholder_status", status);
+      if (organizationType) query.set("stakeholder_type", organizationType);
+      if (ownershipType) query.set("ownership_type", ownershipType);
+      if (industrySubsector) query.set("industry_subsector", industrySubsector);
       if (ndaStatus) query.set("nda_status", ndaStatus);
       if (includeArchived) query.set("include_archived", "true");
 
@@ -156,7 +170,7 @@ export function StakeholderList({
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [includeArchived, ndaStatus, order, page, search, sectorId, sort, status]);
+  }, [includeArchived, ndaStatus, order, page, search, sectorId, sort, status, organizationType, ownershipType, industrySubsector]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,11 +192,14 @@ export function StakeholderList({
     setSearch("");
     setSectorId("");
     setStatus("");
+    setOrganizationType("");
+    setOwnershipType("");
+    setIndustrySubsector("");
     setNdaStatus("");
     setIncludeArchived(false);
     setPage(1);
   };
-  const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || includeArchived);
+  const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || organizationType || ownershipType || industrySubsector || includeArchived);
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
   const sectorTotal = Math.max(1, result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0);
   const paginationPages = Array.from(new Set([
@@ -351,10 +368,37 @@ export function StakeholderList({
         </label>
         <label className="stakeholder-sector-filter">
           <span className="visually-hidden">Filter sektor</span>
-          <select className="pill-select" onChange={(event) => { setSectorId(event.target.value); setPage(1); }} value={sectorId}>
+          <select className="pill-select" onChange={(event) => { setSectorId(event.target.value); setIndustrySubsector(""); setPage(1); }} value={sectorId}>
             <option value="">Semua sektor</option>
             {sectorId === unassignedSectorFilter ? <option value={unassignedSectorFilter}>Belum ditetapkan</option> : null}
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
+          </select>
+        </label>
+        <label className="stakeholder-filter">
+          <span className="visually-hidden">Filter jenis organisasi</span>
+          <select className="pill-select" value={organizationType}
+            onChange={(event) => { setOrganizationType(event.target.value); setPage(1); }}>
+            <option value="">Semua jenis organisasi</option>
+            <option value="__unassigned__">Belum diisi</option>
+            {organizationTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
+          </select>
+        </label>
+        <label className="stakeholder-filter">
+          <span className="visually-hidden">Filter ownership</span>
+          <select className="pill-select" value={ownershipType}
+            onChange={(event) => { setOwnershipType(event.target.value); setPage(1); }}>
+            <option value="">Semua ownership</option>
+            <option value="__unassigned__">Belum diisi</option>
+            {ownershipTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
+          </select>
+        </label>
+        <label className="stakeholder-filter">
+          <span className="visually-hidden">Filter subsektor</span>
+          <select className="pill-select" value={industrySubsector} disabled={!sectorId || sectorId === unassignedSectorFilter}
+            onChange={(event) => { setIndustrySubsector(event.target.value); setPage(1); }}>
+            <option value="">Semua subsektor</option>
+            <option value="__unassigned__">Belum diisi</option>
+            {subsectorTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
         </label>
         <label className="stakeholder-filter">
@@ -446,6 +490,9 @@ export function StakeholderList({
                     <button className="table-sort" onClick={() => setSortField("name")} type="button">Stakeholder</button>
                   </th>
                   {visibleColumns.has("sector") ? <th scope="col">Sektor</th> : null}
+                  {visibleColumns.has("organization") ? <th scope="col">Jenis organisasi</th> : null}
+                  {visibleColumns.has("ownership") ? <th scope="col">Kepemilikan</th> : null}
+                  {visibleColumns.has("subsector") ? <th scope="col">Subsektor</th> : null}
                   {visibleColumns.has("pic") ? <th scope="col">PIC</th> : null}
                   {visibleColumns.has("whitelist") ? <th scope="col">Aset Whitelist</th> : null}
                   {visibleColumns.has("submitted") ? (
@@ -475,6 +522,9 @@ export function StakeholderList({
                       />
                     </td>
                     {visibleColumns.has("sector") ? <td><SectorBadge sector={stakeholder.sector} /></td> : null}
+                    {visibleColumns.has("organization") ? <td>{displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")}</td> : null}
+                    {visibleColumns.has("ownership") ? <td>{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
+                    {visibleColumns.has("subsector") ? <td>{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
                     {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
                     {visibleColumns.has("submitted") ? <td>{formatDate(stakeholder.submitted_at)}</td> : null}

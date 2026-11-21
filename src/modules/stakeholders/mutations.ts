@@ -17,6 +17,9 @@ export type StakeholderMutationInput = {
   legalName?: string | null;
   stakeholderType?: string | null;
   sectorId?: string | null;
+  ownershipTypeCode?: string | null;
+  industrySubsectorCode?: string | null;
+  parentStakeholderId?: string | null;
   primaryContact?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -50,6 +53,9 @@ const allowedFields = new Set([
   "legal_name",
   "stakeholder_type",
   "sector_id",
+  "ownership_type",
+  "industry_subsector",
+  "parent_stakeholder_id",
   "primary_contact",
   "email",
   "phone",
@@ -122,6 +128,9 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
         ? null
         : readText(value.sector_id, "sector_id", 64) ?? null;
   }
+  if ("ownership_type" in value) input.ownershipTypeCode = readText(value.ownership_type, "ownership_type", 64, true);
+  if ("industry_subsector" in value) input.industrySubsectorCode = readText(value.industry_subsector, "industry_subsector", 64, true);
+  if ("parent_stakeholder_id" in value) input.parentStakeholderId = readText(value.parent_stakeholder_id, "parent_stakeholder_id", 64, true);
   if ("primary_contact" in value) input.primaryContact = readText(value.primary_contact, "primary_contact", 160, true);
   if ("email" in value) {
     const email = readText(value.email, "email", 254, true);
@@ -167,7 +176,75 @@ function duplicateError(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
     throw new StakeholderMutationError(409, "DUPLICATE_STAKEHOLDER");
   }
+  // The SQL guard installed by the profile-v2 migration protects even direct
+  // DB writes from circular relationships and cross-category references.
+  if (error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P2003" || error.code === "P2004")) {
+    throw new StakeholderMutationError(400, "INVALID_PROFILE_RELATION");
+  }
   throw error;
+}
+
+/** Resolve stable reference codes to immutable FK IDs inside the write transaction. */
+async function resolveOption(
+  tx: Prisma.TransactionClient,
+  category: "ownership_type" | "industry_subsector",
+  code: string | null | undefined,
+  sectorId: string | null,
+  existingId?: string | null,
+): Promise<string | null | undefined> {
+  if (code === undefined) return undefined;
+  if (code === null) return null;
+  const option = await tx.referenceOption.findUnique({
+    where: { category_code: { category, code } },
+    select: { id: true, sectorId: true },
+  });
+  if (!option) throw new StakeholderMutationError(400, "INVALID_REFERENCE", category);
+  const unchanged = existingId === option.id;
+  if (!await referenceCodeIsSelectable(tx, category, code, unchanged ? code : undefined)) {
+    throw new StakeholderMutationError(400, "INVALID_REFERENCE", category);
+  }
+  if (category === "industry_subsector" && option.sectorId !== sectorId) {
+    throw new StakeholderMutationError(400, "INVALID_SUBSECTOR", "industry_subsector");
+  }
+  return option.id;
+}
+
+async function validateParent(
+  tx: Prisma.TransactionClient,
+  parentId: string | null | undefined,
+  selfId?: string,
+  existingId?: string | null,
+): Promise<void> {
+  if (!parentId) return;
+  if (parentId === selfId) throw new StakeholderMutationError(400, "INVALID_PARENT", "parent_stakeholder_id");
+  const parent = await tx.stakeholder.findUnique({
+    where: { id: parentId }, select: { id: true, archivedAt: true },
+  });
+  if (!parent || (parent.archivedAt && parentId !== existingId)) {
+    throw new StakeholderMutationError(400, "INVALID_PARENT", "parent_stakeholder_id");
+  }
+  if (selfId) {
+    const seen = new Set<string>();
+    let cursor: string | null = parentId;
+    while (cursor) {
+      if (cursor === selfId || seen.has(cursor) || seen.size >= 1000) {
+        throw new StakeholderMutationError(400, "PARENT_CYCLE", "parent_stakeholder_id");
+      }
+      seen.add(cursor);
+      const record: { parentStakeholderId: string | null } | null = await tx.stakeholder.findUnique({
+        where: { id: cursor }, select: { parentStakeholderId: true },
+      });
+      cursor = record?.parentStakeholderId ?? null;
+    }
+  }
+  // The DB guard additionally rejects cycles if concurrent writers race.
+}
+
+function requireProfileClassification(sectorId?: string | null, stakeholderType?: string | null) {
+  if (!sectorId || !stakeholderType || stakeholderType === "organization") {
+    throw new StakeholderMutationError(400, "REQUIRED_CLASSIFICATION");
+  }
 }
 
 async function assertUniqueStakeholder(
@@ -176,6 +253,9 @@ async function assertUniqueStakeholder(
   exceptId?: string,
 ): Promise<void> {
   if (input.stakeholderType) {
+    if (!/^ORG00[1-9]$/.test(input.stakeholderType)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "stakeholder_type");
+    }
     const existingType = exceptId
       ? await transaction.stakeholder.findUnique({
           where: { id: exceptId }, select: { stakeholderType: true },
@@ -241,19 +321,26 @@ export async function createStakeholder(
   if (!code || !name || !status) {
     throw new StakeholderMutationError(400, "REQUIRED_FIELD");
   }
+  requireProfileClassification(input.sectorId, input.stakeholderType);
   validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
   try {
     return await withPrismaTransaction(transaction, async (transaction) => {
       if (integration) await assertIntegrationActor(transaction, actorId, integration);
       await assertUniqueStakeholder(transaction, input);
+      const ownershipOptionId = await resolveOption(transaction, "ownership_type", input.ownershipTypeCode, input.sectorId ?? null);
+      const subsectorOptionId = await resolveOption(transaction, "industry_subsector", input.industrySubsectorCode, input.sectorId ?? null);
+      await validateParent(transaction, input.parentStakeholderId);
       const stakeholder = await transaction.stakeholder.create({
         data: {
           code,
           name,
           status,
           legalName: input.legalName ?? null,
-          stakeholderType: input.stakeholderType ?? "organization",
-          sectorId: input.sectorId ?? null,
+          stakeholderType: input.stakeholderType!,
+          sectorId: input.sectorId!,
+          ownershipOptionId: ownershipOptionId ?? null,
+          subsectorOptionId: subsectorOptionId ?? null,
+          parentStakeholderId: input.parentStakeholderId ?? null,
           primaryContact: input.primaryContact ?? null,
           email: input.email ?? null,
           phone: input.phone ?? null,
@@ -303,7 +390,12 @@ export async function updateStakeholder(
       if (integration) await assertIntegrationActor(transaction, actorId, integration);
       const existing = await transaction.stakeholder.findFirst({
         where: { id, archivedAt: null },
-        select: { id: true, submittedAt: true, implementedAt: true, stakeholderType: true, version: true },
+        select: {
+          id: true, submittedAt: true, implementedAt: true,
+          stakeholderType: true, sectorId: true, status: true, version: true,
+          ownershipOptionId: true, subsectorOptionId: true, parentStakeholderId: true,
+          subsectorOption: { select: { sectorId: true } },
+        },
       });
       if (!existing) return false;
       if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
@@ -313,7 +405,27 @@ export async function updateStakeholder(
         input.submittedAt === undefined ? existing.submittedAt : input.submittedAt,
         input.implementedAt === undefined ? existing.implementedAt : input.implementedAt,
       );
+      const nextSector = input.sectorId === undefined ? existing.sectorId : input.sectorId;
+      const nextType = input.stakeholderType === undefined ? existing.stakeholderType : input.stakeholderType;
+      if (input.sectorId !== undefined || input.stakeholderType !== undefined ||
+          (input.status === "active" && existing.status !== "active")) {
+        requireProfileClassification(nextSector, nextType);
+      }
+      if (input.sectorId !== undefined && input.sectorId !== existing.sectorId &&
+          input.industrySubsectorCode === undefined && existing.subsectorOptionId) {
+        throw new StakeholderMutationError(400, "SUBSECTOR_REQUIRES_REVIEW", "industry_subsector");
+      }
       await assertUniqueStakeholder(transaction, input, id);
+      const ownershipOptionId = await resolveOption(transaction, "ownership_type",
+        input.ownershipTypeCode, nextSector ?? null, existing.ownershipOptionId);
+      const subsectorOptionId = await resolveOption(transaction, "industry_subsector",
+        input.industrySubsectorCode, nextSector ?? null, existing.subsectorOptionId);
+      if (input.sectorId !== undefined && input.industrySubsectorCode === undefined &&
+          existing.subsectorOption?.sectorId !== null && existing.subsectorOption?.sectorId !== undefined &&
+          existing.subsectorOption.sectorId !== nextSector) {
+        throw new StakeholderMutationError(400, "INVALID_SUBSECTOR", "industry_subsector");
+      }
+      await validateParent(transaction, input.parentStakeholderId, id, existing.parentStakeholderId);
 
       const data: Prisma.StakeholderUncheckedUpdateInput = {};
       if (input.code !== undefined) data.code = input.code;
@@ -321,6 +433,9 @@ export async function updateStakeholder(
       if (input.legalName !== undefined) data.legalName = input.legalName;
       if (input.stakeholderType !== undefined) data.stakeholderType = input.stakeholderType;
       if (input.sectorId !== undefined) data.sectorId = input.sectorId;
+      if (ownershipOptionId !== undefined) data.ownershipOptionId = ownershipOptionId;
+      if (subsectorOptionId !== undefined) data.subsectorOptionId = subsectorOptionId;
+      if (input.parentStakeholderId !== undefined) data.parentStakeholderId = input.parentStakeholderId;
       if (input.primaryContact !== undefined) data.primaryContact = input.primaryContact;
       if (input.email !== undefined) data.email = input.email;
       if (input.phone !== undefined) data.phone = input.phone;

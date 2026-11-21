@@ -17,6 +17,9 @@ export type StakeholderListQuery = {
   pageSize: number;
   search: string;
   sectorId: string | null;
+  stakeholderType: string | null;
+  ownershipType: string | null;
+  industrySubsector: string | null;
   stakeholderStatus: StakeholderStatusFilter | null;
   implementationStageId: string | null;
   ndaStatus: NdaStatusFilter | null;
@@ -33,11 +36,15 @@ export type StakeholderReadRecord = Pick<
   | "legalName"
   | "stakeholderType"
   | "sectorId"
+  | "parentStakeholderId"
   | "status"
   | "createdAt"
   | "updatedAt"
 > & {
   sector: { id: string; code: string; name: string } | null;
+  ownershipOption?: { id: string; code: string; label: string } | null;
+  subsectorOption?: { id: string; code: string; label: string } | null;
+  parentStakeholder?: { id: string; code: string; name: string } | null;
   logo?: { updatedAt: Date } | null;
 };
 
@@ -50,6 +57,12 @@ export type StakeholderReadDto = {
   sector: { id: string; code: string; name: string } | null;
   logo_url?: string | null;
   stakeholder_type: string | null;
+  ownership_type: string | null;
+  ownership_label: string | null;
+  industry_subsector: string | null;
+  industry_subsector_label: string | null;
+  parent_stakeholder_id: string | null;
+  parent_stakeholder: { id: string; code: string; name: string } | null;
   status: string;
   created_at: string;
   updated_at: string;
@@ -201,6 +214,9 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     "page_size",
     "search",
     "sector_id",
+    "stakeholder_type",
+    "ownership_type",
+    "industry_subsector",
     "stakeholder_status",
     "implementation_stage_id",
     "nda_status",
@@ -229,6 +245,9 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     pageSize: readInteger(params, "page_size", 20, 100),
     search,
     sectorId: readOpaqueId(params, "sector_id"),
+    stakeholderType: readOpaqueId(params, "stakeholder_type"),
+    ownershipType: readOpaqueId(params, "ownership_type"),
+    industrySubsector: readOpaqueId(params, "industry_subsector"),
     stakeholderStatus: readEnum(params, "stakeholder_status", stakeholderStatusFilters),
     implementationStageId: readOpaqueId(params, "implementation_stage_id"),
     ndaStatus: readEnum(params, "nda_status", ndaStatusFilters),
@@ -248,6 +267,12 @@ export function toStakeholderReadDto(record: StakeholderReadRecord): Stakeholder
     sector: record.sector,
     logo_url: record.logo ? `/api/v1/stakeholders/${encodeURIComponent(record.id)}/logo?v=${record.logo.updatedAt.getTime()}` : null,
     stakeholder_type: record.stakeholderType,
+    ownership_type: record.ownershipOption?.code ?? null,
+    ownership_label: record.ownershipOption?.label ?? null,
+    industry_subsector: record.subsectorOption?.code ?? null,
+    industry_subsector_label: record.subsectorOption?.label ?? null,
+    parent_stakeholder_id: record.parentStakeholderId ?? null,
+    parent_stakeholder: record.parentStakeholder ?? null,
     status: record.status,
     created_at: record.createdAt.toISOString(),
     updated_at: record.updatedAt.toISOString(),
@@ -273,6 +298,15 @@ function buildWhere(
     ...(query.sectorId
       ? { sectorId: query.sectorId === unassignedSectorFilter ? null : query.sectorId }
       : {}),
+    ...(query.stakeholderType ? { stakeholderType: query.stakeholderType === "__unassigned__" ? null : query.stakeholderType } : {}),
+    ...(query.ownershipType ? {
+      ownershipOption: query.ownershipType === "__unassigned__"
+        ? null : { is: { category: "ownership_type", code: query.ownershipType } },
+    } : {}),
+    ...(query.industrySubsector ? {
+      subsectorOption: query.industrySubsector === "__unassigned__"
+        ? null : { is: { category: "industry_subsector", code: query.industrySubsector } },
+    } : {}),
     ...(query.stakeholderStatus ? { status: query.stakeholderStatus } : {}),
     ...(query.implementationStageId
       ? { workflowInstances: { some: { status: "active", currentStageId: query.implementationStageId } } }
@@ -343,6 +377,10 @@ export async function listStakeholders(
         legalName: true,
         stakeholderType: true,
         sectorId: true,
+        parentStakeholderId: true,
+        ownershipOption: { select: { id: true, code: true, label: true } },
+        subsectorOption: { select: { id: true, code: true, label: true } },
+        parentStakeholder: { select: { id: true, code: true, name: true } },
         status: true,
         createdAt: true,
         updatedAt: true,
@@ -466,6 +504,10 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
       legalName: true,
       stakeholderType: true,
       sectorId: true,
+      parentStakeholderId: true,
+      ownershipOption: { select: { id: true, code: true, label: true } },
+      subsectorOption: { select: { id: true, code: true, label: true } },
+      parentStakeholder: { select: { id: true, code: true, name: true } },
       status: true,
       createdAt: true,
       updatedAt: true,
@@ -486,6 +528,10 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       legalName: true,
       stakeholderType: true,
       sectorId: true,
+      parentStakeholderId: true,
+      ownershipOption: { select: { id: true, code: true, label: true } },
+      subsectorOption: { select: { id: true, code: true, label: true } },
+      parentStakeholder: { select: { id: true, code: true, name: true } },
       status: true,
       createdAt: true,
       updatedAt: true,

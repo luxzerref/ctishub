@@ -6,7 +6,7 @@ import type { ReferenceCategory } from "@/modules/reference/catalog";
 
 export type ReferenceChoice = { code: string; label: string };
 
-export function useReferenceOptions(category: ReferenceCategory) {
+export function useReferenceOptions(category: ReferenceCategory, sectorId?: string) {
   const [options, setOptions] = useState<ReferenceChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -15,7 +15,12 @@ export function useReferenceOptions(category: ReferenceCategory) {
     const controller = new AbortController();
     setLoading(true);
     setError(false);
-    void fetch("/api/v1/reference-options?category=" + encodeURIComponent(category), {
+    const qs = new URLSearchParams({ category });
+    if (category === "industry_subsector" && sectorId) qs.set("sector_id", sectorId);
+    if (category === "industry_subsector" && !sectorId) {
+      setOptions([]); setLoading(false); return;
+    }
+    void fetch("/api/v1/reference-options?" + qs.toString(), {
       signal: controller.signal, cache: "no-store",
     }).then(async (response) => {
       if (!response.ok) throw new Error("Reference list failed");
@@ -28,18 +33,18 @@ export function useReferenceOptions(category: ReferenceCategory) {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [category]);
+  }, [category, sectorId]);
 
   return { options, loading, error };
 }
 
 export function ReferenceSelect({
-  category, name, currentValue = "", optional = true, placeholder = "Belum ditetapkan",
+  category, name, currentValue = "", optional = true, placeholder = "Belum ditetapkan", sectorId,
 }: {
   category: ReferenceCategory; name: string; currentValue?: string | null;
-  optional?: boolean; placeholder?: string;
+  optional?: boolean; placeholder?: string; sectorId?: string;
 }) {
-  const { options, loading, error } = useReferenceOptions(category);
+  const { options, loading, error } = useReferenceOptions(category, sectorId);
   const [selected, setSelected] = useState(currentValue ?? "");
   const hasLegacyValue = Boolean(selected && !options.some((item) => item.code === selected));
 

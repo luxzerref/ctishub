@@ -19,6 +19,7 @@ type ReferenceRow = {
   isActive: boolean;
   usageCount: number;
   isProtected: boolean;
+  sectorId: string | null;
 };
 
 export function ReferenceManagement() {
@@ -34,6 +35,8 @@ export function ReferenceManagement() {
   const [originalUsageCount, setOriginalUsageCount] = useState(0);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [subsectorSectorId, setSubsectorSectorId] = useState("");
+  const [sectors, setSectors] = useState<Array<{ id: string; code: string; name: string }>>([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [search, setSearch] = useState("");
@@ -71,6 +74,16 @@ export function ReferenceManagement() {
   }, [category]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/v1/stakeholders/sectors", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("LOAD_SECTORS_FAILED");
+        const result = await response.json() as { data: Array<{ id: string; code: string; name: string }> };
+        if (!controller.signal.aborted) setSectors(result.data);
+      }).catch(() => { /* Other master categories do not depend on sectors. */ });
+    return () => controller.abort();
+  }, []);
 
   function reset() {
     setEditing(null);
@@ -81,6 +94,7 @@ export function ReferenceManagement() {
     setOriginalUsageCount(0);
     setLabel("");
     setDescription("");
+    setSubsectorSectorId("");
   }
 
   function startEditing(row: ReferenceRow) {
@@ -92,6 +106,7 @@ export function ReferenceManagement() {
     setOriginalUsageCount(row.usageCount);
     setLabel(row.label);
     setDescription(row.description ?? "");
+    setSubsectorSectorId(row.sectorId ?? "");
     setFeedback("");
   }
 
@@ -116,6 +131,7 @@ export function ReferenceManagement() {
     try {
       const common = {
         label, description: description || null,
+        ...(category === "industry_subsector" ? { sector_id: subsectorSectorId } : {}),
       };
       if (editing) {
         await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", {
@@ -166,7 +182,7 @@ export function ReferenceManagement() {
       setError(code === "REFERENCE_IN_USE"
         ? "Pilihan ini sudah digunakan dalam data operasional, sehingga tidak boleh dihapus. Gunakan Nonaktifkan."
         : code === "REFERENCE_DEFAULT_PROTECTED"
-          ? "Kode bawaan 'organization' digunakan sebagai nilai default sistem dan tidak dapat dihapus."
+          ? "Kode baku CTIS dilindungi dan tidak dapat dihapus."
           : code);
     } finally {
       setBusy(false);
@@ -199,9 +215,9 @@ export function ReferenceManagement() {
       <div className="panel-head">
         <div>
           <h2 id="master-reference-title">Master Data — Pilihan Formulir</h2>
-          <p>Kelola daftar jenis organisasi, kegiatan, lingkungan VM, OS, dan hypervisor.</p>
+          <p>Kelola jenis organisasi, kepemilikan, subsektor, kegiatan, serta referensi VM.</p>
         </div>
-        <button className="action-button" onClick={() => {
+        <button className="action-button" disabled={category === "organization_type" || category === "ownership_type"} onClick={() => {
           if (creating) reset();
           else { reset(); setCreating(true); }
         }} type="button">{creating ? "Batal" : "+ Tambah Pilihan"}</button>
@@ -234,7 +250,7 @@ export function ReferenceManagement() {
             {editing ? (
               <small className="admin-code-edit-note">
                 {protectedCode
-                  ? "Kode bawaan organization dilindungi. Kamu tetap dapat mengubah Nama dan Deskripsi."
+                  ? "Kode baku CTIS dilindungi. Nama dan Deskripsi tetap dapat diubah."
                   : `Perubahan kode akan memperbarui ${originalUsageCount} data terkait. Konfirmasi diperlukan sebelum menyimpan.`}
               </small>
             ) : null}
@@ -244,6 +260,15 @@ export function ReferenceManagement() {
             <input maxLength={160} onChange={(event) => setLabel(event.target.value)}
               required value={label} />
           </label>
+          {category === "industry_subsector" ? (
+            <label className="field">
+              Sektor induk subsektor
+              <select required value={subsectorSectorId} onChange={(event) => setSubsectorSectorId(event.target.value)}>
+                <option value="">Pilih sektor</option>
+                {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.code} — {sector.name}</option>)}
+              </select>
+            </label>
+          ) : null}
           <label className="field">
             Deskripsi
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)}
@@ -283,6 +308,7 @@ export function ReferenceManagement() {
           <table className="data-table admin-table admin-table-reference">
             <thead><tr>
               <th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Nama</th>
+              {category === "industry_subsector" ? <th scope="col">Sektor</th> : null}
               <th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
@@ -293,6 +319,9 @@ export function ReferenceManagement() {
                   <td><strong>{row.label}</strong>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
+                  {category === "industry_subsector" ? (
+                    <td>{sectors.find((item) => item.id === row.sectorId)?.name ?? "—"}</td>
+                  ) : null}
                   <td>{row.usageCount} data</td>
                   <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
@@ -320,12 +349,12 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 7 : 6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </div>
       )}
-      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Kode default sistem dilindungi; gunakan Nonaktifkan untuk pilihan yang sudah dipakai.</p>
+      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Kode baku SKT/ORG/OWN dilindungi; untuk pilihan yang digunakan, gunakan Nonaktifkan.</p>
     </section>
   );
 }

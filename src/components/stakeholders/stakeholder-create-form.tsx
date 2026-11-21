@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { ReferenceSelect } from "@/components/ui/reference-select";
+import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
 import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
@@ -28,6 +29,7 @@ export function StakeholderCreateForm({
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [selectedSector, setSelectedSector] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,7 +41,10 @@ export function StakeholderCreateForm({
       name: String(form.get("name") ?? ""),
       legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
-      stakeholder_type: String(form.get("stakeholder_type") ?? "") || "organization",
+      stakeholder_type: String(form.get("stakeholder_type") ?? "") || null,
+      ownership_type: String(form.get("ownership_type") ?? "") || null,
+      industry_subsector: String(form.get("industry_subsector") ?? "") || null,
+      parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
     };
@@ -55,7 +60,7 @@ export function StakeholderCreateForm({
           ? "Kode atau nama stakeholder sudah digunakan."
           : response.status === 403
             ? "Akun Anda belum memiliki akses untuk menambah stakeholder."
-            : "Stakeholder belum berhasil disimpan. Periksa isian dan coba lagi.");
+            : "Stakeholder belum berhasil disimpan. Pastikan sektor, jenis organisasi dan kode terisi benar.");
         return;
       }
       // A 201 response means the record was saved even if JSON cannot be decoded.
@@ -93,16 +98,16 @@ export function StakeholderCreateForm({
         </label>
         <label className="field">
           Sektor
-          <select defaultValue="" name="sector_id">
+          <select name="sector_id" required value={selectedSector} onChange={(event) => setSelectedSector(event.target.value)}>
             <option value="">Belum ditetapkan</option>
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
         </label>
         <label className="field">
           Jenis Organisasi
-          <ReferenceSelect category="organization_type" currentValue="organization"
-            name="stakeholder_type" optional={false} />
+          <ReferenceSelect category="organization_type" name="stakeholder_type" optional={false} placeholder="Pilih jenis organisasi" />
         </label>
+        <StakeholderProfileFields sectorId={selectedSector} />
         <label className="field">
           PIC
           <input maxLength={160} name="pic_name" />

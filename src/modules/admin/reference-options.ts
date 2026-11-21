@@ -19,6 +19,7 @@ export type ReferenceWrite = {
   description?: string | null;
   sort_order?: number;
   is_active?: boolean;
+  sector_id?: string | null;
 };
 
 export function parseReferenceCategory(value: unknown): ReferenceCategory {
@@ -47,6 +48,9 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
     description: optionalText(data.description, 1000),
     is_active: data.is_active === undefined ? true : booleanField(data.is_active),
     sort_order: data.sort_order === undefined ? 0 : sortOrder(data.sort_order),
+    sector_id: category === "industry_subsector"
+      ? identifier(data.sector_id)
+      : undefined,
   };
 }
 
@@ -56,6 +60,7 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
   if (code && !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
   return {
     ...(code !== undefined ? { code } : {}),
+    ...( "sector_id" in data ? { sector_id: identifier(data.sector_id) } : {}),
     ...("expected_code" in data ? { expected_code: requiredText(data.expected_code, 64) } : {}),
     ...("confirm_code_change" in data
       ? { confirm_code_change: booleanField(data.confirm_code_change) } : {}),
@@ -66,7 +71,7 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
   };
 }
 
-type UsageCountClient = Pick<Prisma.TransactionClient, "stakeholder" | "ctisActivity" | "vmAsset">;
+type UsageCountClient = Pick<Prisma.TransactionClient, "stakeholder" | "referenceOption" | "ctisActivity" | "vmAsset">;
 
 /** Codes are stored on operational records as plain text (not foreign keys). */
 async function countReferenceUsage(
@@ -75,6 +80,14 @@ async function countReferenceUsage(
   switch (category) {
     case "organization_type":
       return client.stakeholder.count({ where: { stakeholderType: code } });
+    case "ownership_type": {
+      const option = await client.referenceOption.findUnique({ where: { category_code: { category, code } }, select: { id: true } });
+      return option ? client.stakeholder.count({ where: { ownershipOptionId: option.id } }) : 0;
+    }
+    case "industry_subsector": {
+      const option = await client.referenceOption.findUnique({ where: { category_code: { category, code } }, select: { id: true } });
+      return option ? client.stakeholder.count({ where: { subsectorOptionId: option.id } }) : 0;
+    }
     case "activity_type":
       return client.ctisActivity.count({ where: { activityType: code } });
     case "vm_environment":
@@ -95,6 +108,11 @@ async function migrateReferenceUsage(
   tx: Prisma.TransactionClient, category: ReferenceCategory, from: string, to: string,
 ): Promise<number> {
   switch (category) {
+    // Ownership and subsector codes are presentation values; stakeholders use
+    // the immutable ReferenceOption.id foreign key, so no bulk update is needed.
+    case "ownership_type":
+    case "industry_subsector":
+      return 0;
     case "organization_type": {
       const result = await tx.stakeholder.updateMany({
         where: { stakeholderType: from },
@@ -134,11 +152,24 @@ async function migrateReferenceUsage(
 }
 
 async function listReferenceUsageCounts(
-  category: ReferenceCategory, codes: string[],
+  category: ReferenceCategory, options: Array<{ id: string; code: string }>,
 ): Promise<Map<string, number>> {
-  if (!codes.length) return new Map();
+  if (!options.length) return new Map();
+  const codes = options.map((row) => row.code);
 
   switch (category) {
+    case "ownership_type":
+    case "industry_subsector": {
+      const byId = new Map(options.map((option) => [option.id, option.code]));
+      if (category === "ownership_type") {
+        const groups = await prisma.stakeholder.groupBy({ by: ["ownershipOptionId"],
+          where: { ownershipOptionId: { in: [...byId.keys()] } }, _count: { _all: true } });
+        return new Map(groups.map((g) => [byId.get(g.ownershipOptionId ?? "") ?? "", g._count._all]));
+      }
+      const groups = await prisma.stakeholder.groupBy({ by: ["subsectorOptionId"],
+        where: { subsectorOptionId: { in: [...byId.keys()] } }, _count: { _all: true } });
+      return new Map(groups.map((g) => [byId.get(g.subsectorOptionId ?? "") ?? "", g._count._all]));
+    }
     case "organization_type": {
       const counts = await prisma.stakeholder.groupBy({
         by: ["stakeholderType"],
@@ -187,13 +218,13 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
     where: { category },
     select: {
       id: true, category: true, code: true, label: true, description: true,
-      sortOrder: true, isActive: true,
+      sectorId: true, sortOrder: true, isActive: true,
     },
     // User-facing choices are alphabetical; legacy sortOrder is no longer used.
     orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
-  const usage = await listReferenceUsageCounts(category, options.map((row) => row.code));
+  const usage = await listReferenceUsageCounts(category, options);
   return options.map((row) => ({
     ...row,
     usageCount: usage.get(row.code) ?? 0,
@@ -201,9 +232,14 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
   }));
 }
 
-export async function listActiveReferenceOptions(category: ReferenceCategory) {
+export async function listActiveReferenceOptions(category: ReferenceCategory, sectorId?: string | null) {
+  // A subsector is meaningful only relative to a chosen sector.
+  if (category === "industry_subsector" && !sectorId) return [];
   return prisma.referenceOption.findMany({
-    where: { category, isActive: true },
+    where: { category, isActive: true,
+      ...(category === "industry_subsector" ? { sectorId: sectorId! } : {}),
+      ...(category === "organization_type" ? { code: { not: "organization" } } : {}),
+    },
     select: { code: true, label: true },
     orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
@@ -236,8 +272,18 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
   return prisma.$transaction(async (tx) => {
     const total = await tx.referenceOption.count({ where: { category: input.category! } });
     if (total >= 500) reject("REFERENCE_CATEGORY_FULL", 409);
+    if (input.category === "organization_type" || input.category === "ownership_type") {
+      // The 9 canonical organization/ownership categories are intentionally fixed.
+      reject("REFERENCE_FIXED_TAXONOMY", 409);
+    }
+    if (input.category === "industry_subsector") {
+      const sector = await tx.sector.findFirst({ where: { id: input.sector_id!, isActive: true }, select: { id: true } });
+      if (!sector) reject("INVALID_SECTOR");
+    }
     const duplicateLabel = await tx.referenceOption.findFirst({
-      where: { category: input.category, label: { equals: input.label!, mode: "insensitive" } },
+      where: { category: input.category,
+        ...(input.category === "industry_subsector" ? { sectorId: input.sector_id } : {}),
+        label: { equals: input.label!, mode: "insensitive" } },
       select: { id: true },
     });
     if (duplicateLabel) reject("REFERENCE_ALREADY_EXISTS", 409);
@@ -245,6 +291,7 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
       data: {
         category: input.category!, code: input.code!, label: input.label!,
         description: input.description ?? null,
+        sectorId: input.category === "industry_subsector" ? input.sector_id : null,
         sortOrder: input.sort_order ?? 0, isActive: input.is_active ?? true,
       },
       select: { id: true },
@@ -273,6 +320,16 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
     const current = await tx.referenceOption.findUnique({ where: { id } });
     if (!current) reject("REFERENCE_NOT_FOUND", 404);
 
+    if (input.sector_id !== undefined) {
+      if (current.category !== "industry_subsector") reject("INVALID_FIELD");
+      if (!input.sector_id) reject("INVALID_SECTOR");
+      const sector = await tx.sector.findFirst({ where: { id: input.sector_id, isActive: true }, select: { id: true } });
+      if (!sector) reject("INVALID_SECTOR");
+    }
+    if (input.sector_id && input.sector_id !== current.sectorId &&
+        await countReferenceUsage(tx, parseReferenceCategory(current.category), current.code) > 0) {
+      reject("REFERENCE_IN_USE", 409);
+    }
     const renamed = input.code !== undefined && input.code !== current.code;
     if (renamed) {
       if (input.expected_code !== current.code) reject("REFERENCE_CODE_CHANGED", 409);
@@ -290,6 +347,7 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
       const duplicateLabel = await tx.referenceOption.findFirst({
         where: {
           category: current.category, id: { not: id },
+          ...(current.category === "industry_subsector" ? { sectorId: input.sector_id ?? current.sectorId } : {}),
           label: { equals: input.label, mode: "insensitive" },
         },
         select: { id: true },
@@ -306,6 +364,7 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
         ...(renamed ? { code: input.code } : {}),
         ...(input.label !== undefined ? { label: input.label } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.sector_id !== undefined ? { sectorId: input.sector_id } : {}),
         ...(input.sort_order !== undefined ? { sortOrder: input.sort_order } : {}),
         ...(input.is_active !== undefined ? { isActive: input.is_active } : {}),
       },
