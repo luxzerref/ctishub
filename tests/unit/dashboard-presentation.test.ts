@@ -38,6 +38,8 @@ describe("dashboard visual visibility (never changes API totals)", () => {
       .map((sector) => sector.sector_id)).toEqual(["a"]);
     expect(visibleDashboardSectorOptions(options, sectors, { showUnassigned: true, showZero: true })
       .map((sector) => sector.sector_id)).toEqual(["a", "b", null]);
+    expect(visibleDashboardSectorOptions(options, sectors, { showUnassigned: false, showZero: false }, "b")
+      .map((sector) => sector.sector_id)).toEqual(["a", "b"]);
   });
 
   it("filters monitoring rows separately by status without changing sector totals", () => {

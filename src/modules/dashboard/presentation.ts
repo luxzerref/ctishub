@@ -40,6 +40,7 @@ export function visibleDashboardSectorOptions(
   options: readonly DashboardSectorOption[],
   sectors: readonly DashboardSectorRow[],
   visibility: DashboardVisibility,
+  selectedSectorId = "",
 ): DashboardSectorOption[] {
   const counts = new Map(sectors.map((sector) => [
     sector.sector_id ?? unassignedSectorFilter, sector.count,
@@ -48,7 +49,8 @@ export function visibleDashboardSectorOptions(
     Boolean(sector.sector_name.trim()) &&
     (visibility.showUnassigned || !isUnassignedDashboardSector(sector)) &&
     (visibility.showZero ||
-      (counts.get(sector.sector_id ?? unassignedSectorFilter) ?? 0) > 0),
+      (counts.get(sector.sector_id ?? unassignedSectorFilter) ?? 0) > 0 ||
+      (Boolean(selectedSectorId) && (sector.sector_id ?? unassignedSectorFilter) === selectedSectorId)),
   );
 }
 

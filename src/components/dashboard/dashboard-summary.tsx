@@ -129,8 +129,8 @@ export function DashboardSummary() {
     visibleDashboardSectors(stakeholder?.by_sector ?? [], visibility),
   [stakeholder, visibility]);
   const sectorOptions = useMemo(() =>
-    visibleDashboardSectorOptions(stakeholder?.sector_options ?? [], stakeholder?.by_sector ?? [], visibility),
-  [stakeholder, visibility]);
+    visibleDashboardSectorOptions(stakeholder?.sector_options ?? [], stakeholder?.by_sector ?? [], visibility, sectorFilter),
+  [stakeholder, visibility, sectorFilter]);
   const sectorCounts = useMemo(
     () => new Map(stakeholder?.by_sector_status.map(({ sector_id, status, count }) => [
       `${sector_id ?? unassignedSectorFilter}:${status}`,
