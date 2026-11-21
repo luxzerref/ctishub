@@ -69,3 +69,21 @@ export function visibleDashboardSectorStatusRows(
     }))
     .filter((sector) => showZero || sector.statusCount > 0);
 }
+
+/** Status view selection must not change the API headline totals. */
+export function selectedDashboardStatusCount(
+  statusCounts: ReadonlyMap<string, number>,
+  selectedStatuses: readonly string[],
+): number {
+  return selectedStatuses.reduce((total, status) => total + (statusCounts.get(status) ?? 0), 0);
+}
+
+export function visibleDashboardStatusItems<T extends { status: string }>(
+  items: readonly T[],
+  selectedStatuses: ReadonlySet<string>,
+  statusCounts: ReadonlyMap<string, number>,
+  showZero: boolean,
+): T[] {
+  return items.filter(({ status }) =>
+    selectedStatuses.has(status) && (showZero || (statusCounts.get(status) ?? 0) > 0));
+}

@@ -10,6 +10,8 @@ import {
   visibleDashboardSectors,
   visibleDashboardSectorOptions,
   visibleDashboardSectorStatusRows,
+  visibleDashboardStatusItems,
+  selectedDashboardStatusCount,
 } from "@/modules/dashboard/presentation";
 import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboard/summary";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
@@ -172,12 +174,9 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
     [stakeholder],
   );
   const selectedStatusSet = useMemo(() => new Set(selectedStatuses), [selectedStatuses]);
-  const visibleStatusCards = statusCards.filter(({ status }) =>
-    selectedStatusSet.has(status) && (showZero || (statusCounts.get(status) ?? 0) > 0));
-  const visibleMonitoringPanels = monitoringPanels.filter(({ status }) =>
-    selectedStatusSet.has(status) && (showZero || (statusCounts.get(status) ?? 0) > 0));
-  const selectedStatusCount = selectedStatuses.reduce((total, status) =>
-    total + (statusCounts.get(status) ?? 0), 0);
+  const visibleStatusCards = visibleDashboardStatusItems(statusCards, selectedStatusSet, statusCounts, showZero);
+  const visibleMonitoringPanels = visibleDashboardStatusItems(monitoringPanels, selectedStatusSet, statusCounts, showZero);
+  const selectedStatusCount = selectedDashboardStatusCount(statusCounts, selectedStatuses);
   const sectorMaximum = Math.max(1, ...visibleSectors.map(({ count }) => count));
   const vmStatuses = summary?.vm_inventory?.by_status.filter(({ count }) => showZero || count > 0) ?? [];
   const vmEnvironments = summary?.vm_inventory?.by_environment.filter(({ environment, count }) =>

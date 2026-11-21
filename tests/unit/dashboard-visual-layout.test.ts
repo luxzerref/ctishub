@@ -39,10 +39,22 @@ describe("Dashboard visual V3", () => {
     expect(styles).toContain("height:11px");
   });
 
-  it("derives the queue insight from actual status counts", () => {
-    expect(dashboard).toContain("const leading = [...rows].sort(");
-    expect(dashboard).toContain("numberFormat.format(leading.statusCount)");
-    expect(dashboard).toContain("Math.round((leading.statusCount / count) * 100)");
-    expect(dashboard).toContain('className="dashboard-monitor-insight"');
+  it("omits the legacy SOP note and sector spotlight, replacing empty space with the selected-status coverage chart", () => {
+    expect(dashboard).not.toContain("SOROTAN SEKTOR");
+    expect(dashboard).not.toContain("Status Aktif mengikuti nilai database");
+    expect(dashboard).toContain('className="dashboard-selected-coverage"');
+    expect(dashboard).toContain('dashboard-selected-coverage-segment');
+    expect(dashboard).toContain("selectedDashboardStatusCount(statusCounts, selectedStatuses)");
+    expect(styles).toContain("Dashboard progress & internal team V4");
+  });
+
+  it("separates progress and internal metrics without changing permissions", () => {
+    expect(dashboard).toContain('view?: "progress" | "internal"');
+    expect(dashboard).toContain('view === "progress"');
+    expect(dashboard).toContain('view === "internal"');
+    expect(dashboard).toContain('className="dashboard-internal-shortcuts"');
+    expect(dashboard).toContain("summary.activities.upcoming");
+    expect(dashboard).toContain("summary.vm_inventory");
+    expect(dashboard).toContain("summary.recent_activity");
   });
 });
