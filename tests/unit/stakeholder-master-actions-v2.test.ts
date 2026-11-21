@@ -34,14 +34,29 @@ describe("Master Data ownership extensions and visible actions", () => {
     expect(backend).toContain('if (current.category === "ownership_type"');
   });
 
-  it("puts row actions immediately after the name, before subsector and usage", () => {
-    expect(ui.indexOf('<th scope="col">Tindakan</th>')).toBeLessThan(
-      ui.indexOf('<th scope="col">Sektor</th>'),
+  it("keeps the same column order as Sector, with actions at the far right", () => {
+    expect(ui.indexOf('<th scope="col">Tindakan</th>')).toBeGreaterThan(
+      ui.indexOf('<th scope="col">Status</th>'),
     );
-    expect(ui.indexOf('<td className="admin-actions">')).toBeLessThan(
+    expect(ui.indexOf('<td className="admin-actions">')).toBeGreaterThan(
       ui.indexOf('<td>{row.usageCount} data</td>'),
     );
     expect(ui).toContain('onClick={() => startEditing(row)}');
     expect(ui).toContain('onClick={() => void remove(row)}');
+  });
+
+  it("uses the Sector badge palette and preserves subsector context", () => {
+    expect(ui).toContain('import { SectorBadge, getSectorTone }');
+    expect(ui).toContain('referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))');
+    expect(ui).toContain('<SectorBadge sector={sectorById.get(row.sectorId)} />');
+    expect(ui).toContain("admin-table-reference-subsector");
+  });
+
+  it("reserves space for horizontal actions in both table variants", () => {
+    const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
+    expect(css).toContain(".admin-console .admin-table-reference{min-width:920px;}");
+    expect(css).toContain(".admin-console .admin-table-reference-subsector{min-width:1180px;}");
+    expect(css).toContain("white-space:nowrap;overflow-wrap:normal;");
+    expect(css).toContain(".admin-console .admin-table-reference-subsector th:nth-child(7){width:22%;}");
   });
 });

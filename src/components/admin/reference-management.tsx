@@ -6,6 +6,7 @@ import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminSt
 
 import { apiRequest } from "@/components/admin/sector-management";
 import { Icon } from "@/components/ui/icon";
+import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
   referenceCategories, type ReferenceCategory,
 } from "@/modules/reference/catalog";
@@ -21,6 +22,12 @@ type ReferenceRow = {
   isProtected: boolean;
   sectorId: string | null;
 };
+
+// Reuse the same sector color palette used in the Sector master table.
+// For non-sector choices, the neutral badge avoids implying a sector mapping.
+function referenceBadgeTone(category: ReferenceCategory, sector: { code: string; name: string } | undefined) {
+  return category === "industry_subsector" ? getSectorTone(sector?.code, sector?.name) : "neutral";
+}
 
 export function ReferenceManagement() {
   const [category, setCategory] = useState<ReferenceCategory>("organization_type");
@@ -43,6 +50,8 @@ export function ReferenceManagement() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState("label");
   const [direction, setDirection] = useState<AdminTableDirection>("asc");
+
+  const sectorById = useMemo(() => new Map(sectors.map((sector) => [sector.id, sector])), [sectors]);
 
   const visibleRows = useMemo(() => selectAdminTableRows(rows, {
     search,
@@ -314,20 +323,32 @@ export function ReferenceManagement() {
       ) : null}
       {loading ? <p>Memuat pilihan...</p> : (
         <div className="table-wrap admin-table-wrap">
-          <table className="data-table admin-table admin-table-reference">
+          <table className={`data-table admin-table admin-table-reference${category === "industry_subsector" ? " admin-table-reference-subsector" : ""}`}>
             <thead><tr>
-              <th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Tindakan</th>
+              <th className="admin-row-number" scope="col">No.</th>
+              <th scope="col">Kode</th>
+              <th scope="col">Nama</th>
               {category === "industry_subsector" ? <th scope="col">Sektor</th> : null}
-              <th scope="col">Digunakan</th><th scope="col">Status</th>
+              <th scope="col">Digunakan</th>
+              <th scope="col">Status</th>
+              <th scope="col">Tindakan</th>
             </tr></thead>
             <tbody>
               {visibleRows.map((row, index) => (
                 <tr key={row.id}>
                   <td className="admin-row-number">{index + 1}</td>
                   <td><code>{row.code}</code></td>
-                  <td><strong>{row.label}</strong>
+                  <td>
+                    <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
+                  {category === "industry_subsector" ? (
+                    <td>{row.sectorId && sectorById.has(row.sectorId)
+                      ? <SectorBadge sector={sectorById.get(row.sectorId)} />
+                      : "—"}</td>
+                  ) : null}
+                  <td>{row.usageCount} data</td>
+                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     <button className="action-button secondary" disabled={busy}
                       onClick={() => startEditing(row)} type="button">Edit</button>
@@ -351,11 +372,6 @@ export function ReferenceManagement() {
                       <span>Hapus</span>
                     </button>
                   </td>
-                  {category === "industry_subsector" ? (
-                    <td>{sectors.find((item) => item.id === row.sectorId)?.name ?? "—"}</td>
-                  ) : null}
-                  <td>{row.usageCount} data</td>
-                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                 </tr>
               ))}
               {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 7 : 6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
