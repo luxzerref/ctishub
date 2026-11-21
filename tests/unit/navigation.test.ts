@@ -9,9 +9,10 @@ import {
 } from "@/config/navigation";
 
 describe("main navigation", () => {
-  it("matches the nine top-level routes from the information architecture", () => {
+  it("shows two dedicated dashboard entries without removing existing modules", () => {
     expect(navigationGroups.flatMap((group) => group.items.map((item) => item.href))).toEqual([
       "/dashboard",
+      "/dashboard/internal",
       "/stakeholders",
       "/activities",
       "/calendar",
@@ -54,6 +55,8 @@ describe("main navigation", () => {
   it("selects the current route, including the dashboard root and nested module routes", () => {
     expect(getActiveNavigationHref("/")).toBe("/dashboard");
     expect(getActiveNavigationHref("/dashboard")).toBe("/dashboard");
+    expect(getActiveNavigationHref("/dashboard/internal")).toBe("/dashboard/internal");
+    expect(getActiveNavigationHref("/dashboard/internal/history")).toBe("/dashboard/internal");
     expect(getActiveNavigationHref("/stakeholders/example-id")).toBe("/stakeholders");
     expect(getActiveNavigationHref("/activities/calendar")).toBe("/activities");
     expect(getActiveNavigationHref("/tasks")).toBe("/activities");
@@ -61,7 +64,8 @@ describe("main navigation", () => {
   });
 
   it("uses configured labels and a generic fallback for nested breadcrumb routes", () => {
-    expect(getBreadcrumbItems("/")).toEqual([{ label: "Dashboard", current: true }]);
+    expect(getBreadcrumbItems("/")).toEqual([{ label: "Progress Implementasi", current: true }]);
+    expect(getBreadcrumbItems("/dashboard/internal")).toEqual([{ label: "Internal Tim", current: true }]);
     expect(getBreadcrumbItems("/stakeholders/123")).toEqual([
       { label: "Stakeholder", href: "/stakeholders", current: false },
       { label: "Detail", current: true },

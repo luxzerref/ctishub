@@ -2,6 +2,7 @@ import type { IconName } from "@/components/ui/icon";
 
 export type NavigationHref =
   | "/dashboard"
+  | "/dashboard/internal"
   | "/stakeholders"
   | "/activities"
   | "/calendar"
@@ -41,9 +42,15 @@ export type NavigationGroup = {
 
 export const navigationGroups: NavigationGroup[] = [
   {
+    label: "DASHBOARD",
+    items: [
+      { label: "Progress Implementasi", href: "/dashboard", icon: "chart", requiredPermission: "dashboard:read" },
+      { label: "Internal Tim", href: "/dashboard/internal", icon: "layers", requiredPermission: "dashboard:read" },
+    ],
+  },
+  {
     label: "WORKSPACE",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: "house", requiredPermission: "dashboard:read" },
       { label: "Stakeholder", href: "/stakeholders", icon: "users", requiredPermission: "stakeholders:read" },
       { label: "Kegiatan & Tim", href: "/activities", icon: "grid", requiredPermission: "activities:read" },
       { label: "Kalender", href: "/calendar", icon: "activity", requiredPermission: "activities:read" },
@@ -81,9 +88,12 @@ export function filterNavigationGroups(
 export function getActiveNavigationHref(pathname: string): NavigationHref | undefined {
   const currentPath = pathname === "/" ? "/dashboard" : pathname;
   const navigationItems = navigationGroups.flatMap((group) => group.items);
-  const activeItem = navigationItems.find(
-    ({ href }) => currentPath === href || currentPath.startsWith(`${href}/`),
-  );
+  // Prefer the exact match and the most specific nested route.
+  // Otherwise /dashboard would swallow /dashboard/internal.
+  const activeItem = navigationItems.find(({ href }) => currentPath === href) ??
+    [...navigationItems]
+      .sort((left, right) => right.href.length - left.href.length)
+      .find(({ href }) => currentPath.startsWith(`${href}/`));
 
   if (activeItem) {
     return activeItem.href;
