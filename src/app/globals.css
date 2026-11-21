@@ -2723,6 +2723,8 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   font:600 11px/1.3 var(--sans);cursor:pointer;
   transition:border-color .14s ease,background .14s ease;
 }
+:root[data-theme] .dashboard-monitor-panel.cyan{--dashboard-monitor-accent:#319bc7;}
+:root[data-theme] .dashboard-monitor-panel.rose{--dashboard-monitor-accent:#d37791;}
 .dashboard-status-choice.teal{--status-color:#20a98c;}
 .dashboard-status-choice.amber{--status-color:#d59a32;}
 .dashboard-status-choice.purple{--status-color:#9876d5;}

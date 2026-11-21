@@ -53,6 +53,8 @@ describe("Dashboard visual V3", () => {
     expect(dashboard).toContain('view === "progress"');
     expect(dashboard).toContain('view === "internal"');
     expect(dashboard).toContain('className="dashboard-internal-shortcuts"');
+    expect(dashboard).toContain('title: "STAKEHOLDER MINAT PER SEKTOR"');
+    expect(dashboard).toContain('title: "STAKEHOLDER KEDALUWARSA PER SEKTOR"');
     expect(dashboard).toContain("summary.activities.upcoming");
     expect(dashboard).toContain("summary.vm_inventory");
     expect(dashboard).toContain("summary.recent_activity");

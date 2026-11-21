@@ -39,6 +39,8 @@ const monitoringPanels: Array<{ status: StakeholderStatus; title: string; tone: 
   { status: "active", title: "STAKEHOLDER AKTIF PER SEKTOR", tone: "teal" },
   { status: "in_progress", title: "STAKEHOLDER PROSES PER SEKTOR", tone: "amber" },
   { status: "queued", title: "STAKEHOLDER DALAM ANTRIAN PER SEKTOR", tone: "purple" },
+  { status: "interested", title: "STAKEHOLDER MINAT PER SEKTOR", tone: "cyan" },
+  { status: "expired", title: "STAKEHOLDER KEDALUWARSA PER SEKTOR", tone: "rose" },
 ];
 const statusIcons: Record<StakeholderStatus, IconName> = {
   active: "check-circle", in_progress: "refresh-cw", queued: "layers",
