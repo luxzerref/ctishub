@@ -1,0 +1,48 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const dashboard = readFileSync(new URL("../../src/components/dashboard/dashboard-summary.tsx", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
+const icons = readFileSync(new URL("../../src/components/ui/icon.tsx", import.meta.url), "utf8");
+
+describe("Dashboard visual V3", () => {
+  it("uses real counters and legible colored status icons", () => {
+    expect(dashboard).toContain("dashboard-status-card-icon");
+    expect(dashboard).toContain("numberFormat.format(stakeholder.total)");
+    expect(dashboard).toContain("numberFormat.format(statusCounts.get(status) ?? 0)");
+    expect(dashboard).toContain('active: "check-circle"');
+    expect(dashboard).not.toContain(">138<");
+  });
+
+  it("reuses the nine sector tones and labels in both charts", () => {
+    expect(dashboard).toContain("const sectorIcons: Record<SectorTone, IconName>");
+    expect(dashboard).toContain("dashboard-monitor-sector-name");
+    expect(dashboard).toContain("dashboard-sector-glyph");
+    expect(dashboard).toContain("getSectorTone(sector.sector_code, sector.sector_name)");
+    expect(icons).toContain("landmark:");
+    expect(icons).toContain("wheat:");
+  });
+
+  it("preserves existing filters, permissions and true API aggregates", () => {
+    expect(dashboard).toContain("visibleDashboardSectors(stakeholder?.by_sector ?? [], visibility)");
+    expect(dashboard).toContain("visibleDashboardSectorStatusRows(visibleSectors, sectorCounts, status, showZero)");
+    expect(dashboard).toContain("Tampilkan belum ditetapkan");
+    expect(dashboard).toContain("Tampilkan nilai 0");
+  });
+
+  it("enlarges chart typography and bars without nested scrolling", () => {
+    expect(styles).toContain("/* Dashboard visual V3:");
+    expect(styles).toContain(".dashboard-sector-panel .dashboard-sector-bars");
+    expect(styles).toContain(".dashboard-monitor-panel .dashboard-monitor-bars");
+    expect(styles).toContain("max-height:none;overflow:visible");
+    expect(styles).toContain("height:12px");
+    expect(styles).toContain("height:11px");
+  });
+
+  it("derives the queue insight from actual status counts", () => {
+    expect(dashboard).toContain("const leading = [...rows].sort(");
+    expect(dashboard).toContain("numberFormat.format(leading.statusCount)");
+    expect(dashboard).toContain("Math.round((leading.statusCount / count) * 100)");
+    expect(dashboard).toContain('className="dashboard-monitor-insight"');
+  });
+});
