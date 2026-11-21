@@ -9,6 +9,16 @@ export type IconName =
   | "chart"
   | "chevron-down"
   | "chevron-right"
+  | "check-circle"
+  | "clock"
+  | "ellipsis"
+  | "heart-pulse"
+  | "landmark"
+  | "monitor"
+  | "refresh-cw"
+  | "star"
+  | "train"
+  | "wheat"
   | "file"
   | "eye"
   | "grid"
@@ -37,6 +47,16 @@ const paths: Record<IconName, string> = {
   chart: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-6m4 6V5",
   "chevron-down": "m6 9 6 6 6-6",
   "chevron-right": "m9 18 6-6-6-6",
+  "check-circle": "M20 6 9 17l-5-5M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-16v6l4 2",
+  ellipsis: "M5 12h.01M12 12h.01M19 12h.01",
+  "heart-pulse": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 22l9.6-9.6a5.5 5.5 0 0 0-.8-7.8ZM3 12h5l2-3 3 6 2-3h6",
+  landmark: "M3 10h18M5 10v9m5-9v9m4-9v9m5-9v9M2 21h20M12 2l10 6H2z",
+  monitor: "M3 4h18v13H3zM8 21h8m-4-4v4",
+  "refresh-cw": "M20 11a8 8 0 0 0-14.6-4.5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14.6 4.5L21 15m0 5v-5h-5",
+  star: "m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1z",
+  train: "M5 16V6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Zm0-5h14M8 7h8M8 22l2-3m6 0 2 3M9 15h.01M15 15h.01",
+  wheat: "M12 22V3m0 7-4-4m4 8-5-4m5 8-6-4m6-4 4-4m-4 8 5-4m-5 8 6-4",
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Zm10 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
   grid: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
