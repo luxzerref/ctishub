@@ -116,7 +116,7 @@ export function ReferenceManagement() {
     const renamed = Boolean(editing && code !== originalCode);
     if (renamed) {
       if (protectedCode) {
-        setError("Kode default 'organization' tidak boleh diubah. Nama dan deskripsinya tetap bisa diedit.");
+        setError("Kode baku CTIS tidak boleh diubah. Nama dan deskripsinya tetap bisa diedit.");
         return;
       }
       if (!window.confirm(
@@ -148,9 +148,11 @@ export function ReferenceManagement() {
       await load();
     } catch (cause) {
       const errorCode = cause instanceof Error ? cause.message : "SAVE_FAILED";
-      setError(errorCode === "REFERENCE_CODE_EXISTS"
-        ? "Kode ini sudah ada pada kategori yang sama. Gunakan kode unik."
-        : errorCode === "REFERENCE_CODE_CHANGED"
+      setError(errorCode === "INVALID_OWNERSHIP_CODE"
+        ? "Kode kepemilikan tambahan harus OWN010 sampai OWN999; OWN001–OWN009 adalah kode baku."
+        : errorCode === "REFERENCE_CODE_EXISTS"
+          ? "Kode ini sudah ada pada kategori yang sama. Gunakan kode unik."
+          : errorCode === "REFERENCE_CODE_CHANGED"
           ? "Kode sudah diubah oleh Administrator lain. Muat ulang daftar sebelum mengedit."
           : errorCode === "REFERENCE_DEFAULT_PROTECTED"
             ? "Kode sistem 'organization' tidak boleh diubah."
@@ -217,7 +219,7 @@ export function ReferenceManagement() {
           <h2 id="master-reference-title">Master Data — Pilihan Formulir</h2>
           <p>Kelola jenis organisasi, kepemilikan, subsektor, kegiatan, serta referensi VM.</p>
         </div>
-        <button className="action-button" disabled={category === "organization_type" || category === "ownership_type"} onClick={() => {
+        <button className="action-button" disabled={category === "organization_type"} onClick={() => {
           if (creating) reset();
           else { reset(); setCreating(true); }
         }} type="button">{creating ? "Batal" : "+ Tambah Pilihan"}</button>
@@ -235,7 +237,12 @@ export function ReferenceManagement() {
             ))}
           </select>
         </label>
-        <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label yang tampil pada dropdown dan pilihan otomatis disusun A–Z.</p>
+        <div>
+          <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label yang tampil pada dropdown dan pilihan otomatis disusun A–Z.</p>
+          {category === "ownership_type" ? (
+            <p className="admin-hint">OWN001–OWN009 adalah kategori baku yang dilindungi. Untuk tambahan kategori kepemilikan, gunakan kode OWN010 sampai OWN999. Pilihan tambahan dapat diedit dan hanya dapat dihapus jika belum digunakan.</p>
+          ) : null}
+        </div>
       </div>
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
@@ -246,7 +253,9 @@ export function ReferenceManagement() {
             Kode teknis (tersimpan di data)
             <input disabled={Boolean(editing) && protectedCode} maxLength={64} onChange={(event) =>
               setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))}
-              placeholder="CONTOH_KODE" required value={code} />
+              placeholder={category === "ownership_type" ? "OWN010" : "CONTOH_KODE"}
+              pattern={category === "ownership_type" && creating ? "OWN(0[1-9][0-9]|[1-9][0-9]{2})" : undefined}
+              required value={code} />
             {editing ? (
               <small className="admin-code-edit-note">
                 {protectedCode
@@ -307,9 +316,9 @@ export function ReferenceManagement() {
         <div className="table-wrap admin-table-wrap">
           <table className="data-table admin-table admin-table-reference">
             <thead><tr>
-              <th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Nama</th>
+              <th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Tindakan</th>
               {category === "industry_subsector" ? <th scope="col">Sektor</th> : null}
-              <th scope="col">Digunakan</th><th scope="col">Status</th><th scope="col">Tindakan</th>
+              <th scope="col">Digunakan</th><th scope="col">Status</th>
             </tr></thead>
             <tbody>
               {visibleRows.map((row, index) => (
@@ -319,11 +328,6 @@ export function ReferenceManagement() {
                   <td><strong>{row.label}</strong>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
-                  {category === "industry_subsector" ? (
-                    <td>{sectors.find((item) => item.id === row.sectorId)?.name ?? "—"}</td>
-                  ) : null}
-                  <td>{row.usageCount} data</td>
-                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
                     <button className="action-button secondary" disabled={busy}
                       onClick={() => startEditing(row)} type="button">Edit</button>
@@ -347,6 +351,11 @@ export function ReferenceManagement() {
                       <span>Hapus</span>
                     </button>
                   </td>
+                  {category === "industry_subsector" ? (
+                    <td>{sectors.find((item) => item.id === row.sectorId)?.name ?? "—"}</td>
+                  ) : null}
+                  <td>{row.usageCount} data</td>
+                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                 </tr>
               ))}
               {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 7 : 6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}

@@ -43,6 +43,10 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
   const category = parseReferenceCategory(data.category);
   const code = requiredText(data.code, 64).toUpperCase();
   if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
+  // Nine baseline ownership codes remain reserved; extensions start at OWN010.
+  if (category === "ownership_type" && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(code)) {
+    reject("INVALID_OWNERSHIP_CODE");
+  }
   return {
     category, code, label: requiredText(data.label, 160),
     description: optionalText(data.description, 1000),
@@ -272,8 +276,8 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
   return prisma.$transaction(async (tx) => {
     const total = await tx.referenceOption.count({ where: { category: input.category! } });
     if (total >= 500) reject("REFERENCE_CATEGORY_FULL", 409);
-    if (input.category === "organization_type" || input.category === "ownership_type") {
-      // The 9 canonical organization/ownership categories are intentionally fixed.
+    if (input.category === "organization_type") {
+      // Organization type taxonomy remains limited to nine fixed categories.
       reject("REFERENCE_FIXED_TAXONOMY", 409);
     }
     if (input.category === "industry_subsector") {
@@ -332,6 +336,10 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
     }
     const renamed = input.code !== undefined && input.code !== current.code;
     if (renamed) {
+      // Keep ownership extensions inside OWN010–OWN999 on rename as well.
+      if (current.category === "ownership_type" && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(input.code!)) {
+        reject("INVALID_OWNERSHIP_CODE");
+      }
       if (input.expected_code !== current.code) reject("REFERENCE_CODE_CHANGED", 409);
       if (isProtectedReferenceOption(parseReferenceCategory(current.category), current.code)) {
         reject("REFERENCE_DEFAULT_PROTECTED", 409);
