@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { SectionHero } from "@/components/layout/section-hero";
-import { getSectorTone } from "@/components/stakeholders/sector-badge";
+import { getSectorTone, type SectorTone } from "@/components/stakeholders/sector-badge";
 import {
   visibleDashboardSectors,
   visibleDashboardSectorOptions,
@@ -38,6 +38,20 @@ const monitoringPanels: Array<{ status: StakeholderStatus; title: string; tone: 
   { status: "in_progress", title: "STAKEHOLDER PROSES PER SEKTOR", tone: "amber" },
   { status: "queued", title: "STAKEHOLDER DALAM ANTRIAN PER SEKTOR", tone: "purple" },
 ];
+const statusIcons: Record<StakeholderStatus, IconName> = {
+  active: "check-circle", in_progress: "refresh-cw", queued: "layers",
+  interested: "star", expired: "clock",
+};
+const sectorIcons: Record<SectorTone, IconName> = {
+  government: "building", energy: "zap", transport: "train",
+  finance: "landmark", health: "heart-pulse", ict: "monitor",
+  food: "wheat", defense: "shield", neutral: "ellipsis",
+};
+const monitoringCountLabels: Record<StakeholderStatus, string> = {
+  active: "Stakeholder Aktif", in_progress: "Stakeholder Proses",
+  queued: "Stakeholder Antrian", interested: "Stakeholder Minat",
+  expired: "Stakeholder Kadaluwarsa",
+};
 
 function stakeholderHref(filters: { sectorId?: string | null; status?: string }): string {
   const params = new URLSearchParams();
@@ -233,7 +247,7 @@ export function DashboardSummary() {
           {stakeholder ? (
             <>
               <section aria-label="Executive overview stakeholder" className="dashboard-executive">
-                <section aria-labelledby="dashboard-stakeholder-total-title" className="panel dashboard-executive-panel">
+                <section aria-labelledby="dashboard-stakeholder-total-title" className="panel dashboard-executive-panel dashboard-summary-panel">
                   <div className="panel-head">
                     <div className="panel-head-left">
                       <span className="panel-icon"><Icon name="users" /></span>
@@ -255,7 +269,10 @@ export function DashboardSummary() {
                         href={stakeholderHref({ status })}
                         key={status}
                       >
-                        <span>{stakeholderStatusLabels[status]}</span>
+                        <span className="dashboard-status-card-heading">
+                          <span className="dashboard-status-card-icon"><Icon name={statusIcons[status]} /></span>
+                          <span className="dashboard-status-card-label">{stakeholderStatusLabels[status]}</span>
+                        </span>
                         <strong>{numberFormat.format(statusCounts.get(status) ?? 0)}</strong>
                       </Link>
                     ))}
@@ -279,7 +296,7 @@ export function DashboardSummary() {
                   ) : null}
                 </section>
 
-                <section aria-labelledby="dashboard-sector-title" className="panel dashboard-executive-panel">
+                <section aria-labelledby="dashboard-sector-title" className="panel dashboard-executive-panel dashboard-sector-panel">
                   <div className="panel-head">
                     <div className="panel-head-left">
                       <span className="panel-icon cyan"><Icon name="chart" /></span>
@@ -298,7 +315,12 @@ export function DashboardSummary() {
                               aria-label={`Lihat ${numberFormat.format(sector.count)} stakeholder pada sektor ${sector.sector_name}`}
                               href={stakeholderHref({ sectorId: sector.sector_id })}
                             >
-                              <span className="dashboard-sector-name">{sector.sector_name}</span>
+                              <span className="dashboard-sector-name">
+                                <span className="dashboard-sector-glyph">
+                                  <Icon name={sectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} />
+                                </span>
+                                <span className="dashboard-sector-label">{sector.sector_name}</span>
+                              </span>
                               <span aria-hidden="true" className="dashboard-bar-track">
                                 <i style={{ width: `${(sector.count / sectorMaximum) * 100}%` }} />
                               </span>
@@ -320,15 +342,22 @@ export function DashboardSummary() {
                   const count = statusCounts.get(status) ?? 0;
                   const rows = visibleDashboardSectorStatusRows(visibleSectors, sectorCounts, status, showZero);
                   const maximum = Math.max(1, ...rows.map(({ statusCount }) => statusCount));
+                  const leading = [...rows].sort((left, right) => right.statusCount - left.statusCount)[0];
                   return (
                     <section aria-labelledby={`dashboard-monitor-${status}`} className={`panel dashboard-monitor-panel ${tone}`} key={status}>
                       <div className="panel-head">
-                        <div>
-                          <h2 id={`dashboard-monitor-${status}`}>{title}</h2>
-                          <p>{status === "active" ? "Status database Aktif; bukan kesimpulan penyelesaian SOP." : `Status database ${stakeholderStatusLabels[status]}.`}</p>
+                        <div className="dashboard-monitor-heading">
+                          <span className="dashboard-monitor-heading-icon"><Icon name={statusIcons[status]} /></span>
+                          <div className="dashboard-monitor-heading-copy">
+                            <h2 id={`dashboard-monitor-${status}`}>{title}</h2>
+                            <p>{status === "active" ? "Status database Aktif; bukan kesimpulan penyelesaian SOP." : `Status database ${stakeholderStatusLabels[status]}.`}</p>
+                          </div>
                         </div>
                       </div>
-                      <strong className="dashboard-monitor-kpi">{numberFormat.format(count)}</strong>
+                      <div className="dashboard-monitor-kpi-row">
+                        <strong className="dashboard-monitor-kpi">{numberFormat.format(count)}</strong>
+                        <span>{monitoringCountLabels[status]}</span>
+                      </div>
                       <ul className="dashboard-monitor-bars">
                         {rows.length ? rows.map((sector) => {
                           const sectorCount = sector.statusCount;
@@ -338,7 +367,10 @@ export function DashboardSummary() {
                                 aria-label={`Lihat ${numberFormat.format(sectorCount)} stakeholder status ${stakeholderStatusLabels[status]} pada sektor ${sector.sector_name}`}
                                 href={stakeholderHref({ sectorId: sector.sector_id, status })}
                               >
-                                <span>{sector.sector_name}</span>
+                                <span className="dashboard-monitor-sector-name">
+                                  <span className="dashboard-sector-glyph"><Icon name={sectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} /></span>
+                                  <span className="dashboard-monitor-sector-label">{sector.sector_name}</span>
+                                </span>
                                 <i aria-hidden="true"><b style={{ width: `${(sectorCount / maximum) * 100}%` }} /></i>
                                 <strong>{numberFormat.format(sectorCount)}</strong>
                               </Link>
@@ -348,6 +380,19 @@ export function DashboardSummary() {
                           <li className="dashboard-chart-empty">Tidak ada data untuk kombinasi filter ini.</li>
                         )}
                       </ul>
+                      {rows.length > 0 && rows.length <= 4 && count > 0 && leading ? (
+                        <div className="dashboard-monitor-insight">
+                          <span className="dashboard-monitor-insight-eyebrow">SOROTAN SEKTOR</span>
+                          <strong>{leading.sector_name}</strong>
+                          <div className="dashboard-monitor-insight-detail">
+                            <span>{numberFormat.format(leading.statusCount)} dari {numberFormat.format(count)} stakeholder</span>
+                            <b>{Math.round((leading.statusCount / count) * 100)}%</b>
+                          </div>
+                          <span aria-hidden="true" className="dashboard-monitor-insight-track">
+                            <i style={{ width: `${(leading.statusCount / count) * 100}%` }} />
+                          </span>
+                        </div>
+                      ) : null}
                     </section>
                   );
                 })}
