@@ -18,10 +18,16 @@ describe("workspace cyber network illustration", () => {
     expect(art).toContain('stroke="var(--circuit-ink)"');
     expect(art).toContain('viewBox="0 0 620 620"');
     expect(art).toContain('preserveAspectRatio="xMidYMax meet"');
-    expect(art).toContain('fillRule="evenodd"');
     expect(art).toContain("cyberFeatherContours");
+    expect(art).toContain("cyberFeatherMesh");
+    expect(art).toContain("cyberFeatherTraces");
     expect(art).toContain("cyberFeatherPads");
+    expect(art).toContain("cyberFeatherInnerPads");
+    expect(art).toContain('fill="var(--circuit-pad)"');
     expect(art).not.toContain("<image");
+    expect(css).toContain("--circuit-blue:var(--menu-accent)");
+    expect(css).toContain("--circuit-ink:var(--menu-accent)");
+    expect(css).not.toContain("rgba(5,189,212,.18)");
     expect(sidebar).not.toContain('className="status-tile"');
     expect(login).toContain("login-hero-cityscape");
     expect(css).toContain('background-image:url("/assets/login-cityscape.svg")');

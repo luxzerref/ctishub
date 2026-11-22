@@ -2109,15 +2109,15 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   margin-top:14px;
   background:var(--hero-warm);
 }
+/* Cyber-feather follows the selected accent (sage / sky / lavender / rose / peach / mint). */
 :root[data-theme] .sidebar {
-  --circuit-ink:#075b70;
-  --circuit-blue:#008fa8;
-  --circuit-surface:#f6fdff;
+  --circuit-ink:var(--menu-accent);
+  --circuit-blue:var(--menu-accent);
+  --circuit-surface:var(--sidebar);
+  --circuit-pad:var(--sidebar);
 }
 :root[data-theme="dark"] .sidebar {
-  --circuit-ink:#087b90;
-  --circuit-blue:#03c9dc;
-  --circuit-surface:#f6fdff;
+  --circuit-pad:color-mix(in srgb, var(--menu-accent) 8%, white);
 }
 :root[data-theme] .sidebar-bottom {
   flex-shrink:0;
@@ -2144,7 +2144,7 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   height:100%;
   max-height:none;
   display:block;
-  filter:drop-shadow(0 0 2px rgba(5,189,212,.18));
+  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--menu-accent) 30%,transparent));
 }
 :root[data-theme] .sidebar-nav {
   gap:5px;
