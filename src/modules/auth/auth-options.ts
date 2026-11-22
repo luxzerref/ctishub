@@ -3,11 +3,15 @@ import CredentialsProvider from "next-auth/providers/credentials";
 
 import { writeAuthenticationAudit } from "@/modules/auth/audit";
 import { authenticateCredentials } from "@/modules/auth/credentials";
-import { sessionMaxAgeSeconds } from "@/modules/auth/policy";
+import { sessionMaxAgeSeconds, shouldUseSecureAuthCookies } from "@/modules/auth/policy";
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
-  useSecureCookies: process.env.NODE_ENV === "production",
+  useSecureCookies: shouldUseSecureAuthCookies({
+    nodeEnv: process.env.NODE_ENV,
+    nextAuthUrl: process.env.NEXTAUTH_URL,
+    qaHttpCookieException: process.env.CTIS_QA_HTTP_COOKIE_EXCEPTION,
+  }),
   session: {
     strategy: "jwt",
     maxAge: sessionMaxAgeSeconds,
