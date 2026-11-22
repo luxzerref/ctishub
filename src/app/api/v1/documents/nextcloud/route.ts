@@ -26,8 +26,20 @@ export async function GET(request: Request): Promise<Response> {
   if (!domainAuth.ok) return error(domainAuth.status, "FORBIDDEN", "Anda tidak memiliki izin untuk kategori ini.");
 
   try {
-    const files = await listDocumentsFromNextcloud(key);
-    return Response.json({ data: { files, folder } }, {
+    // Registry contains cross-module relationship names. Until record-level
+    // ACLs exist, keep those names visible only to authorized admins.
+    const registryRequested = process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true";
+    let metadataEnabled = false;
+    if (registryRequested) {
+      const manager = await requireServerPermission("administration:manage-master-data");
+      const stakeholderAccess = await requireServerPermission("stakeholders:read");
+      const activityAccess = await requireServerPermission("activities:read");
+      metadataEnabled = manager.ok && stakeholderAccess.ok && activityAccess.ok;
+    }
+    const files = metadataEnabled
+      ? await (await import("@/modules/documents/registry")).listManagedDocuments(key)
+      : await listDocumentsFromNextcloud(key);
+    return Response.json({ data: { files, folder, metadata_enabled: metadataEnabled } }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (caught) {

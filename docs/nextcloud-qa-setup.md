@@ -81,3 +81,55 @@ CTIS QA is HTTP and must be used for synthetic non-sensitive test files only.
 Use HTTPS for both CTIS and Nextcloud before allowing real NDAs, personal
 contact forms or restricted internal files. For production, add malware
 scanning and record-level ACLs before broadening access.
+
+## Stage 3: Registrasi metadata (migrasi aditif QA)
+
+Stage 3 adds four PostgreSQL tables: documents, document_versions,
+document_stakeholders and document_activities. It does not change existing
+stakeholder_ndas or the original Nextcloud document bytes.
+
+Run the following ONLY in the isolated QA directory, after backing up the QA database:
+
+    cd ~/ctishub-masterdata-qa
+    git pull --ff-only origin feat/stakeholder-profile-v2
+    npm run qa:documents-migrate
+    npx prisma generate
+    npm run typecheck && npm test && npm run build
+
+The interactive migration command validates the exact directory, production
+runtime, local database ctis_management_qa and role ctis_app_qa. It verifies
+the live PostgreSQL identity and rejects other pending migrations before
+executing Prisma migrate deploy. No database outside QA is supported.
+
+When migration and build succeed, add to QA .env.production.local:
+
+    CTIS_DOCUMENT_REGISTRY_ENABLED="true"
+
+Then restart systemctl --user restart ctis-masterdata-qa. If flag is false,
+the previous Nextcloud file listing stays available and mutation API is off.
+
+File statuses in Pusat Dokumen:
+- Belum Diregistrasi: Nextcloud file has not been entered into CTIS DB
+- Belum Dikaitkan: DB metadata present, but no stakeholder/activity links
+- Terkait: file linked to stakeholder and/or activity records
+- Perlu Peninjauan: Nextcloud file-ID/ETag differs from registration
+- File Tidak Ditemukan: previously registered file no longer in folder
+
+Administrators may edit metadata, search and link multiple stakeholders and
+activities per file. Files uploaded through CTIS are automatically registered
+without links after successful WebDAV PUT. Existing Nextcloud files appear
+without automatic associations; linking requires an operator.
+
+Metadata updates are audited with optimistic revision checking. The
+application never infers organizational links from filenames, silently
+overwrites a changed file, or moves/deletes files during registration.
+File bytes remain in Nextcloud, and the current QA HTTP endpoint must
+be tested with synthetic documents only.
+
+The next phase will display linked documents within individual stakeholder
+and activity profile pages, improve NDA dual-party metadata, and implement
+record-specific access, previews, downloads and version reconciliation.
+
+Stage 3 metadata and relation names are visible only to CTIS document admins
+with the appropriate cross-module read grants; regular folder readers retain
+an ordinary filename listing pending the record-level ACL phase.

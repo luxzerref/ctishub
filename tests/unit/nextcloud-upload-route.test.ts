@@ -38,6 +38,7 @@ describe("Nextcloud upload API and audit", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CTIS_NEXTCLOUD_UPLOAD_ENABLED", "true");
+    vi.stubEnv("CTIS_DOCUMENT_REGISTRY_ENABLED", "false");
     vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
     vi.mocked(prisma.auditLog.create).mockResolvedValue({ id: "audit1" } as never);
     vi.mocked(uploadDocumentToNextcloud).mockResolvedValue({

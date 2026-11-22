@@ -129,6 +129,20 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     let auditWarning = false;
+    let registryWarning = false;
+    if (process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true") {
+      try {
+        const { registerUploadedFile } = await import("@/modules/documents/registry");
+        await registerUploadedFile(folder.key, uploaded.filename, uploadAuth.actor.id);
+      } catch (caught) {
+        // File already exists in Nextcloud, do not roll it back or retry PUT.
+        console.error("Nextcloud file saved, but metadata registration needs review.", {
+          errorName: caught instanceof Error ? caught.name : "UnknownError",
+        });
+        registryWarning = true;
+      }
+    }
+
     try {
       await prisma.auditLog.create({
         data: {
@@ -150,7 +164,9 @@ export async function POST(request: Request): Promise<Response> {
     }
     return Response.json({
       data: { filename: uploaded.filename, folder: folder.key, size: uploaded.size },
-      ...(auditWarning ? { warning: "File tersimpan di Nextcloud, tetapi audit akhir perlu diperiksa." } : {}),
+      ...(auditWarning || registryWarning ? {
+        warning: "File tersimpan di Nextcloud; registrasi metadata atau audit perlu diperiksa.",
+      } : {}),
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (caught) {
     if (!(caught instanceof DocumentUploadValidationError) &&

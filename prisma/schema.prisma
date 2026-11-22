@@ -161,6 +161,7 @@ model Stakeholder {
   milestones        StakeholderMilestone[]
   workflowInstances StakeholderWorkflowInstance[]
   ndas              StakeholderNda[]
+  documentLinks     DocumentStakeholder[]
   ipAssets          StakeholderIpAsset[]
   csirt             StakeholderCsirt?
   activities        StakeholderActivity[]
@@ -355,6 +356,7 @@ model CtisActivity {
   version      Int       @default(1)
 
   stakeholders CtisActivityStakeholder[]
+  documentLinks DocumentActivity[]
 
   @@index([startsAt, endsAt])
   @@index([status, startsAt])
@@ -480,6 +482,76 @@ model StakeholderStageEvent {
   actor            User?                       @relation("StakeholderStageEventActor", fields: [actorId], references: [id])
 
   @@map("stakeholder_stage_events")
+}
+
+
+// JUSTCTIS HUB: file metadata belongs to PostgreSQL, file bytes to Nextcloud.
+model Document {
+  id              String   @id @default(cuid())
+  folderKey       String
+  fileName        String
+  providerFileId  String?  @unique
+  providerEtag    String?
+  title           String
+  referenceNumber String?
+  documentDate    DateTime? @db.Date
+  classification  String?
+  notes           String?
+  revision        Int      @default(1)
+  createdById     String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  versions     DocumentVersion[]
+  stakeholders DocumentStakeholder[]
+  activities   DocumentActivity[]
+
+  @@unique([folderKey, fileName])
+  @@index([createdAt])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id            String   @id @default(cuid())
+  documentId    String
+  versionNumber Int
+  providerFileId String?
+  providerEtag  String?
+  sizeBytes     BigInt?
+  mimeType      String?
+  observedAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, versionNumber])
+  @@index([documentId, observedAt])
+  @@map("document_versions")
+}
+
+model DocumentStakeholder {
+  documentId  String
+  stakeholderId String
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  document    Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, stakeholderId])
+  @@index([stakeholderId, documentId])
+  @@map("document_stakeholders")
+}
+
+model DocumentActivity {
+  documentId String
+  activityId String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  activity CtisActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, activityId])
+  @@index([activityId, documentId])
+  @@map("document_activities")
 }
 
 model AuditLog {

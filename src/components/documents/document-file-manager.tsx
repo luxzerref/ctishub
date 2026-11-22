@@ -4,9 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
+import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 
-type Listing = { data?: { files: DocumentFile[] }; error?: { message: string } };
+type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
+type Listing = { data?: { files: ListedFile[]; metadata_enabled?: boolean }; error?: { message: string } };
+export type DocumentRegistryScopes = { enabled: boolean; canManage: boolean };
 
 function formatSize(size: number | null): string {
   if (size === null) return "—";
@@ -20,9 +24,17 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.valueOf()) ? "—" : date.toLocaleDateString("id-ID");
 }
 
-export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUploadScopes }) {
+export function DocumentFileManager({
+  uploadScopes, registryScopes,
+}: {
+  uploadScopes: DocumentUploadScopes;
+  registryScopes: DocumentRegistryScopes;
+}) {
   const [selected, setSelected] = useState("nda-pks");
-  const [files, setFiles] = useState<DocumentFile[]>([]);
+  const [files, setFiles] = useState<ListedFile[]>([]);
+  const [metadataEnabled, setMetadataEnabled] = useState(false);
+  const [editingFile, setEditingFile] = useState<string | null>(null);
+  const [registryFeedback, setRegistryFeedback] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"name" | "recent">("name");
   const [loading, setLoading] = useState(true);
@@ -33,11 +45,15 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
   const canUpload = uploadScopes.enabled && !!folder &&
     (folder.key === "nda-pks" ? uploadScopes.nda :
       folder.group === "stakeholder" ? uploadScopes.stakeholder : uploadScopes.internal);
+  const canRegister = registryScopes.enabled && registryScopes.canManage && !!folder &&
+    (folder.key === "nda-pks" ? uploadScopes.nda :
+      folder.group === "stakeholder" ? uploadScopes.stakeholder : uploadScopes.internal);
 
   const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setConnected(false);
     setFiles([]);
+    setMetadataEnabled(false);
     setError("");
     try {
       const response = await fetch("/api/v1/documents/nextcloud?folder=" + encodeURIComponent(selected),
@@ -46,6 +62,7 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
       if (!response.ok) throw new Error(json.error?.message ?? "Gagal mengambil daftar dokumen.");
       if (!signal.aborted) {
         setFiles(json.data?.files ?? []);
+        setMetadataEnabled(json.data?.metadata_enabled === true);
         setConnected(true);
       }
     } catch (cause) {
@@ -87,7 +104,12 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
                 <button type="button" key={item.key}
                   aria-current={selected === item.key ? "page" : undefined}
                   className={"documents-folder" + (selected === item.key ? " active" : "")}
-                  onClick={() => { setSelected(item.key); setSearch(""); }}>
+                  onClick={() => {
+                    setSelected(item.key);
+                    setSearch("");
+                    setEditingFile(null);
+                    setRegistryFeedback("");
+                  }}>
                   <Icon name="file" /><span>{item.label}</span>
                 </button>
               ))}
@@ -115,11 +137,30 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
             </button>
           </div>
           <DocumentUploader key={selected} folderKey={selected} folderLabel={folder?.label ?? ""}
-            enabled={canUpload} onUploaded={() => setRefresh(value => value + 1)} />
+            enabled={canUpload} onUploaded={() => {
+              setEditingFile(null);
+              setRefresh(value => value + 1);
+            }} />
+          {registryFeedback ? <p className="documents-success" role="status">{registryFeedback}</p> : null}
+          {editingFile && canRegister && metadataEnabled ? (
+            <DocumentRegistryEditor key={selected + ":" + editingFile}
+              folderKey={selected}
+              file={files.find(item => item.kind === "file" && item.name === editingFile) as DocumentManagedFile}
+              onClose={() => setEditingFile(null)}
+              onSaved={() => {
+                setRegistryFeedback("Metadata dokumen dan relasi berhasil disimpan.");
+                setEditingFile(null);
+                setRefresh(value => value + 1);
+              }} />
+          ) : null}
           {error ? <p className="documents-error" role="alert">{error}</p> : null}
           <div className="table-wrap">
             <table className="data-table documents-table">
-              <thead><tr><th>Nama File</th><th>Jenis</th><th>Ukuran</th><th>Diubah</th></tr></thead>
+              <thead><tr>
+                <th>Nama File</th><th>Jenis</th><th>Ukuran</th><th>Diubah</th>
+                {metadataEnabled ? <th>Status Metadata</th> : null}
+                {metadataEnabled && canRegister ? <th>Aksi</th> : null}
+              </tr></thead>
               <tbody>
                 {visible.map(file => (
                   <tr key={file.fileId ?? file.kind + ":" + file.name}>
@@ -129,11 +170,42 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
                       ? file.name.split(".").pop()?.toUpperCase() : "FILE"}</td>
                     <td>{file.kind === "folder" ? "—" : formatSize(file.size)}</td>
                     <td>{formatDate(file.modifiedAt)}</td>
+                    {metadataEnabled ? <td>
+                      {file.kind === "folder" ? "—" : (
+                        <span className={"documents-registry-status status-" + (file.registry_status ?? "unregistered")}>
+                          {file.registry_status === "linked"
+                            ? "Terkait · " + ((file.registry?.stakeholders.length ?? 0) +
+                                (file.registry?.activities.length ?? 0)) + " relasi"
+                            : file.registry_status === "unlinked" ? "Belum Dikaitkan"
+                            : file.registry_status === "changed" ? "Perlu Peninjauan"
+                            : file.registry_status === "missing" ? "File Tidak Ditemukan"
+                            : "Belum Diregistrasi"}
+                        </span>
+                      )}
+                      {file.registry && file.registry_status !== "missing" ? (
+                        <small className="documents-registry-title">{file.registry.title}</small>
+                      ) : null}
+                    </td> : null}
+                    {metadataEnabled && canRegister ? <td>
+                      {file.kind === "file" && file.registry_status !== "changed" &&
+                       file.registry_status !== "missing" ? (
+                        <button className="action-button secondary" type="button"
+                          onClick={() => {
+                            setEditingFile(current => current === file.name ? null : file.name);
+                            setRegistryFeedback("");
+                          }}>
+                          {file.registry ? "Kelola Metadata" : "Registrasi"}
+                        </button>
+                      ) : "—"}
+                    </td> : null}
                   </tr>
                 ))}
-                {loading ? <tr><td className="documents-empty" colSpan={4}>Membaca folder Nextcloud...</td></tr> : null}
+                {loading ? <tr><td className="documents-empty"
+                  colSpan={4 + Number(metadataEnabled) + Number(metadataEnabled && canRegister)}>
+                  Membaca folder Nextcloud...</td></tr> : null}
                 {!loading && !error && !visible.length ?
-                  <tr><td className="documents-empty" colSpan={4}>
+                  <tr><td className="documents-empty"
+                    colSpan={4 + Number(metadataEnabled) + Number(metadataEnabled && canRegister)}>
                     {files.length ? "Tidak ada file yang cocok dengan pencarian." :
                       "Folder tersedia, belum ada dokumen."}
                   </td></tr> : null}
@@ -142,7 +214,8 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
           </div>
           <footer className="documents-footer">
             <span>{visible.length} file/folder</span>
-            <span>Pengaitan metadata stakeholder/kegiatan: tahap berikutnya</span>
+            <span>{metadataEnabled ? "Relasi di PostgreSQL · File asli tetap di Nextcloud" :
+              "Registrasi metadata belum diaktifkan pada server"}</span>
           </footer>
         </div>
       </div>

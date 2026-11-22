@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/authorization", () => ({ requireServerPermission: vi.fn() }));
 vi.mock("@/modules/documents/nextcloud", () => ({
@@ -15,7 +15,11 @@ import { listDocumentsFromNextcloud } from "@/modules/documents/nextcloud";
 const actor = { id: "qa", email: "qa@example.invalid", fullName: "QA", permissions: new Set<string>() };
 
 describe("Nextcloud documents read-only route", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("CTIS_DOCUMENT_REGISTRY_ENABLED", "false");
+  });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("rejects users without document permission before touching the provider", async () => {
     vi.mocked(requireServerPermission).mockResolvedValue({ ok: false, status: 403 });
