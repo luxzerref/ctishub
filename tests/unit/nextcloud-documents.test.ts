@@ -7,6 +7,7 @@ import {
 } from "@/modules/documents/nextcloud";
 
 const settings: NodeJS.ProcessEnv = {
+  NODE_ENV: "test",
   NEXTCLOUD_WEBDAV_BASE_URL: "https://drive.bssn.go.id/remote.php/dav/files/ACCOUNT",
   NEXTCLOUD_WEBDAV_USER: "qa-user",
   NEXTCLOUD_APP_PASSWORD: "dummy-secret-not-real",
