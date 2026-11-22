@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+
+import { prisma } from "@/lib/prisma";
+import { requireServerPermission } from "@/modules/auth/authorization";
+import { resolveDocumentFolder } from "@/modules/documents/catalog";
+import { NextcloudError } from "@/modules/documents/nextcloud";
+import { uploadDocumentToNextcloud, UploadProviderError } from "@/modules/documents/nextcloud-upload";
+import {
+  documentUploadIsSameOrigin,
+  DocumentUploadValidationError,
+  readDocumentUploadBytes,
+  validateDocumentBytes,
+  validateDocumentFileName,
+} from "@/modules/documents/upload-validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function error(status: number, code: string, message: string): Response {
+  return Response.json({ error: { code, message } }, {
+    status, headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+function classifyError(caught: unknown): Response {
+  if (caught instanceof DocumentUploadValidationError) {
+    const messages: Record<DocumentUploadValidationError["code"], string> = {
+      FILE_REQUIRED: "Pilih satu file untuk diunggah.",
+      FILE_TOO_LARGE: "Ukuran maksimal file adalah 20 MB.",
+      INVALID_FILE_NAME: "Nama file tidak valid. Ubah nama file terlebih dahulu.",
+      UNSUPPORTED_FILE: "Hanya PDF, DOCX, XLSX, atau PPTX yang valid.",
+    };
+    return error(caught.status, caught.code, messages[caught.code]);
+  }
+  if (caught instanceof UploadProviderError) {
+    const messages: Record<UploadProviderError["code"], string> = {
+      FILE_EXISTS: "Nama file tersebut sudah ada dalam folder. Ubah nama file agar tidak menimpa arsip.",
+      AUTH_REJECTED: "Akun integrasi tidak memiliki izin menulis di Nextcloud.",
+      FOLDER_NOT_FOUND: "Folder tujuan tidak ditemukan.",
+      STORAGE_FULL: "Ruang penyimpanan Nextcloud tidak cukup.",
+      FILE_TOO_LARGE: "Nextcloud menolak ukuran file tersebut.",
+      PROVIDER_ERROR: "Nextcloud gagal menyimpan file. Periksa koneksi atau batas server.",
+    };
+    const codes: Record<UploadProviderError["code"], number> = {
+      FILE_EXISTS: 409, AUTH_REJECTED: 502, FOLDER_NOT_FOUND: 502,
+      STORAGE_FULL: 507, FILE_TOO_LARGE: 413, PROVIDER_ERROR: 502,
+    };
+    return error(codes[caught.code], caught.code, messages[caught.code]);
+  }
+  if (caught instanceof NextcloudError) {
+    return error(503, caught.code, "Koneksi Nextcloud belum siap untuk upload.");
+  }
+  return error(500, "UPLOAD_FAILED", "Upload belum berhasil diselesaikan.");
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (process.env.CTIS_NEXTCLOUD_UPLOAD_ENABLED !== "true") {
+    return error(503, "UPLOAD_DISABLED", "Upload belum diaktifkan pada server QA.");
+  }
+  const readAuth = await requireServerPermission("documents:read");
+  if (!readAuth.ok) return error(readAuth.status, "FORBIDDEN", "Izin dokumen diperlukan.");
+  // Upload restricted to content administrators, not everyone with read access.
+  const uploadAuth = await requireServerPermission("administration:manage-master-data");
+  if (!uploadAuth.ok) return error(uploadAuth.status, "FORBIDDEN", "Izin pengelolaan diperlukan.");
+
+  const folderKey = new URL(request.url).searchParams.get("folder") ?? "";
+  const folder = resolveDocumentFolder(folderKey);
+  if (!folder) return error(400, "INVALID_FOLDER", "Jenis dokumen tidak dikenal.");
+
+  const categoryWritePermission = folder.key === "nda-pks"
+    ? "stakeholder-nda:create"
+    : folder.group === "stakeholder" ? "stakeholders:update" : "administration:read";
+  const domainAuth = await requireServerPermission(categoryWritePermission);
+  if (!domainAuth.ok) return error(domainAuth.status, "FORBIDDEN", "Izin menulis kategori ditolak.");
+
+  if (!documentUploadIsSameOrigin(request)) {
+    return error(403, "INVALID_ORIGIN", "Upload lintas situs tidak diizinkan.");
+  }
+
+  const encodedFilename = request.headers.get("x-ctis-filename");
+  if (!encodedFilename || encodedFilename.length > 800) {
+    return error(400, "INVALID_FILE_NAME", "Nama file tidak diberikan.");
+  }
+
+  let filename: string;
+  try { filename = decodeURIComponent(encodedFilename); }
+  catch { return error(400, "INVALID_FILE_NAME", "Nama file tidak valid."); }
+
+  const uploadId = randomUUID();
+  try {
+    const validated = validateDocumentFileName(filename);
+    // Deliberately disallow MIME mismatches, not just extension checks.
+    const incomingMime = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (incomingMime !== validated.mimeType && incomingMime !== "application/octet-stream") {
+      throw new DocumentUploadValidationError("UNSUPPORTED_FILE", 415);
+    }
+    const bytes = await readDocumentUploadBytes(request);
+    validateDocumentBytes(bytes, validated.extension);
+
+    // Fail closed if the required DB audit preflight cannot be written.
+    await prisma.auditLog.create({
+      data: {
+        actorId: uploadAuth.actor.id,
+        action: "document.upload.requested",
+        entityType: "nextcloud_document",
+        entityId: uploadId,
+        message: "New Nextcloud document upload initiated.",
+        details: { folder_key: folder.key, filename: validated.filename, bytes: bytes.byteLength },
+      },
+    });
+
+    let uploaded: { filename: string; size: number };
+    try {
+      uploaded = await uploadDocumentToNextcloud(folder.key, validated.filename, bytes);
+    } catch (caught) {
+      await prisma.auditLog.create({
+        data: {
+          actorId: uploadAuth.actor.id,
+          action: "document.upload.failed",
+          entityType: "nextcloud_document",
+          entityId: uploadId,
+          details: {
+            folder_key: folder.key, filename: validated.filename,
+            failure_code: caught instanceof UploadProviderError ? caught.code : "PROVIDER_ERROR",
+          },
+        },
+      }).catch(() => {});
+      throw caught;
+    }
+
+    let auditWarning = false;
+    try {
+      await prisma.auditLog.create({
+        data: {
+          actorId: uploadAuth.actor.id,
+          action: "document.upload.completed",
+          entityType: "nextcloud_document",
+          entityId: uploadId,
+          message: "Document created in Nextcloud.",
+          details: { folder_key: folder.key, filename: uploaded.filename, bytes: uploaded.size },
+        },
+      });
+    } catch (caught) {
+      // The remote file now exists; returning a failure would prompt a
+      // duplicate retry. Report success with an explicit audit warning.
+      console.error("Nextcloud upload audit completion failed.", {
+        errorName: caught instanceof Error ? caught.name : "UnknownError",
+      });
+      auditWarning = true;
+    }
+    return Response.json({
+      data: { filename: uploaded.filename, folder: folder.key, size: uploaded.size },
+      ...(auditWarning ? { warning: "File tersimpan di Nextcloud, tetapi audit akhir perlu diperiksa." } : {}),
+    }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+  } catch (caught) {
+    if (!(caught instanceof DocumentUploadValidationError) &&
+        !(caught instanceof UploadProviderError) &&
+        !(caught instanceof NextcloudError)) {
+      console.error("Document upload failed.", {
+        errorName: caught instanceof Error ? caught.name : "UnknownError",
+      });
+    }
+    return classifyError(caught);
+  }
+}

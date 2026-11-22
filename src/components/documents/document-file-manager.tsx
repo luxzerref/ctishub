@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 
 type Listing = { data?: { files: DocumentFile[] }; error?: { message: string } };
@@ -19,7 +20,7 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.valueOf()) ? "—" : date.toLocaleDateString("id-ID");
 }
 
-export function DocumentFileManager() {
+export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUploadScopes }) {
   const [selected, setSelected] = useState("nda-pks");
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [search, setSearch] = useState("");
@@ -29,6 +30,9 @@ export function DocumentFileManager() {
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const folder = resolveDocumentFolder(selected);
+  const canUpload = uploadScopes.enabled && !!folder &&
+    (folder.key === "nda-pks" ? uploadScopes.nda :
+      folder.group === "stakeholder" ? uploadScopes.stakeholder : uploadScopes.internal);
 
   const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -67,7 +71,7 @@ export function DocumentFileManager() {
     <section className="panel documents-panel" aria-labelledby="document-manager-heading">
       <div className="panel-head">
         <div><h2 id="document-manager-heading">FILE MANAGER</h2>
-          <p>Nextcloud / [ JUSTCTIS-HUB ] · tampilan baca-saja tahap pertama</p>
+          <p>Nextcloud / [ JUSTCTIS-HUB ] · 12 kategori dokumen</p>
         </div>
         <span className={"documents-connection " + (connected ? "online" : "")}>
           {connected ? "NEXTCLOUD TERHUBUNG" : loading ? "MEMUAT..." : "TIDAK TERHUBUNG"}
@@ -110,6 +114,8 @@ export function DocumentFileManager() {
               <Icon name="refresh-cw" />Muat ulang
             </button>
           </div>
+          <DocumentUploader key={selected} folderKey={selected} folderLabel={folder?.label ?? ""}
+            enabled={canUpload} onUploaded={() => setRefresh(value => value + 1)} />
           {error ? <p className="documents-error" role="alert">{error}</p> : null}
           <div className="table-wrap">
             <table className="data-table documents-table">
@@ -136,7 +142,7 @@ export function DocumentFileManager() {
           </div>
           <footer className="documents-footer">
             <span>{visible.length} file/folder</span>
-            <span>Upload, metadata, dan pengaitan stakeholder/kegiatan: tahap berikutnya</span>
+            <span>Pengaitan metadata stakeholder/kegiatan: tahap berikutnya</span>
           </footer>
         </div>
       </div>

@@ -2870,3 +2870,16 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .documents-error{margin:0 16px 14px;padding:12px;background:rgba(255,122,171,.1);color:#ffd1e0;border:1px solid rgba(255,122,171,.3);border-radius:5px;font:11px/1.6 var(--sans)}
 .documents-footer{padding:15px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono)}
 @media(max-width:850px){.documents-layout{grid-template-columns:1fr}.documents-tree{border-right:0;border-bottom:1px solid var(--line);max-height:300px;overflow-y:auto}.documents-connection{font-size:9px}.documents-toolbar{gap:6px}.documents-main .data-table{font-size:11px}}
+
+
+/* Controlled single-file upload to Nextcloud (QA stage 2). */
+.documents-upload-area{padding:0 16px 12px}
+.documents-upload-trigger{display:flex;justify-content:flex-end;margin-bottom:12px}
+.documents-upload-form{padding:16px;background:var(--panel2);border:1px solid var(--edge);border-radius:8px;display:grid;gap:12px}
+.documents-upload-form>strong{font:700 13px var(--tech)}
+.documents-upload-form>p{margin:0;font:11px/1.5 var(--sans);color:var(--secondary)}
+.documents-upload-selection{overflow-wrap:anywhere;font:11px var(--sans);color:var(--secondary)}
+.documents-upload-form .documents-upload-warning{color:var(--yellow)}
+.documents-upload-actions{display:flex;justify-content:flex-end}
+.documents-upload-form .documents-error{margin:0}
+.documents-success{padding:12px;border:1px solid rgba(170,246,140,.3);background:rgba(170,246,140,.08);color:var(--mint);border-radius:5px;font:11px/1.6 var(--sans)}

@@ -1,4 +1,4 @@
-# Nextcloud integration: QA stage 1
+# Nextcloud integration: QA stages 1 and 2
 
 The parent folder name in Nextcloud is exactly **[ JUSTCTIS-HUB ]**.
 It contains six stakeholder document folders, six internal document folders,
@@ -41,7 +41,7 @@ authenticated server API is called.
 - Metadata shown: filename, type, size, modification time.
 - Protected Nextcloud API: documents:read plus stakeholder-nda:read,
   stakeholders:read or administration:read, depending on the folder.
-- No remote file download, upload, mutation, bulk sync or direct file URL.
+- No remote file download, bulk sync, delete or direct file URL. Stage 2 supports controlled uploads.
 - No Postgres document records / stakeholder or activity linking yet.
 - Gallery photos are NOT mixed into the document manager.
 - Existing /reports route is kept unchanged.
@@ -50,3 +50,34 @@ authenticated server API is called.
 download from the browser until HTTPS and per-document ACL/audit are ready.
 Nextcloud itself already supports HTTPS, but that does not secure the
 browser-to-CTIS path.
+
+
+## Stage 2: Direct upload from Pusat Dokumen (QA only)
+
+Explicitly enable upload in the QA .env.production.local file:
+
+    CTIS_NEXTCLOUD_UPLOAD_ENABLED="true"
+
+Build and restart the QA user service. Navigate to /documents, pick a
+document category, then click Unggah Dokumen and choose a file.
+
+Only administrators with documents:read and
+administration:manage-master-data can upload. NDA also requires
+stakeholder-nda:create; other stakeholder files require stakeholders:update;
+internal files require administration:read. The backend re-checks every
+permission and enforces the same-origin browser request.
+
+Only one PDF/DOCX/XLSX/PPTX up to 20 MiB per upload is supported.
+WebDAV HEAD checks for duplicates; PUT uses If-None-Match: * to refuse
+overwriting an existing file. The server records upload-attempt and
+upload-result audit log entries, and no file bytes are saved in PostgreSQL.
+
+IMPORTANT: upload currently stores a file in the selected Nextcloud category
+but does not link it to a CTIS stakeholder or activity. That metadata and
+attachment layer is the next stage. No download, preview, delete, photo upload,
+or file sharing is implemented here.
+
+CTIS QA is HTTP and must be used for synthetic non-sensitive test files only.
+Use HTTPS for both CTIS and Nextcloud before allowing real NDAs, personal
+contact forms or restricted internal files. For production, add malware
+scanning and record-level ACLs before broadening access.
