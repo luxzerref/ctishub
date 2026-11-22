@@ -19,7 +19,6 @@ describe("main navigation", () => {
       "/documents",
       "/finance",
       "/infrastructure",
-      "/reports",
       "/admin",
     ]);
   });
@@ -34,16 +33,15 @@ describe("main navigation", () => {
   });
 
   it("filters navigation by explicit permission grants without inventing role policy", () => {
-    const grants = new Set<NavigationPermission>(["stakeholders:read", "reports:read"]);
+    const grants = new Set<NavigationPermission>(["stakeholders:read", "documents:read"]);
 
     expect(filterNavigationGroups(navigationGroups, grants)).toEqual([
       {
         label: "WORKSPACE",
-        items: [expect.objectContaining({ href: "/stakeholders", requiredPermission: "stakeholders:read" })],
-      },
-      {
-        label: "OPERATIONS",
-        items: [expect.objectContaining({ href: "/reports", requiredPermission: "reports:read" })],
+        items: [
+          expect.objectContaining({ href: "/stakeholders", requiredPermission: "stakeholders:read" }),
+          expect.objectContaining({ href: "/documents", requiredPermission: "documents:read" }),
+        ],
       },
     ]);
   });

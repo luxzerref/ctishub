@@ -1,14 +1,13 @@
 import { PermissionPage } from "@/components/auth/permission-page";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { DocumentFileManager } from "@/components/documents/document-file-manager";
+import { SectionHero } from "@/components/layout/section-hero";
 
 export default function DocumentsPage() {
   return (
     <PermissionPage permission="documents:read">
-      <ComingSoon
-        description="Register dokumen terpisah dan persuratan belum masuk rangkaian MVP saat ini."
-        icon="file"
-        title="Dokumen & NDA"
-      />
+      <SectionHero eyebrow="JUSTCTIS HUB / DOKUMEN" title="Pusat Dokumen"
+        description="Arsip dokumen stakeholder dan internal terintegrasi Nextcloud." />
+      <DocumentFileManager />
     </PermissionPage>
   );
 }

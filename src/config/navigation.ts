@@ -54,7 +54,7 @@ export const navigationGroups: NavigationGroup[] = [
       { label: "Stakeholder", href: "/stakeholders", icon: "users", requiredPermission: "stakeholders:read" },
       { label: "Kegiatan & Tim", href: "/activities", icon: "grid", requiredPermission: "activities:read" },
       { label: "Kalender", href: "/calendar", icon: "activity", requiredPermission: "activities:read" },
-      { label: "Dokumen & NDA", href: "/documents", icon: "file", requiredPermission: "documents:read" },
+      { label: "Pusat Dokumen", href: "/documents", icon: "file", requiredPermission: "documents:read" },
     ],
   },
   {
@@ -67,7 +67,6 @@ export const navigationGroups: NavigationGroup[] = [
         icon: "shield",
         requiredPermission: "infrastructure:read",
       },
-      { label: "Pelaporan", href: "/reports", icon: "file", requiredPermission: "reports:read" },
       { label: "Administrasi", href: "/admin", icon: "settings", requiredPermission: "administration:read" },
     ],
   },
