@@ -27,7 +27,7 @@ type ArchiveInput = {
   fileName: string;
   fileId: string;
   etag: string;
-  revision: number;
+  revision: number | null;
 };
 
 function parseArchiveInput(json: unknown): ArchiveInput {
@@ -37,8 +37,11 @@ function parseArchiveInput(json: unknown): ArchiveInput {
   if (Object.keys(o).some(k => !expected.includes(k)) || o.confirm !== "HAPUS" ||
       typeof o.folder_key !== "string" || typeof o.file_name !== "string" ||
       typeof o.file_id !== "string" || typeof o.etag !== "string" ||
-      !Number.isSafeInteger(o.expected_revision) ||
-      (o.expected_revision as number) < 1 ||
+      !Object.prototype.hasOwnProperty.call(o, "expected_revision") ||
+      (o.expected_revision !== null && (
+        !Number.isSafeInteger(o.expected_revision) ||
+        (o.expected_revision as number) < 1
+      )) ||
       o.file_id.length > 120 || !/^\d+$/.test(o.file_id) ||
       o.etag.length > 200 || !/^"[^"\r\n]+"$/.test(o.etag)) {
     throw new FileActionError(400, "INVALID_FILE");
@@ -46,7 +49,7 @@ function parseArchiveInput(json: unknown): ArchiveInput {
   return {
     folderKey: o.folder_key, fileName: o.file_name,
     fileId: o.file_id, etag: o.etag,
-    revision: o.expected_revision as number,
+    revision: o.expected_revision as number | null,
   };
 }
 
@@ -73,7 +76,11 @@ export async function POST(request: Request): Promise<Response> {
     const remote = await findRemoteDocument(input.folderKey, input.fileName);
     assertUnchangedFile(remote.file, { fileId: input.fileId, etag: input.etag });
 
-    const reservation = await reserveDocumentArchive(input, authorization.actorId);
+    const reservation = await reserveDocumentArchive({
+      ...input,
+      sizeBytes: remote.file.size,
+      mimeType: remote.file.mimeType,
+    }, authorization.actorId);
     let archiveName: string;
     try {
       const result = await moveDocumentIntoArchive({
@@ -127,10 +134,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (caught instanceof ArchiveConflictError) {
       const message: Record<ArchiveConflictError["code"], string> = {
-        NOT_REGISTERED: "Registrasikan metadata file terlebih dahulu sebelum menghapus.",
+        NOT_REGISTERED: "Dokumen tidak ditemukan dalam registrasi CTIS.",
         DOCUMENT_LINKED: "File masih terkait stakeholder/kegiatan. Lepaskan relasi dahulu.",
         ARCHIVE_CONFLICT: "Dokumen sedang diubah atau sudah diarsipkan. Muat ulang daftar.",
         STALE_FILE: "Identitas file telah berubah. Periksa file sebelum menghapus.",
+        FILE_ALREADY_REGISTERED: "File ini sudah memiliki metadata di lokasi lain. Perbaiki tautan dulu.",
       };
       return error(caught.code === "NOT_REGISTERED" ? 404 : 409, caught.code, message[caught.code]);
     }

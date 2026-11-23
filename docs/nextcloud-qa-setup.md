@@ -163,8 +163,11 @@ URLs to browsers. The limit is 25 MiB and both flags require Stage 3 registry.
 Preview/download is restricted to document admins plus category read permission.
 
 Delete: **Hapus** means RECOVERABLE ARCHIVAL, not permanent WebDAV DELETE.
-The operator must register the file and remove any stakeholder/activity links
-before archiving. The user confirms by typing HAPUS. The server validates
+If a file was uploaded directly to Nextcloud and is still unregistered, an
+administrator may archive it directly: CTIS automatically creates minimum
+document metadata and a first version, and reserves the archive operation
+atomically before WebDAV MOVE. Registered documents must have no stakeholder
+or activity links before archiving. The user confirms by typing HAPUS. The server validates
 file-id and ETag, reserves the document (preventing concurrent metadata
 changes), records an audit request, and uses WebDAV MOVE with Overwrite:F
 and If-Match to place it in:
@@ -176,7 +179,10 @@ attempt to archive. Original file name and category remain in PostgreSQL,
 alongside version records and an audit event. The entry disappears from its
 old category; it can be manually recovered through an administrator-reviewed
 move in Nextcloud. An automated restore UI is not yet implemented.
-A missing, changed, already-linked, or unregistered file is not archivable.
+A missing, changed, already-linked file, or a file without a stable provider ID
+and ETag is not archivable. The backend also blocks unregistered files whose
+Nextcloud file ID is already assigned to a different CTIS document, avoiding
+accidental data loss caused by renames or moves.
 
 If WebDAV succeeds but PostgreSQL completion fails, JUSTCTIS returns a
 warning and leaves the record flagged for administrator repair. It does not

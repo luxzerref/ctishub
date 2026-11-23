@@ -24,6 +24,7 @@ function context(linked = false) {
         _count: { stakeholders: linked ? 1 : 0, activities: 0 },
       }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      create: vi.fn().mockResolvedValue({ id: "doc-auto" }),
     },
     auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
   };
@@ -41,6 +42,47 @@ describe("Document archive concurrency and lifecycle", () => {
       where: { id: "doc-1", revision: 1, archivedAt: null, archivePendingAt: null },
     });
     expect(tx.auditLog.create.mock.calls[0][0].data.action).toBe("document.archive.requested");
+  });
+  it("auto-registers and reserves an unregistered file in the same transaction", async () => {
+    const tx = context();
+    tx.document.findUnique.mockResolvedValue(null);
+    const result = await reserveDocumentArchive({
+      ...target, revision: null, sizeBytes: 1337, mimeType: "application/pdf",
+    }, actor);
+    expect(result).toMatchObject({
+      id: "doc-auto", reservedRevision: 2,
+      originalFolderKey: "sop", originalFileName: target.fileName,
+    });
+    expect(tx.document.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        fileName: target.fileName, providerFileId: "123",
+        providerEtag: '"v1"', createdById: actor,
+        archivePendingAt: expect.any(Date), revision: 2,
+        versions: {
+          create: [{
+            versionNumber: 1, providerFileId: "123", providerEtag: '"v1"',
+            sizeBytes: 1337n, mimeType: "application/pdf",
+          }],
+        },
+      }),
+      select: { id: true },
+    });
+    expect(tx.auditLog.create.mock.calls.map(call => call[0].data.action))
+      .toEqual(["document.registry.auto_created_for_archive", "document.archive.requested"]);
+  });
+  it("rejects unregistered files already represented by another document ID", async () => {
+    const tx = context();
+    tx.document.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "another-registered-document" });
+    await expect(reserveDocumentArchive({ ...target, revision: null }, actor))
+      .rejects.toMatchObject({ code: "FILE_ALREADY_REGISTERED" });
+    expect(tx.document.create).not.toHaveBeenCalled();
+  });
+  it("rejects null revision when a registered document already exists", async () => {
+    context();
+    await expect(reserveDocumentArchive({ ...target, revision: null }, actor))
+      .rejects.toMatchObject({ code: "ARCHIVE_CONFLICT" });
   });
   it("blocks archiving a document linked to any stakeholder", async () => {
     context(true);

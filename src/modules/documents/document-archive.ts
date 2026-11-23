@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ARCHIVED_DOCUMENT_FOLDER_KEY } from "@/modules/documents/nextcloud-file-actions";
 
 export type ArchiveConflictCode =
-  "NOT_REGISTERED" | "DOCUMENT_LINKED" | "ARCHIVE_CONFLICT" | "STALE_FILE";
+  "NOT_REGISTERED" | "DOCUMENT_LINKED" | "ARCHIVE_CONFLICT" | "STALE_FILE" |
+  "FILE_ALREADY_REGISTERED";
 
 export class ArchiveConflictError extends Error {
   constructor(readonly code: ArchiveConflictCode) {
@@ -25,7 +26,9 @@ export type ArchiveRegistrationTarget = {
   fileName: string;
   fileId: string;
   etag: string;
-  revision: number;
+  revision: number | null;
+  sizeBytes?: number | null;
+  mimeType?: string | null;
 };
 
 /**
@@ -42,7 +45,71 @@ export async function reserveDocumentArchive(
       where: { folderKey_fileName: { folderKey: target.folderKey, fileName: target.fileName } },
       include: { _count: { select: { stakeholders: true, activities: true } } },
     });
-    if (!doc) throw new ArchiveConflictError("NOT_REGISTERED");
+    if (!doc) {
+      // A file uploaded directly to Nextcloud is not yet registered in CTIS.
+      // Register and reserve it in one atomic transaction, so no untracked
+      // WebDAV MOVE can happen and no separate registration click is needed.
+      if (target.revision !== null) throw new ArchiveConflictError("ARCHIVE_CONFLICT");
+      const other = await tx.document.findUnique({
+        where: { providerFileId: target.fileId },
+        select: { id: true },
+      });
+      if (other) throw new ArchiveConflictError("FILE_ALREADY_REGISTERED");
+
+      const document = await tx.document.create({
+        data: {
+          folderKey: target.folderKey,
+          fileName: target.fileName,
+          title: target.fileName,
+          providerFileId: target.fileId,
+          providerEtag: target.etag,
+          createdById: actorId,
+          revision: 2,
+          archivePendingAt: new Date(),
+          versions: {
+            create: [{
+              versionNumber: 1,
+              providerFileId: target.fileId,
+              providerEtag: target.etag,
+              sizeBytes: target.sizeBytes != null && Number.isSafeInteger(target.sizeBytes) &&
+                target.sizeBytes >= 0 ? BigInt(target.sizeBytes) : null,
+              mimeType: target.mimeType ?? null,
+            }],
+          },
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId, action: "document.registry.auto_created_for_archive",
+          entityType: "document", entityId: document.id,
+          details: {
+            folder_key: target.folderKey, file_name: target.fileName,
+            provider_file_id: target.fileId,
+          },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId, action: "document.archive.requested",
+          entityType: "document", entityId: document.id,
+          details: {
+            source_folder: target.folderKey,
+            source_file: target.fileName,
+            provider_file_id: target.fileId,
+            original_revision: null,
+            auto_registered: true,
+          },
+        },
+      });
+      return {
+        id: document.id,
+        reservedRevision: 2,
+        originalFolderKey: target.folderKey,
+        originalFileName: target.fileName,
+      };
+    }
+    if (target.revision === null) throw new ArchiveConflictError("ARCHIVE_CONFLICT");
     if (doc._count.stakeholders || doc._count.activities) {
       throw new ArchiveConflictError("DOCUMENT_LINKED");
     }

@@ -87,8 +87,25 @@ describe("Archiving via JUSTCTIS (never WebDAV DELETE)", () => {
     expect(assertUnchangedFile).toHaveBeenCalled();
     expect(reserveDocumentArchive).toHaveBeenCalledWith({
       folderKey: "sop", fileName: "SOP Dummy.pdf", fileId: "123", etag: '"v1"', revision: 1,
+      sizeBytes: 10, mimeType: "application/pdf",
     }, "qa");
     expect(completeDocumentArchive).toHaveBeenCalledWith(reservation, "uuid.pdf", "qa");
+  });
+  it("accepts null revision for an unregistered file and reserves before moving", async () => {
+    const response = await POST(post(undefined, { ...data, expected_revision: null }));
+    expect(response.status).toBe(200);
+    expect(reserveDocumentArchive).toHaveBeenCalledWith(expect.objectContaining({
+      folderKey: "sop", fileName: "SOP Dummy.pdf", revision: null,
+      fileId: "123", etag: '"v1"',
+    }), "qa");
+    expect(moveDocumentIntoArchive).toHaveBeenCalledTimes(1);
+    expect(completeDocumentArchive).toHaveBeenCalledTimes(1);
+  });
+  it("rejects omitted revision even when file ID is present", async () => {
+    const { expected_revision: _ignored, ...noRevision } = data;
+    const response = await POST(post(undefined, noRevision));
+    expect(response.status).toBe(400);
+    expect(reserveDocumentArchive).not.toHaveBeenCalled();
   });
   it("refuses a linked document before moving it", async () => {
     vi.mocked(reserveDocumentArchive).mockRejectedValue(new ArchiveConflictError("DOCUMENT_LINKED"));

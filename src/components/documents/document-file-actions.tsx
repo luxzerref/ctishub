@@ -38,13 +38,19 @@ export function DocumentFileActions({
   const [error, setError] = useState("");
   const isPdf = file.name.toLowerCase().endsWith(".pdf");
   const canDownload = /\.(pdf|docx|xlsx|pptx)$/i.test(file.name);
-  const canArchive = file.registry_status === "unlinked" && !!file.registry && !!file.fileId && !!file.etag;
+  const canArchive =
+    (file.registry_status === "unregistered" || file.registry_status === "unlinked") &&
+    !!file.fileId && !!file.etag;
 
   async function archive() {
     if (!allowArchive || !canArchive || busy) return;
     const confirmation = window.prompt(
       'File akan dipindahkan ke "Arsip Terhapus" dalam Nextcloud, bukan dihapus permanen.\n'
-      + 'Dokumen: ' + file.name + '\n\nKetik HAPUS untuk melanjutkan:',
+      + 'Dokumen: ' + file.name + '\n'
+      + (file.registry_status === "unregistered"
+        ? 'Metadata minimum akan dicatat otomatis sebelum pengarsipan.\n'
+        : '')
+      + '\nKetik HAPUS untuk melanjutkan:',
     );
     if (confirmation !== "HAPUS") return;
     setError("");
@@ -94,9 +100,12 @@ export function DocumentFileActions({
       {allowArchive ? <button type="button"
         className="action-button documents-archive-button"
         onClick={() => void archive()} disabled={busy || !canArchive}
-        title={!file.registry ? "Registrasikan file terlebih dahulu."
-          : file.registry_status === "linked" ? "Lepaskan relasi stakeholder dan kegiatan terlebih dahulu."
-          : !canArchive ? "File memerlukan pemeriksaan." : "Pindahkan ke Arsip Terhapus"}>
+        title={file.registry_status === "linked"
+          ? "Lepaskan relasi stakeholder dan kegiatan terlebih dahulu."
+          : !canArchive ? "File memerlukan pemeriksaan atau tidak memiliki identitas Nextcloud yang lengkap."
+          : file.registry_status === "unregistered"
+            ? "Catat metadata minimum otomatis, lalu pindahkan ke Arsip Terhapus."
+            : "Pindahkan ke Arsip Terhapus."}>
         <Icon name="trash" />{busy ? "Memindahkan..." : "Hapus"}
       </button> : null}
       {error ? <small className="documents-action-error" role="alert">{error}</small> : null}
