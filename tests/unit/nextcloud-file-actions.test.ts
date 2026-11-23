@@ -40,7 +40,7 @@ function provider() {
 describe("Nextcloud PDF / archive adapter", () => {
   it("accepts fixed, encoded folder paths and rejects traversal", () => {
     expect(resolveFileActionTarget("sop", "SOP Dummy.pdf").mime).toBe("application/pdf");
-    for (const name of ["../../escape.pdf", "..\\escape.pdf", ".hidden.pdf", "bad\nfile.pdf"]) {
+    for (const name of ["../../escape.pdf", "..\\escape.pdf", ".hidden.pdf", "bad\nfile.pdf", "100%25-encoded.pdf"]) {
       expect(() => resolveFileActionTarget("sop", name)).toThrow();
     }
     expect(() => resolveFileActionTarget("sop/..", "x.pdf")).toThrow();

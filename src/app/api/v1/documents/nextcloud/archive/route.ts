@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { authorizeDocumentAction } from "@/modules/documents/file-actions-authorization";
 import { documentUploadIsSameOrigin } from "@/modules/documents/upload-validation";
-import { readRegistryJson } from "@/modules/documents/registry-validation";
+import { readRegistryJson, RegistryError } from "@/modules/documents/registry-validation";
 import {
   ArchiveConflictError, cancelDocumentArchive, completeDocumentArchive,
   reserveDocumentArchive,
@@ -82,6 +82,15 @@ export async function POST(request: Request): Promise<Response> {
       });
       archiveName = result.archiveName;
     } catch (caught) {
+      // A timeout during MOVE may occur after the provider completed it.
+      // Keep the reservation so an administrator reviews both locations.
+      if (caught instanceof FileActionError && caught.code === "PROVIDER_ERROR") {
+        console.error("Ambiguous Nextcloud MOVE result; archive reservation retained.", {
+          documentId: reservation.id,
+        });
+        return error(502, "ARCHIVE_REVIEW_REQUIRED",
+          "Hasil pemindahan belum pasti. Jangan ulangi Hapus; periksa Arsip Terhapus dan audit.");
+      }
       try {
         await cancelDocumentArchive(reservation, authorization.actorId,
           caught instanceof FileActionError ? caught.code : "PROVIDER_ERROR");
@@ -113,6 +122,9 @@ export async function POST(request: Request): Promise<Response> {
       }, { status: 200, headers: { "Cache-Control": "private, no-store" } });
     }
   } catch (caught) {
+    if (caught instanceof RegistryError) {
+      return error(caught.status, caught.code, "Data permintaan pengarsipan tidak valid.");
+    }
     if (caught instanceof ArchiveConflictError) {
       const message: Record<ArchiveConflictError["code"], string> = {
         NOT_REGISTERED: "Registrasikan metadata file terlebih dahulu sebelum menghapus.",

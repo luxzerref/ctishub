@@ -39,7 +39,7 @@ export function resolveFileActionTarget(folderKey: string, fileName: string): {
   if (
     !filename || filename.length > 240 || filename === "." || filename === ".." ||
     filename.startsWith(".") || filename.includes("/") || filename.includes("\\") ||
-    /[\u0000-\u001f\u007f]/u.test(filename)
+    /[\u0000-\u001f\u007f%]/u.test(filename)
   ) throw new FileActionError(400, "INVALID_FILE");
   const extension = filename.split(".").at(-1)?.toLowerCase();
   const mimeTypes = {
