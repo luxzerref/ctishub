@@ -54,7 +54,8 @@ describe("Nextcloud PDF / archive adapter", () => {
     expect(result.mime).toBe("application/pdf");
     const get = mock.mock.calls.find((call: [URL, RequestInit]) => call[1].method === "GET");
     expect(get?.[0].href).toContain("%5B%20JUSTCTIS-HUB%20%5D");
-    expect(get?.[1].headers["If-Match"]).toBe('"etag1"');
+    const getHeaders = new Headers(get?.[1].headers);
+    expect(getHeaders.get("If-Match")).toBe('"etag1"');
     expect(get?.[0].href).not.toContain("dummy-only");
   });
 
@@ -86,10 +87,11 @@ describe("Nextcloud PDF / archive adapter", () => {
     expect(result.archiveName.endsWith(".pdf")).toBe(true);
     const request = mock.mock.calls.find((call: [URL, RequestInit]) => call[1].method === "MOVE");
     expect(request).toBeDefined();
-    expect(request?.[1].headers.Overwrite).toBe("F");
-    expect(request?.[1].headers["If-Match"]).toBe('"etag1"');
-    expect(request?.[1].headers.Destination).toContain("Arsip%20Terhapus");
-    expect(request?.[1].headers.Destination).not.toContain("dummy-only");
+    const moveHeaders = new Headers(request?.[1].headers);
+    expect(moveHeaders.get("Overwrite")).toBe("F");
+    expect(moveHeaders.get("If-Match")).toBe('"etag1"');
+    expect(moveHeaders.get("Destination")).toContain("Arsip%20Terhapus");
+    expect(moveHeaders.get("Destination")).not.toContain("dummy-only");
     expect(mock.mock.calls.some((call: [URL, RequestInit]) => call[1].method === "DELETE")).toBe(false);
   });
 

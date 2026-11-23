@@ -28,7 +28,7 @@ function context(linked = false) {
     auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
   };
   vi.mocked(prisma.$transaction).mockImplementation(async (fn) =>
-    (fn as (client: typeof tx) => Promise<unknown>)(tx) as never);
+    (fn as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
   return tx;
 }
 describe("Document archive concurrency and lifecycle", () => {
