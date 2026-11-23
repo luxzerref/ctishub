@@ -84,13 +84,15 @@ export function DocumentFileActions({
             onClick={onPreview} title="Pratinjau PDF di dalam JUSTCTIS">
             <Icon name="eye" />Lihat
           </button> : null}
-          <a className="action-button secondary"
+          <a className="action-button documents-download-button"
             href={documentFileUrl(folderKey, file.name, "download")}
-            title="Unduh melalui JUSTCTIS tanpa membuka Nextcloud">Unduh</a>
+            title="Unduh melalui JUSTCTIS tanpa membuka Nextcloud">
+            <Icon name="download" />Unduh
+          </a>
         </>
       ) : null}
       {allowArchive ? <button type="button"
-        className="action-button secondary documents-archive-button"
+        className="action-button documents-archive-button"
         onClick={() => void archive()} disabled={busy || !canArchive}
         title={!file.registry ? "Registrasikan file terlebih dahulu."
           : file.registry_status === "linked" ? "Lepaskan relasi stakeholder dan kegiatan terlebih dahulu."

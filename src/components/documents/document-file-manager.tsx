@@ -223,7 +223,7 @@ export function DocumentFileManager({
                          file.registry_status !== "changed" &&
                          file.registry_status !== "missing" &&
                          file.registry_status !== "archiving" ? (
-                          <button className="action-button secondary" type="button"
+                          <button className="action-button secondary documents-register-button" type="button"
                             onClick={() => {
                               setEditingFile(current => current === file.name ? null : file.name);
                               setRegistryFeedback("");

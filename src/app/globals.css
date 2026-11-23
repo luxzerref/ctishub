@@ -2935,3 +2935,99 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .documents-action-error{color:var(--red);font:10px/1.4 var(--sans)}
 .documents-registry-status.status-archiving{color:var(--yellow)}
 @media(max-width:850px){.documents-preview-panel iframe{height:360px}}
+
+
+/* Pusat Dokumen: aligned actions matching the administration table.
+   Scoped to this panel, preserving controls elsewhere in JUSTCTIS. */
+:root[data-theme] .app-shell .documents-panel .documents-table {
+  min-width:1090px;
+}
+:root[data-theme] .app-shell .documents-panel .documents-table th,
+:root[data-theme] .app-shell .documents-panel .documents-table td {
+  padding:12px 10px;
+  vertical-align:middle;
+}
+:root[data-theme] .app-shell .documents-panel .documents-table th:first-child {
+  width:30%;
+  min-width:270px;
+}
+:root[data-theme] .app-shell .documents-panel .documents-table th:last-child,
+:root[data-theme] .app-shell .documents-panel .documents-table td:last-child {
+  min-width:335px;
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions,
+:root[data-theme] .app-shell .documents-panel .documents-file-actions {
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  white-space:nowrap;
+}
+:root[data-theme] .app-shell .documents-panel .documents-file-actions {flex:0 0 auto}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  gap:6px;
+  min-height:35px;
+  padding:7px 9px;
+  border:1px solid var(--ui-secondary-border);
+  border-radius:7px;
+  font:650 11px/1.2 var(--sans);
+  white-space:nowrap;
+  text-decoration:none;
+  transition:background-color .15s ease,border-color .15s ease,filter .15s ease;
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button .ui-icon {
+  width:14px;
+  height:14px;
+  flex-shrink:0;
+  color:currentColor;
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button.secondary,
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button.secondary:visited {
+  color:var(--ui-secondary-fg);
+  background:var(--ui-secondary-bg);
+  border-color:var(--ui-secondary-border);
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button.secondary:hover:not(:disabled) {
+  color:var(--ink);
+  background:var(--menu-tint);
+  border-color:var(--menu-accent);
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .documents-download-button,
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .documents-archive-button {
+  background:var(--menu-accent);
+  color:#fff;
+  border-color:var(--menu-accent);
+}
+:root[data-theme="dark"] .app-shell .documents-panel .documents-row-actions .documents-download-button,
+:root[data-theme="dark"] .app-shell .documents-panel .documents-row-actions .documents-archive-button {
+  color:#14231b;
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .documents-download-button:hover,
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .documents-archive-button:hover:not(:disabled) {
+  background:var(--menu-accent);
+  border-color:var(--menu-accent);
+  color:#fff;
+  filter:brightness(.92);
+}
+:root[data-theme="dark"] .app-shell .documents-panel .documents-row-actions .documents-download-button:hover,
+:root[data-theme="dark"] .app-shell .documents-panel .documents-row-actions .documents-archive-button:hover:not(:disabled) {
+  color:#14231b;
+  filter:brightness(1.08);
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .action-button:focus-visible {
+  outline:2px solid var(--menu-accent);
+  outline-offset:2px;
+}
+:root[data-theme] .app-shell .documents-panel .documents-row-actions .documents-archive-button:disabled {
+  color:var(--ink);
+  background:var(--panel3);
+  border-color:var(--edge);
+  opacity:.5;
+  cursor:not-allowed;
+  filter:none;
+}
