@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const styles = readFileSync("src/app/globals.css", "utf8");
 const actions = readFileSync("src/components/documents/document-file-actions.tsx", "utf8");
 const manager = readFileSync("src/components/documents/document-file-manager.tsx", "utf8");
+const archiveRequest = readFileSync("src/modules/documents/archive-request.ts", "utf8");
 
 describe("Pusat Dokumen: aligned, theme-adaptive action controls", () => {
   it("retains consistent actions and icon hooks", () => {
@@ -13,7 +14,9 @@ describe("Pusat Dokumen: aligned, theme-adaptive action controls", () => {
     expect(actions).toContain("documents-archive-button");
     expect(actions).toContain('<Icon name="download" />');
     expect(actions).toContain('<Icon name="trash" />');
-    expect(actions).toContain('confirm: confirmation');
+    expect(actions).toContain("makeDocumentArchiveRequest(folderKey, file, confirmation)");
+    expect(archiveRequest).toContain("confirm: confirmation");
+    expect(archiveRequest).toContain("expected_revision: file.registry?.revision ?? null");
   });
   it("keeps rows horizontal and uses theme accent with visible text on hover", () => {
     expect(styles).toContain(".documents-row-actions .action-button.secondary:hover:not(:disabled)");
