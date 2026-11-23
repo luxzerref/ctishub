@@ -10,6 +10,7 @@ export type IconName =
   | "chevron-down"
   | "chevron-right"
   | "check-circle"
+  | "download"
   | "clock"
   | "ellipsis"
   | "heart-pulse"
@@ -49,6 +50,7 @@ const paths: Record<IconName, string> = {
   "chevron-right": "m9 18 6-6-6-6",
   "check-circle": "M20 6 9 17l-5-5M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-16v6l4 2",
+  download: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",
   ellipsis: "M5 12h.01M12 12h.01M19 12h.01",
   "heart-pulse": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 22l9.6-9.6a5.5 5.5 0 0 0-.8-7.8ZM3 12h5l2-3 3 6 2-3h6",
   landmark: "M3 10h18M5 10v9m5-9v9m4-9v9m5-9v9M2 21h20M12 2l10 6H2z",
