@@ -27,6 +27,7 @@ export default async function DocumentsPage() {
   const registryScopes: DocumentRegistryScopes = {
     enabled: process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true",
     canManage: manager.ok && stakeholderRead.ok && activityRead.ok,
+    relinkEnabled: process.env.CTIS_DOCUMENT_RELINK_ENABLED === "true",
   };
   const fileActionScopes: DocumentFileActionScopes = {
     viewEnabled: process.env.CTIS_NEXTCLOUD_VIEW_ENABLED === "true" &&

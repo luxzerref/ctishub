@@ -186,3 +186,31 @@ without verifying file state in this condition.
 The QA browser-to-CTIS link is still HTTP; use only synthetic/non-sensitive
 documents. Before production use, provide HTTPS, granular document ACLs,
 malware scanning and retention/restore policy approval.
+
+
+## Stage 4b - Repair link after a rename or move in Nextcloud
+
+Opt-in QA environment variable:
+
+    CTIS_DOCUMENT_RELINK_ENABLED="true"
+
+After a successful QA build and restart, open Pusat Dokumen. For a registered
+row with **File Tidak Ditemukan**, click **Perbaiki Tautan**.
+
+- The system searches at most 12 permitted CTIS document folders by the
+  ORIGINAL Nextcloud file-id, not filename similarity.
+- The operator verifies the candidate filename and target folder, selects
+  the candidate, checks an explicit confirmation, and clicks Tautkan Ulang.
+- The POST endpoint independently checks the current source and destination
+  listings, their file-ids and ETags, source DB revision, duplicate destination
+  registration and source/destination permissions.
+- A successful operation updates the same PostgreSQL documents row (locator,
+  provider ETag and metadata revision) and creates an audit event.
+  No WebDAV MOVE, DELETE or binary file read occurs; document versions and
+  stakeholder/activity associations are retained.
+- When Nextcloud changed a file's actual file-id, no match is offered. When
+  an expected file-id is unavailable, search is refused. When a folder listing
+  was truncated to 500 entries, ambiguous or uncertain outcomes are refused.
+  Files moved outside the 12 mapped folders cannot be matched automatically.
+- Use a synthetic/non-sensitive document on the current HTTP QA server.
+  Confirm the original document ID and relationships remain unchanged.

@@ -3031,3 +3031,78 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   cursor:not-allowed;
   filter:none;
 }
+
+
+/* Manual file-id reconciliation for renamed/moved Nextcloud documents (QA). */
+:root[data-theme] .app-shell .documents-relink-panel{
+  display:grid;gap:14px;margin:0 16px 16px;padding:17px;
+  border:1px solid var(--edge);border-radius:9px;background:var(--panel2);
+}
+:root[data-theme] .app-shell .documents-relink-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+:root[data-theme] .app-shell .documents-relink-head strong{
+  display:flex;align-items:center;gap:8px;color:var(--ink);font:700 13px/1.4 var(--tech);
+}
+:root[data-theme] .app-shell .documents-relink-head .ui-icon{width:17px;height:17px;color:var(--menu-accent)}
+:root[data-theme] .app-shell .documents-relink-head p,
+:root[data-theme] .app-shell .documents-relink-actions small{
+  margin:4px 0 0;color:var(--secondary);font:11px/1.5 var(--sans);
+}
+:root[data-theme] .app-shell .documents-relink-compare{
+  display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);
+  align-items:center;gap:12px;
+}
+:root[data-theme] .app-shell .documents-relink-compare>div{
+  display:grid;gap:6px;padding:12px;min-width:0;
+  border:1px solid var(--edge);background:var(--panel);border-radius:7px;
+}
+:root[data-theme] .app-shell .documents-relink-compare>div strong{
+  font:650 12px/1.45 var(--sans);color:var(--ink);overflow-wrap:anywhere;
+}
+:root[data-theme] .app-shell .documents-relink-compare>div span,
+:root[data-theme] .app-shell .documents-relink-compare>div small{
+  color:var(--secondary);font:11px/1.4 var(--sans);
+}
+:root[data-theme] .app-shell .documents-relink-compare>.ui-icon{
+  color:var(--menu-accent);width:18px;height:18px;
+}
+:root[data-theme] .app-shell .documents-relink-candidate{
+  display:flex;align-items:flex-start;gap:12px;padding:12px;
+  border:1px solid var(--edge);border-radius:7px;background:var(--panel);
+  cursor:pointer;
+}
+:root[data-theme] .app-shell .documents-relink-candidate:has(input:checked){
+  border-color:var(--menu-accent);background:var(--menu-tint);
+}
+:root[data-theme] .app-shell .documents-relink-candidate>span{display:grid;gap:4px;min-width:0}
+:root[data-theme] .app-shell .documents-relink-candidate strong{
+  font:650 12px/1.4 var(--sans);color:var(--ink);overflow-wrap:anywhere;
+}
+:root[data-theme] .app-shell .documents-relink-candidate small{
+  font:11px/1.5 var(--sans);color:var(--secondary);overflow-wrap:anywhere;
+}
+:root[data-theme] .app-shell .documents-relink-warning{
+  margin:0;padding:12px;border:1px solid var(--edge);border-radius:7px;
+  color:var(--secondary);background:var(--panel);font:11px/1.6 var(--sans);
+}
+:root[data-theme] .app-shell .documents-relink-verify{
+  display:flex;align-items:flex-start;gap:9px;color:var(--ink);
+  font:11px/1.5 var(--sans);
+}
+:root[data-theme] .app-shell .documents-relink-verify input{margin-top:3px}
+:root[data-theme] .app-shell .documents-relink-panel .documents-error{margin:0}
+:root[data-theme] .app-shell .documents-relink-actions{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+}
+:root[data-theme] .app-shell .documents-row-actions .documents-relink-trigger{
+  border-color:var(--menu-accent);color:var(--ink);
+  background:var(--menu-tint);
+}
+:root[data-theme] .app-shell .documents-row-actions .documents-relink-trigger:hover:not(:disabled){
+  background:var(--menu-tint);color:var(--ink);border-color:var(--menu-accent);
+}
+@media(max-width:740px){
+  :root[data-theme] .app-shell .documents-relink-compare{grid-template-columns:1fr}
+  :root[data-theme] .app-shell .documents-relink-compare>.ui-icon{transform:rotate(90deg)}
+}

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
 import { DocumentFileActions, documentFileUrl, type DocumentFileActionScopes } from "@/components/documents/document-file-actions";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 
 type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
 type Listing = { data?: { files: ListedFile[]; metadata_enabled?: boolean }; error?: { message: string } };
-export type DocumentRegistryScopes = { enabled: boolean; canManage: boolean };
+export type DocumentRegistryScopes = { enabled: boolean; canManage: boolean; relinkEnabled: boolean };
 
 function formatSize(size: number | null): string {
   if (size === null) return "—";
@@ -36,6 +37,7 @@ export function DocumentFileManager({
   const [files, setFiles] = useState<ListedFile[]>([]);
   const [metadataEnabled, setMetadataEnabled] = useState(false);
   const [editingFile, setEditingFile] = useState<string | null>(null);
+  const [relinkFile, setRelinkFile] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<string | null>(null);
   const [registryFeedback, setRegistryFeedback] = useState("");
   const [search, setSearch] = useState("");
@@ -58,6 +60,7 @@ export function DocumentFileManager({
   const archiveEnabled = fileActionScopes.archiveEnabled && canRegister && !!folder &&
     (folder.key === "nda-pks" ? fileActionScopes.ndaWrite :
       folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
+  const canRelink = registryScopes.relinkEnabled && canRegister && metadataEnabled;
   const showActions = (metadataEnabled && canRegister) || viewEnabled || archiveEnabled;
 
   const load = useCallback(async (signal: AbortSignal) => {
@@ -119,6 +122,7 @@ export function DocumentFileManager({
                     setSelected(item.key);
                     setSearch("");
                     setEditingFile(null);
+                    setRelinkFile(null);
                     setPreviewFile(null);
                     setRegistryFeedback("");
                   }}>
@@ -171,6 +175,18 @@ export function DocumentFileManager({
                 referrerPolicy="no-referrer" loading="lazy" />
               <small>Pratinjau hanya untuk PDF. Data dikirim melalui backend JUSTCTIS.</small>
             </section>
+          ) : null}
+          {relinkFile && canRelink && files.some(item => item.name === relinkFile &&
+            item.registry_status === "missing" && !!item.registry) ? (
+            <DocumentRelinkPanel key={selected + ":" + relinkFile}
+              file={files.find(item => item.name === relinkFile &&
+                item.registry_status === "missing") as DocumentManagedFile}
+              onClose={() => setRelinkFile(null)}
+              onSaved={() => {
+                setRegistryFeedback("Tautan file berhasil diperbaiki; metadata dan relasi tetap tersimpan.");
+                setRelinkFile(null);
+                setRefresh(value => value + 1);
+              }} />
           ) : null}
           {editingFile && canRegister && metadataEnabled ? (
             <DocumentRegistryEditor key={selected + ":" + editingFile}
@@ -229,6 +245,18 @@ export function DocumentFileManager({
                               setRegistryFeedback("");
                             }}>
                             {file.registry ? "Metadata" : "Registrasi"}
+                          </button>
+                        ) : null}
+                        {canRelink && file.kind === "file" &&
+                          file.registry_status === "missing" && !!file.registry ? (
+                          <button className="action-button secondary documents-relink-trigger"
+                            type="button" onClick={() => {
+                              setRelinkFile(current => current === file.name ? null : file.name);
+                              setEditingFile(null);
+                              setPreviewFile(null);
+                              setRegistryFeedback("");
+                            }}>
+                            <Icon name="refresh-cw" />Perbaiki Tautan
                           </button>
                         ) : null}
                         <DocumentFileActions folderKey={selected} file={file}
