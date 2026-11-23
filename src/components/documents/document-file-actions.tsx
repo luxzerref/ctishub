@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { makeDocumentArchiveRequest } from "@/modules/documents/archive-request";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import type { DocumentFile } from "@/modules/documents/catalog";
 
@@ -61,14 +62,7 @@ export function DocumentFileActions({
         cache: "no-store",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folder_key: folderKey,
-          file_name: file.name,
-          file_id: file.fileId,
-          etag: file.etag,
-          expected_revision: file.registry?.revision,
-          confirm: confirmation,
-        }),
+        body: JSON.stringify(makeDocumentArchiveRequest(folderKey, file, confirmation)),
       });
       const result = await response.json() as { error?: { message: string }; warning?: string };
       if (!response.ok) throw new Error(result.error?.message ?? "Gagal mengarsipkan file.");
