@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import { DocumentFileActions, documentFileUrl, type DocumentFileActionScopes } from "@/components/documents/document-file-actions";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 
@@ -25,15 +26,17 @@ function formatDate(value: string | null): string {
 }
 
 export function DocumentFileManager({
-  uploadScopes, registryScopes,
+  uploadScopes, registryScopes, fileActionScopes,
 }: {
   uploadScopes: DocumentUploadScopes;
   registryScopes: DocumentRegistryScopes;
+  fileActionScopes: DocumentFileActionScopes;
 }) {
   const [selected, setSelected] = useState("nda-pks");
   const [files, setFiles] = useState<ListedFile[]>([]);
   const [metadataEnabled, setMetadataEnabled] = useState(false);
   const [editingFile, setEditingFile] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<string | null>(null);
   const [registryFeedback, setRegistryFeedback] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"name" | "recent">("name");
@@ -48,6 +51,14 @@ export function DocumentFileManager({
   const canRegister = registryScopes.enabled && registryScopes.canManage && !!folder &&
     (folder.key === "nda-pks" ? uploadScopes.nda :
       folder.group === "stakeholder" ? uploadScopes.stakeholder : uploadScopes.internal);
+
+  const viewEnabled = fileActionScopes.viewEnabled && registryScopes.canManage && !!folder &&
+    (folder.key === "nda-pks" ? fileActionScopes.ndaRead :
+      folder.group === "stakeholder" ? fileActionScopes.stakeholderRead : fileActionScopes.internalRead);
+  const archiveEnabled = fileActionScopes.archiveEnabled && canRegister && !!folder &&
+    (folder.key === "nda-pks" ? fileActionScopes.ndaWrite :
+      folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
+  const showActions = (metadataEnabled && canRegister) || viewEnabled || archiveEnabled;
 
   const load = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -108,6 +119,7 @@ export function DocumentFileManager({
                     setSelected(item.key);
                     setSearch("");
                     setEditingFile(null);
+                    setPreviewFile(null);
                     setRegistryFeedback("");
                   }}>
                   <Icon name="file" /><span>{item.label}</span>
@@ -142,6 +154,24 @@ export function DocumentFileManager({
               setRefresh(value => value + 1);
             }} />
           {registryFeedback ? <p className="documents-success" role="status">{registryFeedback}</p> : null}
+          {previewFile && viewEnabled ? (
+            <section className="documents-preview-panel" aria-label="Pratinjau PDF">
+              <div className="documents-preview-head">
+                <strong>Pratinjau · {previewFile}</strong>
+                <div>
+                  <a className="action-button secondary"
+                    href={documentFileUrl(selected, previewFile, "preview")}
+                    rel="noopener noreferrer" target="_blank">Buka Tab Baru</a>
+                  <button className="action-button secondary" type="button"
+                    onClick={() => setPreviewFile(null)}>Tutup</button>
+                </div>
+              </div>
+              <iframe key={selected + ":" + previewFile} title={"Pratinjau " + previewFile}
+                src={documentFileUrl(selected, previewFile, "preview")}
+                referrerPolicy="no-referrer" loading="lazy" />
+              <small>Pratinjau hanya untuk PDF. Data dikirim melalui backend JUSTCTIS.</small>
+            </section>
+          ) : null}
           {editingFile && canRegister && metadataEnabled ? (
             <DocumentRegistryEditor key={selected + ":" + editingFile}
               folderKey={selected}
@@ -159,7 +189,7 @@ export function DocumentFileManager({
               <thead><tr>
                 <th>Nama File</th><th>Jenis</th><th>Ukuran</th><th>Diubah</th>
                 {metadataEnabled ? <th>Status Metadata</th> : null}
-                {metadataEnabled && canRegister ? <th>Aksi</th> : null}
+                {showActions ? <th>Aksi</th> : null}
               </tr></thead>
               <tbody>
                 {visible.map(file => (
@@ -177,6 +207,7 @@ export function DocumentFileManager({
                             ? "Terkait · " + ((file.registry?.stakeholders.length ?? 0) +
                                 (file.registry?.activities.length ?? 0)) + " relasi"
                             : file.registry_status === "unlinked" ? "Belum Dikaitkan"
+                            : file.registry_status === "archiving" ? "Sedang Diarsipkan"
                             : file.registry_status === "changed" ? "Perlu Peninjauan"
                             : file.registry_status === "missing" ? "File Tidak Ditemukan"
                             : "Belum Diregistrasi"}
@@ -186,26 +217,41 @@ export function DocumentFileManager({
                         <small className="documents-registry-title">{file.registry.title}</small>
                       ) : null}
                     </td> : null}
-                    {metadataEnabled && canRegister ? <td>
-                      {file.kind === "file" && file.registry_status !== "changed" &&
-                       file.registry_status !== "missing" ? (
-                        <button className="action-button secondary" type="button"
-                          onClick={() => {
-                            setEditingFile(current => current === file.name ? null : file.name);
-                            setRegistryFeedback("");
-                          }}>
-                          {file.registry ? "Kelola Metadata" : "Registrasi"}
-                        </button>
-                      ) : "—"}
+                    {showActions ? <td>
+                      <div className="documents-row-actions">
+                        {metadataEnabled && canRegister && file.kind === "file" &&
+                         file.registry_status !== "changed" &&
+                         file.registry_status !== "missing" &&
+                         file.registry_status !== "archiving" ? (
+                          <button className="action-button secondary" type="button"
+                            onClick={() => {
+                              setEditingFile(current => current === file.name ? null : file.name);
+                              setRegistryFeedback("");
+                            }}>
+                            {file.registry ? "Metadata" : "Registrasi"}
+                          </button>
+                        ) : null}
+                        <DocumentFileActions folderKey={selected} file={file}
+                          allowRead={viewEnabled && file.registry_status !== "missing" &&
+                            file.registry_status !== "archiving"}
+                          allowArchive={archiveEnabled}
+                          onPreview={() => setPreviewFile(file.name)}
+                          onArchived={message => {
+                            setPreviewFile(null);
+                            setEditingFile(null);
+                            setRegistryFeedback(message);
+                            setRefresh(value => value + 1);
+                          }} />
+                      </div>
                     </td> : null}
                   </tr>
                 ))}
                 {loading ? <tr><td className="documents-empty"
-                  colSpan={4 + Number(metadataEnabled) + Number(metadataEnabled && canRegister)}>
+                  colSpan={4 + Number(metadataEnabled) + Number(showActions)}>
                   Membaca folder Nextcloud...</td></tr> : null}
                 {!loading && !error && !visible.length ?
                   <tr><td className="documents-empty"
-                    colSpan={4 + Number(metadataEnabled) + Number(metadataEnabled && canRegister)}>
+                    colSpan={4 + Number(metadataEnabled) + Number(showActions)}>
                     {files.length ? "Tidak ada file yang cocok dengan pencarian." :
                       "Folder tersedia, belum ada dokumen."}
                   </td></tr> : null}

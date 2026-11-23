@@ -1,7 +1,7 @@
 import type { DocumentFile } from "@/modules/documents/catalog";
 
 export type DocumentRegistryStatus =
-  "unregistered" | "unlinked" | "linked" | "changed" | "missing";
+  "unregistered" | "unlinked" | "linked" | "changed" | "missing" | "archiving";
 
 export type DocumentStakeholderLink = { id: string; name: string; code: string };
 export type DocumentActivityLink = { id: string; title: string };

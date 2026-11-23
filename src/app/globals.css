@@ -2919,3 +2919,19 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .documents-registry-title{display:block;margin-top:6px;color:var(--secondary);font:10px/1.3 var(--sans)}
 .documents-table td:last-child .action-button{white-space:nowrap}
 @media(max-width:940px){.documents-registry-fields,.documents-link-grid{grid-template-columns:1fr}.documents-registry-wide{grid-column:auto}}
+
+
+/* Inline PDF viewer and recoverable archival controls, stage 4 QA. */
+.documents-preview-panel{margin:0 16px 17px;border:1px solid var(--edge);background:var(--panel2);padding:13px;border-radius:8px;display:grid;gap:10px}
+.documents-preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.documents-preview-head>strong{color:var(--ink);font:700 12px/1.4 var(--tech);overflow-wrap:anywhere}
+.documents-preview-head>div{display:flex;gap:8px;flex-wrap:wrap}
+.documents-preview-panel iframe{width:100%;height:480px;min-height:300px;border:1px solid var(--edge);border-radius:5px;background:white}
+.documents-preview-panel small{font:10px/1.5 var(--sans);color:var(--secondary)}
+.documents-row-actions,.documents-file-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.documents-file-actions .action-button,.documents-row-actions .action-button{white-space:nowrap;min-height:31px;padding:6px 9px;font-size:10px;cursor:pointer;text-decoration:none}
+.documents-file-actions .action-button:disabled{opacity:.46;cursor:not-allowed}
+.documents-file-actions .documents-archive-button:not(:disabled){color:var(--red)}
+.documents-action-error{color:var(--red);font:10px/1.4 var(--sans)}
+.documents-registry-status.status-archiving{color:var(--yellow)}
+@media(max-width:850px){.documents-preview-panel iframe{height:360px}}

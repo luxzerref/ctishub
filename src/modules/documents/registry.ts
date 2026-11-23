@@ -63,6 +63,7 @@ export function decorateNextcloudListing(
     remoteNames.add(file.name);
     const registry = record ? summarizeRegistry(record) : null;
     const registry_status: DocumentRegistryStatus = !record ? "unregistered"
+      : record.archivePendingAt ? "archiving"
       : providerIdentityChanged(file, record) ? "changed"
       : record.stakeholders.length + record.activities.length > 0 ? "linked" : "unlinked";
     return { ...file, registry, registry_status };
@@ -79,7 +80,7 @@ export function decorateNextcloudListing(
       mimeType: null,
       etag: null,
       fileId: record.providerFileId,
-      registry_status: "missing",
+      registry_status: record.archivePendingAt ? "archiving" : "missing",
       registry: summarizeRegistry(record),
     });
   }
@@ -232,10 +233,14 @@ export async function saveDocumentRegistration(
       });
       return { ...document, created: true };
     }
+    if (existing.archivedAt || existing.archivePendingAt) throw new RegistryError(409, "REVISION_CONFLICT");
     if (input.expectedRevision !== existing.revision) throw new RegistryError(409, "REVISION_CONFLICT");
     if (providerIdentityChanged(file, existing)) throw new RegistryError(409, "FILE_CHANGED");
     const result = await tx.document.updateMany({
-      where: { id: existing.id, revision: existing.revision },
+      where: {
+        id: existing.id, revision: existing.revision,
+        archivedAt: null, archivePendingAt: null,
+      },
       data: {
         title: input.title,
         referenceNumber: input.referenceNumber,

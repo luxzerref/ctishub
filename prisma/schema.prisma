@@ -497,7 +497,12 @@ model Document {
   documentDate    DateTime? @db.Date
   classification  String?
   notes           String?
-  revision        Int      @default(1)
+  revision        Int       @default(1)
+  archivePendingAt DateTime? @db.Timestamptz(6)
+  archivedAt       DateTime? @db.Timestamptz(6)
+  archivedById     String?
+  archivedFromFolderKey String?
+  archivedFromFileName String?
   createdById     String?
   createdAt       DateTime @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @db.Timestamptz(6)
@@ -508,6 +513,7 @@ model Document {
 
   @@unique([folderKey, fileName])
   @@index([createdAt])
+  @@index([archivedAt])
   @@map("documents")
 }
 

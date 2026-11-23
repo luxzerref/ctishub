@@ -22,7 +22,8 @@
     "qa:admin-setup": "tsx src/scripts/qa-admin-setup.ts",
     "qa:register-stakeholders-read": "tsx src/scripts/qa-register-stakeholders-read.ts",
     "qa:enable-admin-full-access": "tsx src/scripts/qa-enable-admin-full-access.ts",
-    "qa:documents-migrate": "NODE_ENV=production tsx src/scripts/qa-document-migrate.ts"
+    "qa:documents-migrate": "NODE_ENV=production tsx src/scripts/qa-document-migrate.ts",
+    "qa:archive-migrate": "NODE_ENV=production tsx src/scripts/qa-document-archive-migrate.ts"
   },
   "dependencies": {
     "@next/env": "15.5.27",

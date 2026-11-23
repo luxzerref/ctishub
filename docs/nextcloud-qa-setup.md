@@ -133,3 +133,56 @@ record-specific access, previews, downloads and version reconciliation.
 Stage 3 metadata and relation names are visible only to CTIS document admins
 with the appropriate cross-module read grants; regular folder readers retain
 an ordinary filename listing pending the record-level ACL phase.
+
+
+## Stage 4: Preview and recoverable archive (QA only)
+
+After completing stage 3 migration + prisma generate, pull latest QA commit.
+Back up ctis_management_qa again and run:
+
+    npm run qa:archive-migrate
+    npx prisma generate
+    npm run typecheck && npm test && npm run build
+
+The migration script checks the isolated QA directory, local database/user,
+and confirms the exact pending archive migration before proceeding.
+It adds metadata fields to documents; no existing document rows or Nextcloud
+files are modified by the migration itself.
+
+After a successful migration and build, add to .env.production.local:
+
+    CTIS_NEXTCLOUD_VIEW_ENABLED="true"
+    CTIS_NEXTCLOUD_ARCHIVE_ENABLED="true"
+
+Restart only the ctis-masterdata-qa user service.
+
+Preview: In Pusat Dokumen, use **Lihat** for PDF displayed inside JUSTCTIS
+via an authenticated, audited server-side WebDAV GET. Use **Unduh** for PDF,
+DOCX, XLSX and PPTX. This does not expose WebDAV tokens or remote Nextcloud
+URLs to browsers. The limit is 25 MiB and both flags require Stage 3 registry.
+Preview/download is restricted to document admins plus category read permission.
+
+Delete: **Hapus** means RECOVERABLE ARCHIVAL, not permanent WebDAV DELETE.
+The operator must register the file and remove any stakeholder/activity links
+before archiving. The user confirms by typing HAPUS. The server validates
+file-id and ETag, reserves the document (preventing concurrent metadata
+changes), records an audit request, and uses WebDAV MOVE with Overwrite:F
+and If-Match to place it in:
+
+    [ JUSTCTIS-HUB ]/Arsip Terhapus/<unique-file-name>
+
+The archive directory is created automatically on the first successful
+attempt to archive. Original file name and category remain in PostgreSQL,
+alongside version records and an audit event. The entry disappears from its
+old category; it can be manually recovered through an administrator-reviewed
+move in Nextcloud. An automated restore UI is not yet implemented.
+A missing, changed, already-linked, or unregistered file is not archivable.
+
+If WebDAV succeeds but PostgreSQL completion fails, JUSTCTIS returns a
+warning and leaves the record flagged for administrator repair. It does not
+attempt a dangerous automatic DELETE or retry. Never click Hapus again
+without verifying file state in this condition.
+
+The QA browser-to-CTIS link is still HTTP; use only synthetic/non-sensitive
+documents. Before production use, provide HTTPS, granular document ACLs,
+malware scanning and retention/restore policy approval.
