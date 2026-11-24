@@ -22,6 +22,13 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Tampilkan semua");
   });
 
+  it("uses a compact default and sorts by stakeholder status first", () => {
+    expect(source).toContain('"sector", "organization", "implemented", "status"');
+    expect(source).toContain('useState<StakeholderSortField>("status")');
+    expect(source).toContain("new Set(defaultVisibleColumns)");
+    expect(source).toContain("new Set(selectableColumns.map(({ id }) => id))");
+  });
+
   it("does not use hidden columns for authorization or change the server query", () => {
     expect(source).toContain("stakeholder.ip_access_restricted");
     expect(source).toContain("Memerlukan permission stakeholder-ip:read");
