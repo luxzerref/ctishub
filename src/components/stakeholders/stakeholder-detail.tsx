@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
+import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
 import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
@@ -423,7 +424,12 @@ export function StakeholderDetail({
               {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
                 <article className="stakeholder-record-card" key={`${nda.id}-${ndas.retry}`}>
                   <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><span className={`status-chip stakeholder-badge stakeholder-badge-${nda.status}`}>{statusLabel(nda.status)}</span></div>
-                  <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div><div><dt>Klasifikasi</dt><dd>{nda.classification ?? "—"}</dd></div></dl>
+                  {ndaExpiryReminder(nda.expires_at) ? (
+                     <p className="stakeholder-readonly-note" role="status">
+                       <strong>Pengingat masa berlaku: </strong>{ndaExpiryReminder(nda.expires_at)?.message}
+                     </p>
+                   ) : null}
+                   <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div><div><dt>Klasifikasi</dt><dd>{nda.classification ?? "—"}</dd></div></dl>
                   {nda.notes ? <p>{nda.notes}</p> : null}
                   <h4>Persetujuan</h4>
                   {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
