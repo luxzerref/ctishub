@@ -47,6 +47,7 @@ export default async function DocumentDetailPage({
     enabled: process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true",
     canManage: manager && stakeholderRead && activityRead,
     relinkEnabled: process.env.CTIS_DOCUMENT_RELINK_ENABLED === "true",
+    indexEnabled: process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true",
   };
   const fileActionScopes: DocumentFileActionScopes = {
     viewEnabled: process.env.CTIS_NEXTCLOUD_VIEW_ENABLED === "true" &&

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
-import { getDocumentFolderUrl, listDocumentsFromNextcloud, readNextcloudConfig } from "@/modules/documents/nextcloud";
+import { getDocumentFolderUrl, listDocumentsFromNextcloud, parseWebDavListing, readNextcloudConfig } from "@/modules/documents/nextcloud";
 
 /**
  * File operations always use fixed category paths and the approved BSSN DAV
@@ -227,4 +227,75 @@ export async function moveDocumentIntoArchive(
   if (result.status === 404) throw new FileActionError(404, "NOT_FOUND");
   if (result.status === 401 || result.status === 403) throw new FileActionError(502, "AUTH_REJECTED");
   throw new FileActionError(502, "ARCHIVE_FAILED");
+}
+
+
+/**
+ * Verify ONE exact Nextcloud DAV file without enumerating its parent folder.
+ * The response is metadata-only (Depth: 0), and the browser never sees
+ * Nextcloud credentials, remote URLs or raw DAV response bytes.
+ */
+export async function readRemoteDocumentProperties(
+  folderKey: string,
+  fileName: string,
+  env: NodeJS.ProcessEnv = process.env,
+  remoteFetch: typeof fetch = fetch,
+): Promise<DocumentFile> {
+  const { folder, filename } = resolveFileActionTarget(folderKey, fileName);
+  const config = readNextcloudConfig(env);
+  const folderUrl = getDocumentFolderUrl(config, folder);
+  const fileUrl = new URL(folderUrl.href + encodeURIComponent(filename));
+  const body = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+    + '<d:prop><d:resourcetype/><d:getcontentlength/><d:getcontenttype/>'
+    + '<d:getlastmodified/><d:getetag/><oc:fileid/></d:prop></d:propfind>';
+  const response = await fetchProvider(remoteFetch, fileUrl, {
+    method: "PROPFIND",
+    headers: {
+      Authorization: authHeader(config),
+      Depth: "0",
+      "Content-Type": "application/xml; charset=utf-8",
+    },
+    body,
+  });
+  if (response.status === 401 || response.status === 403) throw new FileActionError(502, "AUTH_REJECTED");
+  if (response.status === 404) throw new FileActionError(404, "NOT_FOUND");
+  if (response.status !== 207) throw new FileActionError(502, "PROVIDER_ERROR");
+  const xml = await boundedDavMetadata(response);
+  const files = parseWebDavListing(xml, folderUrl);
+  if (files.length !== 1 || files[0].kind !== "file" || files[0].name !== filename ||
+      !/^\d{1,32}$/.test(files[0].fileId ?? "") ||
+      !/^"[^"\r\n]{1,200}"$/.test(files[0].etag ?? "")) {
+    throw new FileActionError(502, "PROVIDER_ERROR");
+  }
+  return files[0];
+}
+
+async function boundedDavMetadata(response: Response): Promise<string> {
+  const limit = 65_536;
+  const declared = response.headers.get("content-length");
+  if (declared && Number(declared) > limit) throw new FileActionError(502, "PROVIDER_ERROR");
+  if (!response.body) throw new FileActionError(502, "PROVIDER_ERROR");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!part.value) continue;
+      size += part.value.byteLength;
+      if (size > limit) {
+        await reader.cancel().catch(() => {});
+        throw new FileActionError(502, "PROVIDER_ERROR");
+      }
+      chunks.push(part.value);
+    }
+  } catch {
+    throw new FileActionError(502, "PROVIDER_ERROR");
+  } finally { reader.releaseLock(); }
+  const result = new Uint8Array(size);
+  let index = 0;
+  for (const chunk of chunks) { result.set(chunk, index); index += chunk.byteLength; }
+  return new TextDecoder().decode(result);
 }

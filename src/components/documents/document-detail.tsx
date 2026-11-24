@@ -64,6 +64,8 @@ export function DocumentDetail({
   const [loadError, setLoadError] = useState(initialError ?? "");
   const [metadataEnabled, setMetadataEnabled] = useState(initialMetadataEnabled);
   const [refreshing, setRefreshing] = useState(false);
+  const [verifyingFile, setVerifyingFile] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
   const [editing, setEditing] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [archivedMessage, setArchivedMessage] = useState("");
@@ -115,11 +117,43 @@ export function DocumentDetail({
       folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
   const canRelink = canManage && registryScopes.relinkEnabled &&
     file?.registry_status === "missing" && !!file.registry;
+  const canVerifyFile = canManage && registryScopes.indexEnabled === true &&
+    file?.registry_status === "unverified" && !!file.registry;
   const healthy = file && !["missing", "changed", "archiving"].includes(file.registry_status ?? "");
   const isPdf = file?.name.toLowerCase().endsWith(".pdf");
   const canEdit = canManage && healthy;
   const registry = file?.registry;
   const listHref = "/documents?folder=" + encodeURIComponent(folderKey);
+
+  async function verifyFile() {
+    if (!file || !file.registry || !canVerifyFile || verifyingFile) return;
+    setVerifyingFile(true);
+    setVerifyError("");
+    setFeedback("");
+    try {
+      const response = await fetch("/api/v1/documents/nextcloud/verify", {
+        method: "POST", cache: "no-store", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          folder_key: folderKey,
+          file_name: file.name,
+          document_id: file.registry.id,
+          expected_revision: file.registry.revision,
+        }),
+      });
+      const json = await response.json() as { error?: { message: string } };
+      if (!response.ok) {
+        throw new Error(json.error?.message ?? "Verifikasi file tidak berhasil.");
+      }
+      setFeedback("Identitas File ID dan ETag Nextcloud berhasil dicocokkan. " +
+        "Metadata dan hubungan stakeholder tidak diubah.");
+      refresh();
+    } catch (cause) {
+      setVerifyError(cause instanceof Error ? cause.message : "Verifikasi file gagal.");
+    } finally {
+      setVerifyingFile(false);
+    }
+  }
 
   return (
     <div className="document-profile">
@@ -155,15 +189,36 @@ export function DocumentDetail({
               <small>PROFIL DOKUMEN · {folder?.groupLabel}</small>
               <h2 id="document-profile-title">{registry?.title || file.name}</h2>
               <p>{file.name}</p>
-              <span className={"documents-registry-status status-" + (file.registry_status ?? "unregistered")}>
-                {documentStatus(file.registry_status)}
-              </span>
+              <div className="document-profile-statuses" aria-label="Status dokumen">
+                <span className={"documents-registry-status status-" + (file.registry_status ?? "unregistered")}>
+                  {file.registry_status === "unverified" ? "File: Belum Diverifikasi"
+                    : file.registry_status === "linked" || file.registry_status === "unlinked"
+                      ? "File: Sesuai Indeks" : documentStatus(file.registry_status)}
+                </span>
+                {registry ? (
+                  <span className="documents-relations-status">
+                    <Icon name="users" />
+                    {registry.stakeholders.length || registry.activities.length
+                      ? "Relasi: " + registry.stakeholders.length + " stakeholder, " +
+                        registry.activities.length + " kegiatan"
+                      : "Relasi: Belum Dikaitkan"}
+                  </span>
+                ) : null}
+              </div>
             </div>
             <div className="document-profile-header-actions">
               {canEdit ? (
                 <button type="button" className="action-button secondary"
                   onClick={() => { setEditing(current => !current); setRelinking(false); }}>
                   <Icon name="pencil" />{registry ? "Edit Metadata" : "Registrasi Metadata"}
+                </button>
+              ) : null}
+              {canVerifyFile ? (
+                <button type="button" className="action-button secondary"
+                  disabled={verifyingFile} onClick={() => void verifyFile()}
+                  title="Periksa identitas satu file langsung ke Nextcloud; tidak membaca seluruh folder">
+                  <Icon name="check-circle" />
+                  {verifyingFile ? "Memverifikasi..." : "Verifikasi File"}
                 </button>
               ) : null}
               {canRelink ? <button type="button" className="action-button secondary"
@@ -183,6 +238,7 @@ export function DocumentDetail({
           </section>
 
           {feedback ? <p className="documents-success" role="status">{feedback}</p> : null}
+          {verifyError ? <p className="documents-error" role="alert">{verifyError}</p> : null}
           {editing && canEdit ? (
             <DocumentRegistryEditor key={file.name + ":" + (registry?.revision ?? 0)}
               folderKey={folderKey} file={file as DocumentManagedFile}

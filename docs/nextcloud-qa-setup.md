@@ -384,3 +384,40 @@ No additional database migration or Nextcloud configuration is necessary
 for this metadata-first detail improvement. If the stage-5 index migration
 is not yet installed, keep CTIS_DOCUMENT_INDEX_ENABLED=false and finish
 that separate step before activating the index.
+
+
+## Stage 5b - Verify one linked file without scanning the folder (QA)
+
+A document linked to SH0006 can still show "File: Belum Diverifikasi".
+This means the provider file-ID/ETag is not yet present in the PostgreSQL
+inventory. It does **not** mean stakeholder links were lost.
+
+The document detail now shows two independent statuses: file identity and
+stakeholder/activity relations. Under CTIS_DOCUMENT_INDEX_ENABLED=true and
+CTIS_DOCUMENT_REGISTRY_ENABLED=true, admins see "Verifikasi File" on a
+registered file marked unverified. Clicking sends a same-origin, audited
+POST to /api/v1/documents/nextcloud/verify. The server performs a metadata
+only WebDAV PROPFIND with Depth:0 on the single encoded file path rather
+than enumerating all sibling files. It accepts only a unique exact path
+with a valid provider file ID and quoted ETag.
+
+The historical Document.providerFileId AND Document.providerEtag must match
+the live file properties; an absent historical identity, edited ETag,
+changed File ID, renamed/missing file or ongoing archive causes rejection.
+Do not implicitly trust a PDF preview success or a filename match.
+
+After a positive match, PostgreSQL nextcloud_file_index is updated for
+that file only inside a serializable audited transaction. No file bytes,
+Nextcloud file, document metadata, versions, NDA approval or stakeholder/
+activity join is modified. This does not mark the whole folder synced.
+
+Failed provider requests leave the metadata, relations, and old index
+unchanged. A negative match requires manual review or "Perbaiki Tautan"
+when appropriate, not guesswork. Because the verification request still
+contacts Nextcloud it may time out independently from the DB-backed
+document profile; the PDF viewer and metadata remain available.
+
+No new Prisma migration is needed beyond Stage 5's existing index tables.
+On QA, pull branch, typecheck, test, build, restart ctis-masterdata-qa.
+Use an artificial non-sensitive file for the initial verification test;
+production port 3001 remains untouched.

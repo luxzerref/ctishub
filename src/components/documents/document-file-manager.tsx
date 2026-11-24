@@ -25,7 +25,12 @@ type Listing = {
   };
   error?: { message: string };
 };
-export type DocumentRegistryScopes = { enabled: boolean; canManage: boolean; relinkEnabled: boolean };
+export type DocumentRegistryScopes = {
+  enabled: boolean;
+  canManage: boolean;
+  relinkEnabled: boolean;
+  indexEnabled?: boolean;
+};
 
 function formatSize(size: number | null): string {
   if (size === null) return "—";
