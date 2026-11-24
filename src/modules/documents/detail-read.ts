@@ -54,12 +54,13 @@ export async function getDocumentDetailFromDatabase(
     registry_status = "unregistered";
   } else if (document.archivePendingAt) {
     registry_status = "archiving";
-  } else if (!cached ||
-    (!!document.providerFileId && !cached.providerFileId) ||
-    (!!document.providerEtag && !cached.providerEtag)) {
-    registry_status = "unverified";
   } else if (providerIdentityChanged(file, document)) {
     registry_status = "changed";
+  } else if (!cached || !document.providerFileId || !document.providerEtag ||
+    !cached.providerFileId || !cached.providerEtag) {
+    // A new upload may be linked to a stakeholder before Nextcloud's
+    // authoritative ID + ETag have been indexed. Never call that verified.
+    registry_status = "unverified";
   } else {
     registry_status = document.stakeholders.length || document.activities.length
       ? "linked" : "unlinked";
