@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 import { listDocumentsFromNextcloud } from "@/modules/documents/nextcloud";
+import { readRemoteDocumentProperties } from "@/modules/documents/nextcloud-file-actions";
 import type { DocumentManagedFile, DocumentRegistryInput, DocumentRegistrySummary, DocumentRegistryStatus } from "@/modules/documents/registry-types";
 import { RegistryError } from "@/modules/documents/registry-validation";
 
@@ -147,6 +148,79 @@ export async function registerUploadedFile(
       },
     });
   });
+}
+
+/**
+ * Register and relate an explicitly uploaded file to ONE active stakeholder.
+ * Never infer a relationship from the file name. A successful PUT is not
+ * rolled back when Nextcloud's subsequent one-file identity lookup times out:
+ * the relationship still exists, but identity remains unverified.
+ */
+export async function registerStakeholderDocumentUpload(
+  folderKey: string,
+  fileName: string,
+  sizeBytes: number,
+  stakeholderId: string,
+  actorId: string,
+): Promise<{ linked: true; identityRecorded: boolean }> {
+  const folder = resolveDocumentFolder(folderKey);
+  if (!folder || folder.group !== "stakeholder" ||
+      !/^[A-Za-z0-9_-]{1,64}$/.test(stakeholderId) ||
+      !Number.isSafeInteger(sizeBytes) || sizeBytes < 1) {
+    throw new RegistryError(400, "INVALID_INPUT");
+  }
+  let identity: DocumentFile | null = null;
+  try {
+    // Single-file Depth:0 PROPFIND, never a slow listing of the entire folder.
+    identity = await readRemoteDocumentProperties(folderKey, fileName);
+  } catch {
+    // The remote PUT already succeeded. Record the link, but DO NOT claim
+    // that provider identity has been verified without File ID + ETag.
+  }
+  const recorded = identity;
+  await prisma.$transaction(async tx => {
+    const stakeholder = await tx.stakeholder.findFirst({
+      where: { id: stakeholderId, archivedAt: null }, select: { id: true },
+    });
+    if (!stakeholder) throw new RegistryError(404, "REFERENCE_NOT_FOUND");
+    const existing = await tx.document.findUnique({
+      where: { folderKey_fileName: { folderKey, fileName } },
+      select: { id: true },
+    });
+    if (existing) throw new RegistryError(409, "FILE_ALREADY_REGISTERED");
+    const created = await tx.document.create({
+      data: {
+        folderKey, fileName, title: fileName,
+        providerFileId: recorded?.fileId ?? null,
+        providerEtag: recorded?.etag ?? null,
+        createdById: actorId,
+        stakeholders: { create: [{ stakeholderId }] },
+        versions: { create: [{
+          versionNumber: 1,
+          providerFileId: recorded?.fileId ?? null,
+          providerEtag: recorded?.etag ?? null,
+          sizeBytes: BigInt(sizeBytes),
+          mimeType: recorded?.mimeType ?? null,
+        }] },
+      },
+      select: { id: true },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: "document.registry.upload_linked_stakeholder",
+        entityType: "document",
+        entityId: created.id,
+        details: {
+          folder_key: folderKey,
+          file_name: fileName,
+          stakeholder_id: stakeholderId,
+          identity_recorded: Boolean(recorded?.fileId && recorded?.etag),
+        },
+      },
+    });
+  });
+  return { linked: true, identityRecorded: Boolean(recorded?.fileId && recorded?.etag) };
 }
 
 async function validateLinkedEntities(
