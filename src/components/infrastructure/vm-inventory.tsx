@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { VmCsvImport } from "@/components/infrastructure/vm-csv-import";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { displayReferenceValue } from "@/modules/reference/catalog";
@@ -229,9 +230,12 @@ export function VmInventory({
     <>
       <div className="vm-inventory-actions">
         {canCreate ? (
-          <Link className="action-button" href="/infrastructure/new">
-            + Tambah VM
-          </Link>
+          <>
+            <VmCsvImport onImported={() => setRetry(current => current + 1)} />
+            <Link className="action-button" href="/infrastructure/new">
+              + Tambah VM
+            </Link>
+          </>
         ) : null}
       </div>
 
