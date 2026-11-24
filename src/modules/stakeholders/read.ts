@@ -3,6 +3,7 @@ import { Prisma, type Stakeholder } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { jakartaToday } from "@/modules/stakeholders/nda-reminders";
+import { resolveWhitelistStatus, type WhitelistStatus } from "@/modules/stakeholders/whitelist-status";
 
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
@@ -143,7 +144,7 @@ export type StakeholderIpAssetDto = {
   notes: string | null;
   verified_at: string | null;
   is_demo: boolean;
-  whitelist_status: "approved" | "pending" | "expired" | "not_requested";
+  whitelist_status: WhitelistStatus;
   valid_until: string | null;
 };
 
@@ -702,11 +703,7 @@ export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpA
   });
   return assets.map((asset) => {
     const latest = asset.requests[0];
-    const whitelistStatus = latest
-      ? latest.status === "approved" && latest.validUntil && latest.validUntil < now
-        ? "expired"
-        : latest.status === "approved" ? "approved" : latest.status === "pending" ? "pending" : "expired"
-      : "not_requested";
+    const whitelistStatus = resolveWhitelistStatus(latest, now);
     return {
       id: asset.id,
       ip_cidr: asset.ipCidr,
