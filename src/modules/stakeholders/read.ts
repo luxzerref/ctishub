@@ -2,6 +2,7 @@ import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
+import { jakartaToday } from "@/modules/stakeholders/nda-reminders";
 
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
@@ -85,6 +86,7 @@ export type StakeholderListResult = {
   summary: {
     total: number;
     status_counts: Record<StakeholderStatusFilter, number>;
+    nda_reminders: { expiring_30_days: number; expired: number } | null;
     sectors: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
   };
   filters: {
@@ -435,6 +437,18 @@ export async function listStakeholders(
     }),
   ]);
 
+  // Formal NDA reminders are not inferred from linked PDF files.
+  // Date-only values must be compared by WIB calendar date, not UTC time-of-day.
+  const today = new Date(jakartaToday(now) + "T00:00:00Z");
+  const horizon = new Date(today.getTime() + 30 * 86_400_000);
+  const [expiringSoon, expiredNdas] = access.nda ? await Promise.all([
+    prisma.stakeholderNda.count({
+      where: { stakeholder: { archivedAt: null }, expiresAt: { gte: today, lte: horizon } },
+    }),
+    prisma.stakeholderNda.count({
+      where: { stakeholder: { archivedAt: null }, expiresAt: { lt: today } },
+    }),
+  ]) : [0, 0];
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
   const statusCounts = Object.fromEntries(
     stakeholderStatusFilters.map((status) => {
@@ -476,6 +490,7 @@ export async function listStakeholders(
     summary: {
       total,
       status_counts: statusCounts,
+      nda_reminders: access.nda ? { expiring_30_days: expiringSoon, expired: expiredNdas } : null,
       sectors: sectorGroups.map(({ sectorId, _count }) => {
         const sector = sectorId ? sectorById.get(sectorId) : undefined;
         return {
