@@ -3168,3 +3168,25 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .stakeholder-related-document-open .ui-icon{width:16px;height:16px}
 @media(max-width:1040px){.document-profile-content{grid-template-columns:1fr}}
 @media(max-width:640px){.document-profile-identity{padding:17px}.document-profile-header-actions{margin-left:0;width:100%}.document-profile-view iframe{min-height:360px;height:65vh}.document-profile-facts>div{grid-template-columns:1fr;gap:4px}.stakeholder-related-document-card{flex-wrap:wrap}.stakeholder-related-document-open{margin-left:56px}}
+
+
+/* Override the legacy red-on-green delete text; retain legible theme contrast
+   in the document detail header without changing other archive controls. */
+:root[data-theme] .app-shell .document-profile-header-actions .documents-file-actions .documents-archive-button:not(:disabled),
+:root[data-theme] .app-shell .document-profile-header-actions .documents-file-actions .documents-download-button {
+  color:#fff;
+  background:var(--menu-accent);
+  border-color:var(--menu-accent);
+}
+:root[data-theme] .app-shell .document-profile-header-actions .documents-file-actions .documents-archive-button:hover:not(:disabled),
+:root[data-theme] .app-shell .document-profile-header-actions .documents-file-actions .documents-download-button:hover {
+  color:#fff;
+  background:var(--menu-accent);
+  filter:brightness(.92);
+}
+:root[data-theme="dark"] .app-shell .document-profile-header-actions .documents-file-actions .documents-archive-button:not(:disabled),
+:root[data-theme="dark"] .app-shell .document-profile-header-actions .documents-file-actions .documents-download-button,
+:root[data-theme="dark"] .app-shell .document-profile-header-actions .documents-file-actions .documents-archive-button:hover:not(:disabled),
+:root[data-theme="dark"] .app-shell .document-profile-header-actions .documents-file-actions .documents-download-button:hover {
+  color:#14231b;
+}
