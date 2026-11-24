@@ -347,3 +347,40 @@ CANNOT be populated until connectivity or Nextcloud performance is
 addressed. Do not misinterpret "empty" as deletion or availability.
 Use only synthetic documents on QA HTTP, and continue TLS/document ACL
 work before production.
+
+
+## Detail Dokumen: render metadata first, PDF in its own loading region
+
+The detail route is now **server-rendered directly from PostgreSQL** after
+checking document and category permissions. It reads one indexed file and/or
+one registered Document with its stakeholder/activity relationships. It does
+NOT call WebDAV, load the entire Nextcloud folder, or wait for a PDF before
+rendering the metadata. The initial UI has no "Memuat informasi dokumen
+Nextcloud" gate.
+
+The DB-only GET /api/v1/documents/profile?folder=<key>&file=<name>
+is used only to refresh metadata after an edit. It enforces live document,
+category and cross-module permissions, never discloses sensitive registry
+relationships without the required admin grants, and has Cache-Control:
+private, no-store. It never fetches Nextcloud file contents.
+
+The separate DocumentPdfPreview is mounted alongside the metadata pane.
+Its independent request goes through CTIS' existing protected, audited
+binary proxy. If Nextcloud is slow or times out, only the PDF pane shows a
+loading/error/retry UI, while PostgreSQL metadata remains visible.
+
+Registered documents remain visible from Document and DocumentVersion
+even when CTIS_DOCUMENT_INDEX_ENABLED is still false, the index is empty,
+or provider synchronization times out. Without verified provider identity
+the status is "Belum Diverifikasi"; NEVER automatically assert "File Tidak
+Ditemukan", and Hapus remains disabled. Only PDF preview/download attempt
+a live provider request, with the existing permission/audit protection.
+Unregistered documents must first be seen by the index, so their metadata
+cannot be invented from a URL alone.
+
+QA deployment after an already-applied stage-5 index migration:
+pull the branch, run typecheck/test/build, and restart ctis-masterdata-qa.
+No additional database migration or Nextcloud configuration is necessary
+for this metadata-first detail improvement. If the stage-5 index migration
+is not yet installed, keep CTIS_DOCUMENT_INDEX_ENABLED=false and finish
+that separate step before activating the index.

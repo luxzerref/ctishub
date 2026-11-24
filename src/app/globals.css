@@ -3221,3 +3221,12 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .documents-index-state>.ui-icon{width:17px;height:17px;flex-shrink:0;color:var(--menu-accent)}
 .documents-sync-button{white-space:nowrap}
 .documents-sync-button:disabled{opacity:.55;cursor:wait}
+
+
+/* A registered file without a verified inventory remains usable for metadata
+   viewing but must not be visually mistaken for a confirmed missing file. */
+.documents-registry-status.status-unverified{
+  color:var(--secondary);
+  background:var(--panel2);
+  border-color:var(--edge);
+}

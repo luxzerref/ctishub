@@ -16,13 +16,16 @@ import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import { resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
 
 type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
-type ListingResponse = {
-  data?: { files: ListedFile[]; metadata_enabled?: boolean };
+type ProfileResponse = {
+  data?: { file: DocumentManagedFile; metadata_enabled: boolean };
   error?: { message: string };
 };
 type DocumentDetailProps = {
   folderKey: string;
   fileName: string;
+  initialFile: DocumentManagedFile | null;
+  initialError: string | null;
+  initialMetadataEnabled: boolean;
   registryScopes: DocumentRegistryScopes;
   uploadScopes: DocumentUploadScopes;
   fileActionScopes: DocumentFileActionScopes;
@@ -52,13 +55,15 @@ function documentStatus(status?: string): string {
 }
 
 export function DocumentDetail({
-  folderKey, fileName, registryScopes, uploadScopes, fileActionScopes,
+  folderKey, fileName, initialFile, initialError, initialMetadataEnabled,
+  registryScopes, uploadScopes, fileActionScopes,
 }: DocumentDetailProps) {
   const folder = resolveDocumentFolder(folderKey);
-  const [file, setFile] = useState<ListedFile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [metadataEnabled, setMetadataEnabled] = useState(false);
+  // Server-rendered profile data is visible on first paint, without WebDAV.
+  const [file, setFile] = useState<ListedFile | null>(initialFile);
+  const [loadError, setLoadError] = useState(initialError ?? "");
+  const [metadataEnabled, setMetadataEnabled] = useState(initialMetadataEnabled);
+  const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [archivedMessage, setArchivedMessage] = useState("");
@@ -67,29 +72,35 @@ export function DocumentDetail({
 
   const refresh = useCallback(() => setReload(value => value + 1), []);
   useEffect(() => {
+    // Only refresh after the user saves metadata or repairs a link.
+    // Never load the folder listing on page entry.
+    if (reload === 0) return;
     const controller = new AbortController();
-    async function load() {
-      setLoading(true);
-      setLoadError("");
+    async function updateMetadata() {
+      setRefreshing(true);
       try {
         const response = await fetch(
-          "/api/v1/documents/nextcloud?folder=" + encodeURIComponent(folderKey),
+          "/api/v1/documents/profile?folder=" + encodeURIComponent(folderKey) +
+            "&file=" + encodeURIComponent(fileName),
           { signal: controller.signal, cache: "no-store", credentials: "same-origin" },
         );
-        const json = await response.json() as ListingResponse;
-        if (!response.ok || !json.data) throw new Error(json.error?.message ?? "Daftar dokumen tidak tersedia.");
+        const json = await response.json() as ProfileResponse;
+        if (!response.ok || !json.data) {
+          throw new Error(json.error?.message ?? "Metadata dokumen belum bisa diperbarui.");
+        }
         if (!controller.signal.aborted) {
-          setMetadataEnabled(json.data.metadata_enabled === true);
-          setFile(json.data.files.find(item => item.kind === "file" && item.name === fileName) ?? null);
+          setFile(json.data.file);
+          setMetadataEnabled(json.data.metadata_enabled);
+          setLoadError("");
         }
       } catch (cause) {
         if (!controller.signal.aborted)
-          setLoadError(cause instanceof Error ? cause.message : "Gagal memuat dokumen.");
+          setLoadError(cause instanceof Error ? cause.message : "Metadata dokumen gagal diperbarui.");
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setRefreshing(false);
       }
     }
-    void load();
+    void updateMetadata();
     return () => controller.abort();
   }, [folderKey, fileName, reload]);
 
@@ -122,9 +133,7 @@ export function DocumentDetail({
             <p>{archivedMessage}</p><Link href={listHref}>Kembali ke daftar dokumen</Link>
           </div>
         </section>
-      ) : loading ? (
-        <section className="panel document-profile-notice">Memuat informasi dokumen Nextcloud...</section>
-      ) : loadError ? (
+      ) : loadError && !file ? (
         <section className="panel document-profile-notice" role="alert">
           <strong>{loadError}</strong><button className="action-button secondary" onClick={refresh}>Coba Lagi</button>
         </section>
@@ -136,6 +145,10 @@ export function DocumentDetail({
         </section>
       ) : (
         <>
+          {refreshing ? <p className="documents-index-state" role="status">
+            Memperbarui metadata PostgreSQL tanpa menunggu pratinjau PDF...
+          </p> : null}
+          {loadError ? <p className="documents-error" role="alert">{loadError}</p> : null}
           <section className="panel document-profile-identity" aria-labelledby="document-profile-title">
             <div className="document-profile-icon"><Icon name="file" /></div>
             <div className="document-profile-heading">
