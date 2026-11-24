@@ -36,7 +36,7 @@ describe("VM CSV import API", () => {
       actor: { id: "qa-admin", permissions: new Set() },
     } as never);
     vi.mocked(prisma.$transaction).mockImplementation(async fn =>
-      fn({} as never) as never);
+      (fn as unknown as (tx: object) => Promise<unknown>)({}) as never);
     vi.mocked(createVmAsset).mockResolvedValue("vm-new");
   });
 
