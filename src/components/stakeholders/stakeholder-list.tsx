@@ -51,6 +51,10 @@ const selectableColumns = [
   { id: "status", label: "Status" },
 ] as const;
 type SelectableColumn = (typeof selectableColumns)[number]["id"];
+// Keep the initial table compact; other columns remain available in "Kolom".
+const defaultVisibleColumns: readonly SelectableColumn[] = [
+  "sector", "organization", "implemented", "status",
+];
 const statusLabels: Record<StakeholderStatusFilter, string> = {
   active: "Aktif",
   expired: "Kadaluwarsa",
@@ -99,7 +103,8 @@ export function StakeholderList({
   const { options: ownershipTypes } = useReferenceOptions("ownership_type");
   const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
-  const [sort, setSort] = useState<StakeholderSortField>("name");
+  // Start with stakeholder status (Aktif first), then let users change sorting.
+  const [sort, setSort] = useState<StakeholderSortField>("status");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -113,7 +118,7 @@ export function StakeholderList({
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState("");
   const [visibleColumns, setVisibleColumns] = useState<ReadonlySet<SelectableColumn>>(
-    () => new Set(selectableColumns.map(({ id }) => id)),
+    () => new Set(defaultVisibleColumns),
   );
   const toggleColumn = (id: SelectableColumn) => {
     setVisibleColumns((current) => {
