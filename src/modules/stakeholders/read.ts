@@ -346,7 +346,9 @@ function buildWhere(
 
 function buildOrderBy(query: StakeholderListQuery): Prisma.StakeholderOrderByWithRelationInput[] {
   const prismaField = query.sort === "created_at" ? "createdAt" : query.sort === "updated_at" ? "updatedAt" : query.sort;
-  return [{ [prismaField]: query.order }, { id: "asc" }];
+  return query.sort === "status"
+    ? [{ status: query.order }, { name: "asc" }, { id: "asc" }]
+    : [{ [prismaField]: query.order }, { id: "asc" }];
 }
 
 function calculateNdaStatus(
