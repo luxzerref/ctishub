@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
+import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
 import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
@@ -473,7 +474,12 @@ export function StakeholderDetail({
           {(data) => (
             <section aria-labelledby="stakeholder-assets-title" className="panel">
               <div className="panel-head"><div><h2 id="stakeholder-assets-title">Aset Whitelist</h2><p>Inventaris aset; tidak mengubah firewall atau kontrol jaringan.</p></div></div>
-              {canCreateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm key={`new-${assets.retry}`} onSaved={retryAssets} stakeholderId={id} /> : null}
+              {canCreateIpAsset && !stakeholder.archived_at ? (
+                 <>
+                   <StakeholderIpCsvUpload stakeholderId={id} onImported={retryAssets} />
+                   <StakeholderIpAssetForm key={`new-${assets.retry}`} onSaved={retryAssets} stakeholderId={id} />
+                 </>
+               ) : null}
               {data.length ? <div className="table-wrap"><table className="data-table stakeholder-table"><thead><tr><th scope="col">Aset</th><th scope="col">Jenis</th><th scope="col">Lingkungan</th><th scope="col">Klasifikasi</th><th scope="col">Status whitelist</th><th scope="col">Terverifikasi</th><th scope="col">Berlaku hingga</th><th scope="col">Aksi</th></tr></thead><tbody>{data.map((asset) => <tr key={`${asset.id}-${assets.retry}`}><td className="td-primary">{asset.label}<small className="stakeholder-code">{asset.ip_cidr ?? asset.domain_name ?? "—"}</small>{asset.notes ? <small className="stakeholder-code">{asset.notes}</small> : null}</td><td>{asset.ip_cidr ? "IP / CIDR" : "Domain"}</td><td>{asset.environment ?? "—"}</td><td>{asset.classification ?? "—"}</td><td><span className={`status-chip stakeholder-badge stakeholder-badge-${asset.whitelist_status}`}>{statusLabel(asset.whitelist_status)}</span></td><td>{formatDate(asset.verified_at)}</td><td>{formatDate(asset.valid_until)}</td><td>{canUpdateIpAsset && !stakeholder.archived_at ? <StakeholderIpAssetForm asset={asset} onSaved={retryAssets} stakeholderId={id} /> : "—"}</td></tr>)}</tbody></table></div> : <EmptyState description="Belum ada aset whitelist yang tercatat." title="Inventaris aset kosong" />}
             </section>
           )}
