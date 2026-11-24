@@ -69,6 +69,8 @@ export async function POST(request: Request): Promise<Response> {
         throw new VmAssetInputError("INVALID_FIELD", "row_" + (index + 1));
       }
       const input = parseVmAssetMutation(row);
+      // CSV uses the same default as the quick-create VM form.
+      input.status ??= "running";
       const key = input.assetCode!.toLowerCase();
       if (seen.has(key)) throw new VmAssetInputError("INVALID_FIELD", "duplicate_asset_code");
       seen.add(key);
