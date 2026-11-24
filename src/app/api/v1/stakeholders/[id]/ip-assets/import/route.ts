@@ -137,6 +137,9 @@ export async function POST(
             ? "Stakeholder tidak ditemukan atau sudah diarsipkan."
             : "Baris CSV tidak valid: " + (caught.field ?? "periksa kolom") + ".");
     }
+    if (caught instanceof Error && caught.message === "INVALID_BODY") {
+      return error(400, "INVALID_BODY", "Isi impor CSV tidak tersedia.");
+    }
     if (caught instanceof SyntaxError) return error(400, "INVALID_JSON", "Format data CSV tidak valid.");
     if (caught instanceof Error && caught.message === "BODY_TOO_LARGE") {
       return error(413, "BODY_TOO_LARGE", "Data impor melebihi batas 128 KB CSV.");
