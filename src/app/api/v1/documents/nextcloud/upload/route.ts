@@ -73,6 +73,28 @@ export async function POST(request: Request): Promise<Response> {
   const domainAuth = await requireServerPermission(categoryWritePermission);
   if (!domainAuth.ok) return error(domainAuth.status, "FORBIDDEN", "Izin menulis kategori ditolak.");
 
+  // Opt-in contextual upload: only an explicitly selected, active stakeholder
+  // may receive the document link. Never infer stakeholder from the filename.
+  const stakeholderId = request.headers.get("x-ctis-stakeholder-id");
+  if (stakeholderId !== null) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(stakeholderId) || folder.group !== "stakeholder") {
+      return error(400, "INVALID_STAKEHOLDER", "Tujuan stakeholder atau kategori tidak valid.");
+    }
+    if (process.env.CTIS_DOCUMENT_REGISTRY_ENABLED !== "true") {
+      return error(503, "REGISTRY_DISABLED", "Pengaitan otomatis memerlukan registrasi dokumen aktif.");
+    }
+    for (const permission of ["stakeholders:read", "activities:read"]) {
+      const grant = await requireServerPermission(permission);
+      if (!grant.ok || grant.actor.id !== uploadAuth.actor.id) {
+        return error(403, "FORBIDDEN", "Akses pengaitan stakeholder ditolak.");
+      }
+    }
+    const target = await prisma.stakeholder.findFirst({
+      where: { id: stakeholderId, archivedAt: null }, select: { id: true },
+    });
+    if (!target) return error(404, "STAKEHOLDER_NOT_FOUND", "Stakeholder tujuan tidak tersedia.");
+  }
+
   if (!documentUploadIsSameOrigin(request)) {
     return error(403, "INVALID_ORIGIN", "Upload lintas situs tidak diizinkan.");
   }
@@ -131,6 +153,8 @@ export async function POST(request: Request): Promise<Response> {
     let auditWarning = false;
     let registryWarning = false;
     let indexWarning = false;
+    let linked = false;
+    let identityWarning = false;
     if (process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true") {
       try {
         const { recordUploadedIndexFile } = await import("@/modules/documents/index");
@@ -145,8 +169,17 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true") {
       try {
-        const { registerUploadedFile } = await import("@/modules/documents/registry");
-        await registerUploadedFile(folder.key, uploaded.filename, uploadAuth.actor.id);
+        if (stakeholderId) {
+          const { registerStakeholderDocumentUpload } = await import("@/modules/documents/registry");
+          const result = await registerStakeholderDocumentUpload(
+            folder.key, uploaded.filename, uploaded.size, stakeholderId, uploadAuth.actor.id,
+          );
+          linked = result.linked;
+          identityWarning = !result.identityRecorded;
+        } else {
+          const { registerUploadedFile } = await import("@/modules/documents/registry");
+          await registerUploadedFile(folder.key, uploaded.filename, uploadAuth.actor.id);
+        }
       } catch (caught) {
         // File already exists in Nextcloud, do not roll it back or retry PUT.
         console.error("Nextcloud file saved, but metadata registration needs review.", {
@@ -176,9 +209,13 @@ export async function POST(request: Request): Promise<Response> {
       auditWarning = true;
     }
     return Response.json({
-      data: { filename: uploaded.filename, folder: folder.key, size: uploaded.size },
-      ...(auditWarning || registryWarning || indexWarning ? {
-        warning: "File tersimpan di Nextcloud; registrasi metadata atau audit perlu diperiksa.",
+      data: { filename: uploaded.filename, folder: folder.key, size: uploaded.size, linked },
+      ...(stakeholderId && !linked ? {
+        warning: "File sudah tersimpan di Nextcloud, tetapi belum berhasil dikaitkan ke stakeholder. Jangan upload ulang; periksa metadata di Pusat Dokumen.",
+      } : identityWarning ? {
+        warning: "File telah dikaitkan ke stakeholder; identitas File ID/ETag masih perlu diperiksa melalui sinkronisasi indeks.",
+      } : auditWarning || registryWarning || indexWarning ? {
+        warning: "File tersimpan di Nextcloud; registrasi metadata, indeks atau audit perlu diperiksa.",
       } : {}),
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (caught) {
