@@ -187,8 +187,10 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
           </div>
           <footer className="documents-footer">
             <span>{visible.length} file/folder</span>
-            <span>{metadataEnabled ? "Relasi di PostgreSQL · File asli tetap di Nextcloud"
-              : "Registrasi metadata belum diaktifkan pada server"}</span>
+            <span>{error ? "Status metadata belum dapat diperiksa karena pembacaan Nextcloud gagal"
+              : loading ? "Memeriksa daftar file dan metadata..."
+              : metadataEnabled ? "Relasi di PostgreSQL · File asli tetap di Nextcloud"
+              : "Metadata tidak tersedia untuk akun ini atau belum diaktifkan"}</span>
           </footer>
         </div>
       </div>

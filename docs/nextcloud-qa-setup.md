@@ -250,3 +250,32 @@ credentials or read file bytes to the profile API.
 Test with a synthetic linked NDA on QA over HTTP before production use.
 On a linked file, Hapus is intentionally disabled until associations are
 removed via Edit Metadata. Never bypass the live permission checks.
+
+
+## Read-only Nextcloud diagnostics when document listing gives 502
+
+QA-only command (never use production service secrets):
+
+    cd ~/ctishub-masterdata-qa
+    npm run qa:nextcloud-diagnose
+
+Optional different fixed category:
+
+    npm run qa:nextcloud-diagnose -- sop
+
+Requires .env.production.local as with normal Next.js production.
+It checks the exact WebDAV PROPFIND request (12-second timeout, 2MB limit)
+and prints only category, registry flag, HTTP status, elapsed time, response
+size and a sanitized transport error code. It does not print App Passwords,
+Nextcloud account paths, document names, or file contents, and never modifies
+Nextcloud or PostgreSQL.
+
+Expected success is "WebDAV HTTP status: 207" with the response below 2MB.
+A non-207 status, timeout, DNS/TLS failure, or oversized response suggests
+different remediation. Also inspect the QA service log without secrets:
+
+    journalctl --user -u ctis-masterdata-qa -n 80 --no-pager
+
+When the file browse fails, "Status metadata belum dapat diperiksa" in
+the footer means the registry state is UNKNOWN, not that it was disabled.
+Do not reset migrations or re-upload sensitive files during this outage.
