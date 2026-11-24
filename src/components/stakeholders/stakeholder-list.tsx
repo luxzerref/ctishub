@@ -206,6 +206,7 @@ export function StakeholderList({
   };
   const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || organizationType || ownershipType || industrySubsector || includeArchived);
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
+  const ndaReminders = result?.access.nda ? result.summary.nda_reminders : null;
   const sectorTotal = Math.max(1, result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0);
   const paginationPages = Array.from(new Set([
     1, Math.max(1, page - 1), page, Math.min(totalPages, page + 1), totalPages,
@@ -466,6 +467,13 @@ export function StakeholderList({
         </details>
       </section>
 
+      {ndaReminders && (ndaReminders.expired > 0 || ndaReminders.expiring_30_days > 0) ? (
+        <p className="stakeholder-readonly-note" role="status">
+          <Icon name="bell" /> Pengingat NDA formal: {ndaReminders.expired} sudah kedaluwarsa
+          dan {ndaReminders.expiring_30_days} akan kedaluwarsa dalam 30 hari.
+          Buka tab NDA & Persetujuan pada stakeholder terkait untuk meninjau tanggalnya.
+        </p>
+      ) : null}
       {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
       {loading ? <LoadingState label="Memuat daftar stakeholder" lines={5} /> : null}
       {error ? (
