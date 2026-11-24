@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readRemoteDocumentProperties, FileActionError } from "@/modules/documents/nextcloud-file-actions";
 
 const env = {
+  NODE_ENV: "test",
   NEXTCLOUD_WEBDAV_BASE_URL: "https://drive.bssn.go.id/remote.php/dav/files/QA_TEST_ACCOUNT",
   NEXTCLOUD_WEBDAV_USER: "qa.test",
   NEXTCLOUD_APP_PASSWORD: "not-a-real-password",
