@@ -86,7 +86,7 @@ export type StakeholderListResult = {
   summary: {
     total: number;
     status_counts: Record<StakeholderStatusFilter, number>;
-    nda_reminders: { expiring_30_days: number; expired: number } | null;
+    nda_reminders?: { expiring_30_days: number; expired: number } | null;
     sectors: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
   };
   filters: {
