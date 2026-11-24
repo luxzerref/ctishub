@@ -66,8 +66,8 @@ export function decorateNextcloudListing(
     const registry = record ? summarizeRegistry(record) : null;
     const registry_status: DocumentRegistryStatus = !record ? "unregistered"
       : record.archivePendingAt ? "archiving"
-      : !!record.providerFileId && !file.fileId ? "unverified"
       : providerIdentityChanged(file, record) ? "changed"
+      : !record.providerFileId || !record.providerEtag || !file.fileId || !file.etag ? "unverified"
       : record.stakeholders.length + record.activities.length > 0 ? "linked" : "unlinked";
     return { ...file, registry, registry_status };
   });
