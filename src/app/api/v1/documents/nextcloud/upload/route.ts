@@ -73,6 +73,10 @@ export async function POST(request: Request): Promise<Response> {
   const domainAuth = await requireServerPermission(categoryWritePermission);
   if (!domainAuth.ok) return error(domainAuth.status, "FORBIDDEN", "Izin menulis kategori ditolak.");
 
+  if (!documentUploadIsSameOrigin(request)) {
+    return error(403, "INVALID_ORIGIN", "Upload lintas situs tidak diizinkan.");
+  }
+
   // Opt-in contextual upload: only an explicitly selected, active stakeholder
   // may receive the document link. Never infer stakeholder from the filename.
   const stakeholderId = request.headers.get("x-ctis-stakeholder-id");
@@ -93,10 +97,6 @@ export async function POST(request: Request): Promise<Response> {
       where: { id: stakeholderId, archivedAt: null }, select: { id: true },
     });
     if (!target) return error(404, "STAKEHOLDER_NOT_FOUND", "Stakeholder tujuan tidak tersedia.");
-  }
-
-  if (!documentUploadIsSameOrigin(request)) {
-    return error(403, "INVALID_ORIGIN", "Upload lintas situs tidak diizinkan.");
   }
 
   const encodedFilename = request.headers.get("x-ctis-filename");
