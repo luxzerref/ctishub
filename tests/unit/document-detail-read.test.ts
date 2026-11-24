@@ -104,6 +104,20 @@ describe("Fast document detail from PostgreSQL, independent of Nextcloud", () =>
     });
     expect(result).toMatchObject({ registry_status: "unregistered", registry: null });
   });
+  it("does not falsely verify a new linked upload without provider identity", async () => {
+    vi.mocked(prisma.document.findUnique).mockResolvedValue({
+      ...record, providerFileId: null, providerEtag: null,
+    } as never);
+    vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue({
+      ...cached, providerFileId: null, providerEtag: null,
+    } as never);
+    const result = await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
+      includeMetadata: true, useIndex: true,
+    });
+    expect(result?.registry_status).toBe("unverified");
+    expect(result?.registry?.stakeholders).toMatchObject([{ code: "SH0006" }]);
+  });
+
   it("does not expose archived items and rejects invalid file locations", async () => {
     vi.mocked(prisma.document.findUnique).mockResolvedValue({
       ...record, archivedAt: new Date(),
