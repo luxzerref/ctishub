@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
+import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
 import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
@@ -34,8 +35,8 @@ import type {
 const detailTabs = [
   { id: "overview", label: "Overview" },
   { id: "progress", label: "Progres Implementasi" },
-  { id: "nda", label: "NDA & Persetujuan" },
   { id: "documents", label: "Dokumen" },
+  { id: "nda", label: "NDA & Persetujuan" },
   { id: "assets", label: "Aset Whitelist" },
   { id: "activities", label: "Riwayat Aktivitas" },
 ] as const;
@@ -123,6 +124,8 @@ export function StakeholderDetail({
   canCreateNda = false,
   canUpdateNda = false,
   canViewLinkedDocs = false,
+  canUploadNda = false,
+  canUploadOther = false,
   canCreateIpAsset = false,
   canUpdateIpAsset = false,
   canUpdateCsirt = false,
@@ -135,6 +138,8 @@ export function StakeholderDetail({
   canCreateNda?: boolean;
   canUpdateNda?: boolean;
   canViewLinkedDocs?: boolean;
+  canUploadNda?: boolean;
+  canUploadOther?: boolean;
   canCreateIpAsset?: boolean;
   canUpdateIpAsset?: boolean;
   canUpdateCsirt?: boolean;
@@ -450,10 +455,17 @@ export function StakeholderDetail({
       ) : null}
 
       {activeTab === "documents" && canViewLinkedDocs ? (
-        <ResourcePanel state={linkedDocs} label="Memuat dokumen stakeholder terkait"
-          retry={retryLinkedDocs}>
-          {data => <StakeholderLinkedDocuments documents={data} />}
-        </ResourcePanel>
+        <>
+          {(canUploadNda || canUploadOther) && !stakeholder.archived_at ? (
+            <StakeholderDocumentUpload stakeholderId={id}
+              canUploadNda={canUploadNda} canUploadOther={canUploadOther}
+              onUploaded={retryLinkedDocs} />
+          ) : null}
+          <ResourcePanel state={linkedDocs} label="Memuat dokumen stakeholder terkait"
+            retry={retryLinkedDocs}>
+            {data => <StakeholderLinkedDocuments documents={data} />}
+          </ResourcePanel>
+        </>
       ) : null}
 
       {activeTab === "assets" ? (
