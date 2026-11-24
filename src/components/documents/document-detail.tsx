@@ -213,13 +213,22 @@ export function DocumentDetail({
                   <Icon name="pencil" />{registry ? "Edit Metadata" : "Registrasi Metadata"}
                 </button>
               ) : null}
-              {canVerifyFile ? (
-                <button type="button" className="action-button secondary"
-                  disabled={verifyingFile} onClick={() => void verifyFile()}
-                  title="Periksa identitas satu file langsung ke Nextcloud; tidak membaca seluruh folder">
-                  <Icon name="check-circle" />
-                  {verifyingFile ? "Memverifikasi..." : "Verifikasi File"}
-                </button>
+              {canManage && file.registry_status === "unverified" && registry ? (
+                <div className="documents-verify-cta">
+                  <button type="button" className="action-button secondary"
+                    disabled={!canVerifyFile || verifyingFile} onClick={() => void verifyFile()}
+                    title={canVerifyFile
+                      ? "Periksa identitas satu file langsung ke Nextcloud; tidak membaca seluruh folder"
+                      : "Indeks dokumen belum diaktifkan di server. Aktifkan setelah migrasi QA."}>
+                    <Icon name="check-circle" />
+                    {verifyingFile ? "Memverifikasi..." : "Verifikasi File"}
+                  </button>
+                  {!registryScopes.indexEnabled ? (
+                    <small className="documents-verify-disabled">
+                      Indeks dokumen belum aktif di server QA.
+                    </small>
+                  ) : null}
+                </div>
               ) : null}
               {canRelink ? <button type="button" className="action-button secondary"
                 onClick={() => { setRelinking(current => !current); setEditing(false); }}>

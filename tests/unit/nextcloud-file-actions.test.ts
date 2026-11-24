@@ -56,7 +56,34 @@ describe("Nextcloud PDF / archive adapter", () => {
     expect(get?.[0].href).toContain("%5B%20JUSTCTIS-HUB%20%5D");
     const getHeaders = new Headers(get?.[1].headers);
     expect(getHeaders.get("If-Match")).toBe('"etag1"');
+    const propfinds = mock.mock.calls.filter((call: [URL, RequestInit]) =>
+      call[1].method === "PROPFIND");
+    expect(propfinds).toHaveLength(1);
+    // Preview/download must inspect the exact file with Depth 0 rather than
+    // listing every sibling in the NDA directory.
+    expect(propfinds[0][0].pathname).toContain("SOP%20Dummy.pdf");
+    expect(new Headers(propfinds[0][1].headers).get("Depth")).toBe("0");
     expect(get?.[0].href).not.toContain("dummy-only");
+  });
+
+  it("previews a single-file response without a provider File ID (verification stays stricter)", async () => {
+    const mock = vi.fn(async (url: URL, opts: RequestInit) => {
+      if (opts.method === "PROPFIND") {
+        return new Response(
+          '<d:multistatus xmlns:d="DAV:"><d:response><d:href>' +
+          url.pathname + '</d:href><d:propstat><d:prop>' +
+          '<d:resourcetype/><d:getcontentlength>' + pdf.byteLength +
+          '</d:getcontentlength><d:getetag>&quot;etag1&quot;</d:getetag>' +
+          '</d:prop></d:propstat></d:response></d:multistatus>',
+          { status: 207 },
+        );
+      }
+      if (opts.method === "GET") return new Response(new Blob([Uint8Array.from(pdf)]), { status: 200 });
+      throw new Error("Unexpected");
+    });
+    const result = await fetchDocumentBytes(target, "preview", env, mock as typeof fetch);
+    expect(new TextDecoder().decode(result.bytes)).toContain("%PDF-1.7");
+    expect(mock.mock.calls).toHaveLength(2);
   });
 
   it("limits bytes and forbids Office inline previews", async () => {

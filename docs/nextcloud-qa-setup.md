@@ -421,3 +421,35 @@ No new Prisma migration is needed beyond Stage 5's existing index tables.
 On QA, pull branch, typecheck, test, build, restart ctis-masterdata-qa.
 Use an artificial non-sensitive file for the initial verification test;
 production port 3001 remains untouched.
+
+
+## Stage 5c - Why Verifikasi File is disabled, and fast single-file preview
+
+The "Relasi: 1 stakeholder" badge comes from PostgreSQL
+document_stakeholders. It is independent of the provider identity status.
+If "File: Belum Diverifikasi" appears, the metadata is linked but the
+File ID/ETag has not yet been confirmed in the current index.
+
+When the "Verifikasi File" control is disabled (rather than silently absent),
+the server-side CTIS_DOCUMENT_INDEX_ENABLED flag is not true. Verify only
+the one safe, non-secret setting in .env.production.local:
+
+    cd ~/ctishub-masterdata-qa
+    grep -n '^CTIS_DOCUMENT_INDEX_ENABLED=' .env.production.local
+
+The flag must be "true", but ONLY after the additive QA index migration
+has been completed. Restart ctis-masterdata-qa after editing the file.
+Do not copy/paste or disclose the full environment file, and never change
+production port 3001 for this QA fix.
+
+PDF preview and download now inspect only the selected file by a
+Depth:0 WebDAV PROPFIND, followed by a conditional GET of the PDF
+through the existing audited JUSTCTIS proxy. They no longer enumerate
+all files in the folder before retrieving PDF bytes. The verification
+endpoint remains stricter than preview: it will not certify a file
+without both an original and current matching File ID plus ETag.
+
+No DB migration is needed for the preview optimization or disabled-control
+explanation, assuming the Stage 5 index migration has already succeeded.
+The database-backed metadata and stakeholder links render immediately;
+any Nextcloud timeout remains isolated inside the PDF preview area.

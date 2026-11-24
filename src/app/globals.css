@@ -3239,3 +3239,10 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   padding:5px 9px;border:1px solid var(--edge);border-radius:6px;
   background:var(--menu-tint);color:var(--ink);font:650 11px/1.4 var(--sans)}
 .documents-relations-status .ui-icon{width:13px;height:13px;color:var(--menu-accent)}
+
+
+/* The single-file verification control remains visible with an explanation
+   when the PostgreSQL index feature flag is not enabled in QA. */
+.documents-verify-cta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.documents-verify-cta .action-button:disabled{opacity:.56;cursor:not-allowed}
+.documents-verify-disabled{font:11px/1.4 var(--sans);color:var(--secondary);max-width:180px}

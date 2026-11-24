@@ -139,15 +139,23 @@ export async function fetchDocumentBytes(
   if (mode === "preview" && validated.extension !== "pdf") {
     throw new FileActionError(415, "UNSUPPORTED_PREVIEW");
   }
-  const remote = await findRemoteDocument(target.folderKey, target.fileName, env, remoteFetch);
-  if (remote.file.size !== null && remote.file.size > MAX_DOCUMENT_READ_BYTES) {
+  // One-file DAV metadata request, Depth:0. Do not enumerate the entire
+  // category: hundreds of sibling NDA files must never block this PDF.
+  const stat = await readRemoteDocumentProperties(
+    target.folderKey, target.fileName, env, remoteFetch, { requireIdentity: false },
+  );
+  if (stat.size !== null && stat.size > MAX_DOCUMENT_READ_BYTES) {
     throw new FileActionError(413, "FILE_TOO_LARGE");
   }
-  const response = await fetchProvider(remoteFetch, remote.url, {
+  const config = readNextcloudConfig(env);
+  const url = new URL(getDocumentFolderUrl(config, validated.folder).href +
+    encodeURIComponent(validated.filename));
+  const etag = stat.etag && /^"[^"\r\n]{1,200}"$/.test(stat.etag) ? stat.etag : null;
+  const response = await fetchProvider(remoteFetch, url, {
     method: "GET",
     headers: {
-      Authorization: remote.auth,
-      ...(remote.file.etag ? { "If-Match": remote.file.etag } : {}),
+      Authorization: authHeader(config),
+      ...(etag ? { "If-Match": etag } : {}),
     },
   });
   if (response.status === 401 || response.status === 403) throw new FileActionError(502, "AUTH_REJECTED");
@@ -159,7 +167,7 @@ export async function fetchDocumentBytes(
       ![0x25, 0x50, 0x44, 0x46, 0x2d].every((b, i) => bytes[i] === b)) {
     throw new FileActionError(415, "UNSUPPORTED_PREVIEW");
   }
-  return { bytes, mime: validated.mime, fileName: validated.filename, etag: remote.file.etag };
+  return { bytes, mime: validated.mime, fileName: validated.filename, etag };
 }
 
 async function ensureArchiveFolder(
@@ -240,6 +248,7 @@ export async function readRemoteDocumentProperties(
   fileName: string,
   env: NodeJS.ProcessEnv = process.env,
   remoteFetch: typeof fetch = fetch,
+  options: { requireIdentity?: boolean } = {},
 ): Promise<DocumentFile> {
   const { folder, filename } = resolveFileActionTarget(folderKey, fileName);
   const config = readNextcloudConfig(env);
@@ -264,8 +273,9 @@ export async function readRemoteDocumentProperties(
   const xml = await boundedDavMetadata(response);
   const files = parseWebDavListing(xml, folderUrl);
   if (files.length !== 1 || files[0].kind !== "file" || files[0].name !== filename ||
-      !/^\d{1,32}$/.test(files[0].fileId ?? "") ||
-      !/^"[^"\r\n]{1,200}"$/.test(files[0].etag ?? "")) {
+      (options.requireIdentity !== false &&
+        (!/^\d{1,32}$/.test(files[0].fileId ?? "") ||
+         !/^"[^"\r\n]{1,200}"$/.test(files[0].etag ?? "")))) {
     throw new FileActionError(502, "PROVIDER_ERROR");
   }
   return files[0];
