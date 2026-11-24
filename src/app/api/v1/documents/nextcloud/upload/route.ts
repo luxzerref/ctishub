@@ -213,7 +213,7 @@ export async function POST(request: Request): Promise<Response> {
       ...(stakeholderId && !linked ? {
         warning: "File sudah tersimpan di Nextcloud, tetapi belum berhasil dikaitkan ke stakeholder. Jangan upload ulang; periksa metadata di Pusat Dokumen.",
       } : identityWarning ? {
-        warning: "File telah dikaitkan ke stakeholder; identitas File ID/ETag masih perlu diperiksa melalui sinkronisasi indeks.",
+        warning: "File sudah dikaitkan ke stakeholder, tetapi File ID/ETag belum tercatat. Perlu pemeriksaan manual; sinkronisasi indeks saja belum membuktikan identitas awal.",
       } : auditWarning || registryWarning || indexWarning ? {
         warning: "File tersimpan di Nextcloud; registrasi metadata, indeks atau audit perlu diperiksa.",
       } : {}),
