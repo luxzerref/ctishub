@@ -10,7 +10,9 @@ describe("Separate stakeholder linking from Nextcloud file identity", () => {
     expect(detail).toContain('"File: Belum Diverifikasi"');
     expect(detail).toContain('"Relasi: " + registry.stakeholders.length');
     expect(detail).toContain('registry.stakeholders.map');
-    expect(detail).toContain('title="Periksa identitas satu file langsung ke Nextcloud; tidak membaca seluruh folder"');
+    expect(detail).toContain('title={canVerifyFile');
+    expect(detail).toContain('Periksa identitas satu file langsung ke Nextcloud; tidak membaca seluruh folder');
+    expect(detail).toContain('Indeks dokumen belum aktif di server QA.');
   });
   it("makes single-file verification opt-in only with indexed registered documents", () => {
     expect(profile).toContain('indexEnabled: process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true"');
