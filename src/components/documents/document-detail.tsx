@@ -1,0 +1,260 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+import { Icon } from "@/components/ui/icon";
+import {
+  DocumentFileActions, documentFileUrl, type DocumentFileActionScopes,
+} from "@/components/documents/document-file-actions";
+import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
+import type { DocumentRegistryScopes } from "@/components/documents/document-file-manager";
+import type { DocumentUploadScopes } from "@/components/documents/document-uploader";
+import type { DocumentManagedFile } from "@/modules/documents/registry-types";
+import { resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
+
+type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
+type ListingResponse = {
+  data?: { files: ListedFile[]; metadata_enabled?: boolean };
+  error?: { message: string };
+};
+type DocumentDetailProps = {
+  folderKey: string;
+  fileName: string;
+  registryScopes: DocumentRegistryScopes;
+  uploadScopes: DocumentUploadScopes;
+  fileActionScopes: DocumentFileActionScopes;
+};
+function displaySize(value: number | null): string {
+  if (value === null) return "—";
+  if (value < 1024) return value + " B";
+  return value < 1024 ** 2 ? (value / 1024).toFixed(1) + " KB"
+    : (value / 1024 ** 2).toFixed(1) + " MB";
+}
+function displayDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? "—" :
+    date.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" });
+}
+function documentStatus(status?: string): string {
+  switch (status) {
+    case "linked": return "Terkait stakeholder/kegiatan";
+    case "unlinked": return "Belum Dikaitkan";
+    case "missing": return "File Tidak Ditemukan";
+    case "changed": return "Perlu Peninjauan";
+    case "archiving": return "Sedang Diarsipkan";
+    default: return "Belum Diregistrasi";
+  }
+}
+
+export function DocumentDetail({
+  folderKey, fileName, registryScopes, uploadScopes, fileActionScopes,
+}: DocumentDetailProps) {
+  const folder = resolveDocumentFolder(folderKey);
+  const [file, setFile] = useState<ListedFile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [metadataEnabled, setMetadataEnabled] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [relinking, setRelinking] = useState(false);
+  const [archivedMessage, setArchivedMessage] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [reload, setReload] = useState(0);
+
+  const refresh = useCallback(() => setReload(value => value + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setLoadError("");
+      try {
+        const response = await fetch(
+          "/api/v1/documents/nextcloud?folder=" + encodeURIComponent(folderKey),
+          { signal: controller.signal, cache: "no-store", credentials: "same-origin" },
+        );
+        const json = await response.json() as ListingResponse;
+        if (!response.ok || !json.data) throw new Error(json.error?.message ?? "Daftar dokumen tidak tersedia.");
+        if (!controller.signal.aborted) {
+          setMetadataEnabled(json.data.metadata_enabled === true);
+          setFile(json.data.files.find(item => item.kind === "file" && item.name === fileName) ?? null);
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setLoadError(cause instanceof Error ? cause.message : "Gagal memuat dokumen.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [folderKey, fileName, reload]);
+
+  const canRead = fileActionScopes.viewEnabled &&
+    !!folder && (folder.key === "nda-pks" ? fileActionScopes.ndaRead :
+      folder.group === "stakeholder" ? fileActionScopes.stakeholderRead : fileActionScopes.internalRead);
+  const canManage = registryScopes.enabled && metadataEnabled && registryScopes.canManage &&
+    !!folder && (folder.key === "nda-pks" ? uploadScopes.nda :
+      folder.group === "stakeholder" ? uploadScopes.stakeholder : uploadScopes.internal);
+  const canArchive = canManage && fileActionScopes.archiveEnabled && !!folder &&
+    (folder.key === "nda-pks" ? fileActionScopes.ndaWrite :
+      folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
+  const canRelink = canManage && registryScopes.relinkEnabled &&
+    file?.registry_status === "missing" && !!file.registry;
+  const healthy = file && !["missing", "changed", "archiving"].includes(file.registry_status ?? "");
+  const isPdf = file?.name.toLowerCase().endsWith(".pdf");
+  const canEdit = canManage && healthy;
+  const registry = file?.registry;
+  const listHref = "/documents?folder=" + encodeURIComponent(folderKey);
+
+  return (
+    <div className="document-profile">
+      <p className="stakeholder-back">
+        <Link href={listHref}><Icon name="arrow-left" /> Kembali ke Pusat Dokumen</Link>
+      </p>
+      {archivedMessage ? (
+        <section className="panel document-profile-notice" role="status">
+          <Icon name="check-circle" />
+          <div><strong>Dokumen telah diarsipkan</strong>
+            <p>{archivedMessage}</p><Link href={listHref}>Kembali ke daftar dokumen</Link>
+          </div>
+        </section>
+      ) : loading ? (
+        <section className="panel document-profile-notice">Memuat informasi dokumen Nextcloud...</section>
+      ) : loadError ? (
+        <section className="panel document-profile-notice" role="alert">
+          <strong>{loadError}</strong><button className="action-button secondary" onClick={refresh}>Coba Lagi</button>
+        </section>
+      ) : !file ? (
+        <section className="panel document-profile-notice">
+          <strong>Dokumen tidak ditemukan dalam folder ini.</strong>
+          <p>File mungkin sudah dipindahkan. Buka Pusat Dokumen untuk memeriksa kategori.</p>
+          <Link href={listHref}>Kembali ke Pusat Dokumen</Link>
+        </section>
+      ) : (
+        <>
+          <section className="panel document-profile-identity" aria-labelledby="document-profile-title">
+            <div className="document-profile-icon"><Icon name="file" /></div>
+            <div className="document-profile-heading">
+              <small>PROFIL DOKUMEN · {folder?.groupLabel}</small>
+              <h2 id="document-profile-title">{registry?.title || file.name}</h2>
+              <p>{file.name}</p>
+              <span className={"documents-registry-status status-" + (file.registry_status ?? "unregistered")}>
+                {documentStatus(file.registry_status)}
+              </span>
+            </div>
+            <div className="document-profile-header-actions">
+              {canEdit ? (
+                <button type="button" className="action-button secondary"
+                  onClick={() => { setEditing(current => !current); setRelinking(false); }}>
+                  <Icon name="pencil" />{registry ? "Edit Metadata" : "Registrasi Metadata"}
+                </button>
+              ) : null}
+              {canRelink ? <button type="button" className="action-button secondary"
+                onClick={() => { setRelinking(current => !current); setEditing(false); }}>
+                <Icon name="refresh-cw" />Perbaiki Tautan
+              </button> : null}
+              <DocumentFileActions folderKey={folderKey} file={file}
+                allowRead={canRead && !!healthy}
+                allowArchive={canArchive}
+                showPreview={false}
+                onArchived={message => {
+                  setEditing(false);
+                  setRelinking(false);
+                  setArchivedMessage(message);
+                }} />
+            </div>
+          </section>
+
+          {feedback ? <p className="documents-success" role="status">{feedback}</p> : null}
+          {editing && canEdit ? (
+            <DocumentRegistryEditor key={file.name + ":" + (registry?.revision ?? 0)}
+              folderKey={folderKey} file={file as DocumentManagedFile}
+              onClose={() => setEditing(false)} onSaved={() => {
+                setEditing(false);
+                setFeedback("Metadata dan hubungan stakeholder berhasil disimpan.");
+                refresh();
+              }} />
+          ) : null}
+          {relinking && canRelink ? (
+            <DocumentRelinkPanel key={registry?.id} file={file as DocumentManagedFile}
+              onClose={() => setRelinking(false)} onSaved={() => {
+                setRelinking(false);
+                setFeedback("Tautan diperbaiki; buka kategori baru jika dokumen dipindahkan.");
+                refresh();
+              }} />
+          ) : null}
+
+          <div className="document-profile-content">
+            <section className="panel document-profile-view" aria-labelledby="document-preview-title">
+              <div className="panel-head"><div>
+                <h2 id="document-preview-title">Pratinjau Dokumen</h2>
+                <p>File tersimpan di Nextcloud dan ditampilkan melalui JUSTCTIS HUB.</p>
+              </div></div>
+              {isPdf && canRead && healthy ? (
+                <iframe title={"Pratinjau " + file.name} loading="lazy"
+                  src={documentFileUrl(folderKey, file.name, "preview")}
+                  referrerPolicy="no-referrer" />
+              ) : (
+                <div className="document-profile-preview-empty">
+                  <Icon name="file" />
+                  <strong>{file.registry_status === "missing" ? "File tidak ditemukan di Nextcloud"
+                    : file.registry_status === "changed" ? "File berubah, perlu pemeriksaan"
+                    : file.registry_status === "archiving" ? "Dokumen sedang diarsipkan"
+                    : !canRead ? "Pratinjau memerlukan izin administrator dokumen"
+                    : "Pratinjau langsung tersedia untuk PDF"}</strong>
+                  <p>{file.name.toLowerCase().endsWith(".pdf") ?
+                    "Periksa lokasi atau hak akses sebelum membuka file."
+                    : "Gunakan Unduh untuk membaca dokumen Office."}</p>
+                </div>
+              )}
+            </section>
+            <section className="panel document-profile-metadata" aria-labelledby="document-metadata-title">
+              <div className="panel-head"><div>
+                <h2 id="document-metadata-title">Metadata Dokumen</h2>
+                <p>Identitas arsip dan hubungan di CTIS</p>
+              </div></div>
+              <dl className="document-profile-facts">
+                <div><dt>Judul</dt><dd>{registry?.title ?? file.name}</dd></div>
+                <div><dt>Nomor Referensi</dt><dd>{registry?.reference_number ?? "—"}</dd></div>
+                <div><dt>Tanggal Dokumen</dt><dd>{registry?.document_date
+                  ? displayDate(registry.document_date + "T12:00:00Z") : "—"}</dd></div>
+                <div><dt>Kategori</dt><dd>{folder?.groupLabel} / {folder?.label}</dd></div>
+                <div><dt>Jenis</dt><dd>{file.name.split(".").pop()?.toUpperCase() ?? "FILE"}</dd></div>
+                <div><dt>Ukuran</dt><dd>{displaySize(file.size)}</dd></div>
+                <div><dt>Terakhir Diubah</dt><dd>{displayDate(file.modifiedAt)}</dd></div>
+                <div><dt>Klasifikasi</dt><dd>{registry?.classification ?? "—"}</dd></div>
+                <div><dt>Revisi Metadata</dt><dd>{registry?.revision ?? "Belum diregistrasi"}</dd></div>
+                <div><dt>Catatan</dt><dd>{registry?.notes ?? "—"}</dd></div>
+              </dl>
+              <div className="document-profile-relations">
+                <h3>Stakeholder Terkait</h3>
+                {registry?.stakeholders.length ? registry.stakeholders.map(item => (
+                  <Link key={item.id} href={"/stakeholders/" + encodeURIComponent(item.id) + "?tab=documents"}>
+                    {item.code} · {item.name}
+                  </Link>
+                )) : <p>Belum dihubungkan ke stakeholder.</p>}
+                <h3>Kegiatan Terkait</h3>
+                {registry?.activities.length ? registry.activities.map(item => (
+                  <span key={item.id}>{item.title}</span>
+                )) : <p>Belum dihubungkan ke kegiatan.</p>}
+                {registry?.stakeholders.length && folderKey === "nda-pks" ?
+                  <p className="document-profile-clarification">
+                    Dokumen NDA ini telah ditautkan, tetapi tidak otomatis menjadi catatan
+                    persetujuan NDA formal. Status persetujuan dikelola terpisah.
+                  </p> : null}
+              </div>
+              {canArchive && file.registry_status === "linked" ? (
+                <p className="document-profile-clarification">
+                  Hapus dinonaktifkan karena dokumen masih terkait stakeholder atau kegiatan.
+                  Lepaskan hubungan melalui Edit Metadata jika memang perlu diarsipkan.
+                </p>
+              ) : null}
+            </section>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

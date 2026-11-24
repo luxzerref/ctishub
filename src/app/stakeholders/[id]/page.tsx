@@ -25,6 +25,9 @@ export default async function StakeholderDetailPage({
     ipCreateAuthorization,
     ipUpdateAuthorization,
     csirtUpdateAuthorization,
+    documentsAuthorization,
+    documentManagerAuthorization,
+    activityReadAuthorization,
   ] = await Promise.all([
     requireServerPermission("stakeholders:update"),
     requireServerPermission("stakeholders:archive"),
@@ -35,6 +38,9 @@ export default async function StakeholderDetailPage({
     requireServerPermission("stakeholder-ip:create"),
     requireServerPermission("stakeholder-ip:update"),
     requireServerPermission("stakeholder-csirt:update"),
+    requireServerPermission("documents:read"),
+    requireServerPermission("administration:manage-master-data"),
+    requireServerPermission("activities:read"),
   ]);
 
   return (
@@ -50,6 +56,8 @@ export default async function StakeholderDetailPage({
         canUpdateCsirt={csirtUpdateAuthorization.ok}
         canUpdateIpAsset={ipUpdateAuthorization.ok}
         canUpdateNda={ndaUpdateAuthorization.ok}
+        canViewLinkedDocs={process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true" &&
+          documentsAuthorization.ok && documentManagerAuthorization.ok && activityReadAuthorization.ok}
         id={id}
       />
     </PermissionPage>

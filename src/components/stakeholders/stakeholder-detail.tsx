@@ -8,6 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
+import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
+import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
@@ -32,6 +34,7 @@ const detailTabs = [
   { id: "overview", label: "Overview" },
   { id: "progress", label: "Progres Implementasi" },
   { id: "nda", label: "NDA & Persetujuan" },
+  { id: "documents", label: "Dokumen" },
   { id: "assets", label: "Aset Whitelist" },
   { id: "activities", label: "Riwayat Aktivitas" },
 ] as const;
@@ -118,6 +121,7 @@ export function StakeholderDetail({
   canManageProgress = false,
   canCreateNda = false,
   canUpdateNda = false,
+  canViewLinkedDocs = false,
   canCreateIpAsset = false,
   canUpdateIpAsset = false,
   canUpdateCsirt = false,
@@ -129,6 +133,7 @@ export function StakeholderDetail({
   canManageProgress?: boolean;
   canCreateNda?: boolean;
   canUpdateNda?: boolean;
+  canViewLinkedDocs?: boolean;
   canCreateIpAsset?: boolean;
   canUpdateIpAsset?: boolean;
   canUpdateCsirt?: boolean;
@@ -137,12 +142,17 @@ export function StakeholderDetail({
   const { options: organizationTypes, loading: organizationTypesLoading, error: organizationTypesError } =
     useReferenceOptions("organization_type");
   const requestedTab = searchParams.get("tab");
-  const activeTab: TabId = detailTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
+  const visibleTabs = canViewLinkedDocs
+    ? detailTabs : detailTabs.filter(tab => tab.id !== "documents");
+  const activeTab: TabId = visibleTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
   const [stakeholderState, setStakeholderState] = useState<ResourceState<StakeholderOverviewDto>>({
     value: null, loading: true, error: false, retry: 0,
   });
   const [progress, retryProgress] = useStakeholderResource<StakeholderProgressDto>(id, "progress", activeTab === "progress");
   const [ndas, retryNdas] = useStakeholderResource<StakeholderNdaDto[]>(id, "ndas", activeTab === "nda");
+  const [linkedDocs, retryLinkedDocs] = useStakeholderResource<StakeholderLinkedDocument[]>(
+    id, "documents", canViewLinkedDocs && (activeTab === "nda" || activeTab === "documents"),
+  );
   const [assets, retryAssets] = useStakeholderResource<StakeholderIpAssetDto[]>(id, "ip-assets", activeTab === "assets");
   const [activities, retryActivities] = useStakeholderResource<StakeholderActivityDto[]>(id, "activities", activeTab === "activities");
   const [notFound, setNotFound] = useState(false);
@@ -272,7 +282,7 @@ export function StakeholderDetail({
         />
       ) : null}
       <nav aria-label="Bagian stakeholder" className="stakeholder-tabs">
-        {detailTabs.map((tab) => (
+        {visibleTabs.map((tab) => (
           <Link
             aria-current={activeTab === tab.id ? "page" : undefined}
             className={activeTab === tab.id ? "stakeholder-tab active" : "stakeholder-tab"}
@@ -419,9 +429,24 @@ export function StakeholderDetail({
                   {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
                   {canUpdateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`${nda.id}-${ndas.retry}`} nda={nda} onSaved={retryNdas} stakeholderId={id} /> : null}
                 </article>
-              ))}</div> : <EmptyState description="Belum ada NDA yang tercatat untuk stakeholder ini." title="Data NDA kosong" />}
+              ))}</div> : <EmptyState description="Belum ada catatan persetujuan NDA formal. File NDA yang telah ditautkan dari Pusat Dokumen ditampilkan pada bagian berikutnya." title="Catatan NDA formal belum tersedia" />}
             </section>
           )}
+        </ResourcePanel>
+      ) : null}
+
+      {activeTab === "nda" && canViewLinkedDocs ? (
+        <ResourcePanel state={linkedDocs} label="Memuat dokumen NDA yang terkait"
+          retry={retryLinkedDocs}>
+          {data => <StakeholderLinkedDocuments ndaOnly
+            documents={data.filter(doc => doc.folder_key === "nda-pks")} />}
+        </ResourcePanel>
+      ) : null}
+
+      {activeTab === "documents" && canViewLinkedDocs ? (
+        <ResourcePanel state={linkedDocs} label="Memuat dokumen stakeholder terkait"
+          retry={retryLinkedDocs}>
+          {data => <StakeholderLinkedDocuments documents={data} />}
         </ResourcePanel>
       ) : null}
 

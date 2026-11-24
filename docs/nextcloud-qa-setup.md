@@ -220,3 +220,33 @@ row with **File Tidak Ditemukan**, click **Perbaiki Tautan**.
   Files moved outside the 12 mapped folders cannot be matched automatically.
 - Use a synthetic/non-sensitive document on the current HTTP QA server.
   Confirm the original document ID and relationships remain unchanged.
+
+
+## Stage 4c - Linked documents in stakeholder profiles and unified document detail
+
+No Prisma migration is required. With CTIS_DOCUMENT_REGISTRY_ENABLED=true,
+registered document_stakeholders joins are now read directly by the
+stakeholder profile. The **Dokumen** tab lists all authorized file categories.
+The **NDA & Persetujuan** tab shows an additional
+**Dokumen NDA/PKS Terkait** section sourced from the same registry.
+
+Important: stakeholder_ndas is a separate formal agreement/approval register.
+Linking a Nextcloud PDF in Document Registry does NOT create a formal NDA
+approval, signature, validity or contractual status. Keep the two visible
+as separate sections until explicit formal data reconciliation is designed.
+
+Pusat Dokumen table now has only **Lihat** in its actions column.
+The profile at /documents/detail?folder=<catalog-key>&file=<encoded-file>
+contains server-proxied PDF preview, metadata, stakeholder and activity links,
+a conditional metadata editor, download and recoverable archive action.
+Previously registered file IDs and document links remain unchanged.
+
+New linked-documents API requires documents:read, stakeholders:read,
+administration:manage-master-data and activities:read. It filters each
+folder by the relevant NDA/stakeholder/internal category permission and
+excludes archived or archiving documents. It does not expose Nextcloud
+credentials or read file bytes to the profile API.
+
+Test with a synthetic linked NDA on QA over HTTP before production use.
+On a linked file, Hapus is intentionally disabled until associations are
+removed via Edit Metadata. Never bypass the live permission checks.

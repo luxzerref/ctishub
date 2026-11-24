@@ -26,13 +26,14 @@ export function documentFileUrl(folderKey: string, fileName: string, mode: "prev
 }
 
 export function DocumentFileActions({
-  folderKey, file, allowRead, allowArchive, onPreview, onArchived,
+  folderKey, file, allowRead, allowArchive, showPreview = true, onPreview, onArchived,
 }: {
   folderKey: string;
   file: ListedFile;
   allowRead: boolean;
   allowArchive: boolean;
-  onPreview: () => void;
+  showPreview?: boolean;
+  onPreview?: () => void;
   onArchived: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -80,7 +81,7 @@ export function DocumentFileActions({
     <div className="documents-file-actions">
       {allowRead && canDownload ? (
         <>
-          {isPdf ? <button type="button" className="action-button secondary" disabled={busy}
+          {isPdf && showPreview && onPreview ? <button type="button" className="action-button secondary" disabled={busy}
             onClick={onPreview} title="Pratinjau PDF di dalam JUSTCTIS">
             <Icon name="eye" />Lihat
           </button> : null}
