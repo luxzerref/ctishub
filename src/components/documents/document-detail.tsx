@@ -117,7 +117,14 @@ export function DocumentDetail({
       folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
   const canRelink = canManage && registryScopes.relinkEnabled &&
     file?.registry_status === "missing" && !!file.registry;
-  const canVerifyFile = canManage && registryScopes.indexEnabled === true &&
+  // Unlike metadata edits/uploads, verification only reads the identity of
+  // one Nextcloud file. Keep its CTA independent of upload and write grants.
+  // The API still enforces administrator, metadata and category READ permissions.
+  const canVerifyCategory = !!folder && (folder.key === "nda-pks" ? fileActionScopes.ndaRead :
+    folder.group === "stakeholder" ? fileActionScopes.stakeholderRead : fileActionScopes.internalRead);
+  const canShowVerification = registryScopes.enabled && metadataEnabled &&
+    registryScopes.canManage && canVerifyCategory;
+  const canVerifyFile = canShowVerification && registryScopes.indexEnabled === true &&
     file?.registry_status === "unverified" && !!file.registry;
   const healthy = file && !["missing", "changed", "archiving"].includes(file.registry_status ?? "");
   const isPdf = file?.name.toLowerCase().endsWith(".pdf");
@@ -213,7 +220,7 @@ export function DocumentDetail({
                   <Icon name="pencil" />{registry ? "Edit Metadata" : "Registrasi Metadata"}
                 </button>
               ) : null}
-              {canManage && file.registry_status === "unverified" && registry ? (
+              {canShowVerification && file.registry_status === "unverified" && registry ? (
                 <div className="documents-verify-cta">
                   <button type="button" className="action-button secondary"
                     disabled={!canVerifyFile || verifyingFile} onClick={() => void verifyFile()}
