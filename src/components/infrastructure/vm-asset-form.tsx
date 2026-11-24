@@ -92,10 +92,11 @@ export function VmAssetForm({
       <div className="panel-head">
         <div>
           <h2 id="vm-asset-form-title">{asset ? "Edit VM" : "Data VM"}</h2>
-          <p>Informasi disimpan ke inventaris VM internal.</p>
+          <p>Isi hanya kode inventaris dan nama VM; detail teknis dapat ditambahkan nanti.</p>
         </div>
       </div>
       <form className="form-grid vm-asset-form" onSubmit={submit}>
+        <p className="vm-form-wide">Kolom wajib: Kode Inventaris dan Nama VM. Status default Running.</p>
         <label className="field">
           Kode Inventaris
           <input
@@ -116,6 +117,21 @@ export function VmAssetForm({
             required
           />
         </label>
+        <label className="field">
+          Status
+          <select defaultValue={asset?.status ?? "running"} name="status" required>
+            <option value="running">Running</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="stopped">Stopped</option>
+            <option value="active">Aktif</option>
+            {asset?.status && !["running", "maintenance", "stopped", "active"].includes(asset.status.toLowerCase()) ? (
+              <option value={asset.status}>{asset.status}</option>
+            ) : null}
+          </select>
+        </label>
+        <details className="vm-form-wide">
+          <summary>Informasi tambahan (opsional)</summary>
+          <div className="form-grid">
         <label className="field">
           Hostname
           <input
@@ -181,18 +197,7 @@ export function VmAssetForm({
             type="number"
           />
         </label>
-        <label className="field">
-          Status
-          <select defaultValue={asset?.status ?? "running"} name="status" required>
-            <option value="running">Running</option>
-            <option value="maintenance">Maintenance</option>
-            <option value="stopped">Stopped</option>
-            <option value="active">Aktif</option>
-            {asset?.status && !["running", "maintenance", "stopped", "active"].includes(asset.status.toLowerCase()) ? (
-              <option value={asset.status}>{asset.status}</option>
-            ) : null}
-          </select>
-        </label>
+
         <label className="field">
           Lokasi
           <input
@@ -215,6 +220,8 @@ export function VmAssetForm({
           Keterangan
           <textarea defaultValue={asset?.notes ?? ""} maxLength={8000} name="notes" />
         </label>
+          </div>
+        </details>
         {error ? (
           <p className="form-error vm-form-wide" role="alert">
             {error}
