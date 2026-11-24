@@ -43,6 +43,11 @@ export default async function StakeholderDetailPage({
     requireServerPermission("activities:read"),
   ]);
 
+  const linkedDocsEnabled = process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true" &&
+    documentsAuthorization.ok && documentManagerAuthorization.ok && activityReadAuthorization.ok;
+  const linkedUploadEnabled = linkedDocsEnabled &&
+    process.env.CTIS_NEXTCLOUD_UPLOAD_ENABLED === "true";
+
   return (
     <PermissionPage permission="stakeholders:read">
       <SectionHero eyebrow="CTIS STAKEHOLDER" title="Detail Stakeholder" description="Profil, progres, persetujuan, dan aset stakeholder." />
@@ -56,8 +61,9 @@ export default async function StakeholderDetailPage({
         canUpdateCsirt={csirtUpdateAuthorization.ok}
         canUpdateIpAsset={ipUpdateAuthorization.ok}
         canUpdateNda={ndaUpdateAuthorization.ok}
-        canViewLinkedDocs={process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true" &&
-          documentsAuthorization.ok && documentManagerAuthorization.ok && activityReadAuthorization.ok}
+        canViewLinkedDocs={linkedDocsEnabled}
+        canUploadNda={linkedUploadEnabled && ndaCreateAuthorization.ok}
+        canUploadOther={linkedUploadEnabled && updateAuthorization.ok}
         id={id}
       />
     </PermissionPage>
