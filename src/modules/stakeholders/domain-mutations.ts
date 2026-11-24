@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
 
 export class StakeholderDomainMutationError extends Error {
   constructor(
@@ -392,12 +393,13 @@ export async function createStakeholderIpAsset(
   stakeholderId: string,
   input: IpAssetInput,
   actorId: string,
+  externalTransaction?: Prisma.TransactionClient,
 ): Promise<string> {
   const ipCidr = input.ipCidr;
   const label = input.label;
   if (!ipCidr || !label) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
   try {
-    return await prisma.$transaction(async (transaction) => {
+    return await withPrismaTransaction(externalTransaction, async (transaction) => {
       await assertStakeholderExists(transaction, stakeholderId);
       const asset = await transaction.stakeholderIpAsset.create({
         data: {
