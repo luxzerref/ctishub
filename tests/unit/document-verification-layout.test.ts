@@ -21,6 +21,16 @@ describe("Separate stakeholder linking from Nextcloud file identity", () => {
     expect(detail).toContain('expected_revision: file.registry.revision');
     expect(detail).toContain('refresh();');
   });
+  it("does not hide file verification behind unrelated upload or write permission", () => {
+    expect(detail).toContain("const canShowVerification = registryScopes.enabled && metadataEnabled &&");
+    expect(detail).toContain("registryScopes.canManage && canVerifyCategory;");
+    expect(detail).toContain("fileActionScopes.ndaRead");
+    expect(detail).toContain("fileActionScopes.stakeholderRead");
+    expect(detail).toContain("fileActionScopes.internalRead");
+    expect(detail).toContain('{canShowVerification && file.registry_status === "unverified" && registry ? (');
+    expect(detail).not.toContain('{canManage && file.registry_status === "unverified" && registry ? (');
+    expect(detail).toContain('disabled={!canVerifyFile || verifyingFile}');
+  });
   it("never turns a successful preview or relationship edit into a fake provider verification", () => {
     expect(api).toContain("verifyRegisteredDocumentFile");
     expect(api).toContain('documentUploadIsSameOrigin(request)');
