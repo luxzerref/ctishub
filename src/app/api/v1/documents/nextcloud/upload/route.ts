@@ -130,6 +130,19 @@ export async function POST(request: Request): Promise<Response> {
 
     let auditWarning = false;
     let registryWarning = false;
+    let indexWarning = false;
+    if (process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true") {
+      try {
+        const { recordUploadedIndexFile } = await import("@/modules/documents/index");
+        await recordUploadedIndexFile(folder.key, uploaded.filename, uploaded.size);
+      } catch (caught) {
+        // The PUT already succeeded: never retry/overwrite the remote file.
+        indexWarning = true;
+        console.error("Nextcloud upload succeeded, document index needs review.", {
+          errorName: caught instanceof Error ? caught.name : "UnknownError",
+        });
+      }
+    }
     if (process.env.CTIS_DOCUMENT_REGISTRY_ENABLED === "true") {
       try {
         const { registerUploadedFile } = await import("@/modules/documents/registry");
@@ -164,7 +177,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     return Response.json({
       data: { filename: uploaded.filename, folder: folder.key, size: uploaded.size },
-      ...(auditWarning || registryWarning ? {
+      ...(auditWarning || registryWarning || indexWarning ? {
         warning: "File tersimpan di Nextcloud; registrasi metadata atau audit perlu diperiksa.",
       } : {}),
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });

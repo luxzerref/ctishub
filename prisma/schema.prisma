@@ -795,3 +795,37 @@ model GroupMutationDraft {
   @@index([clientId, telegramChatId, createdAt], map: "hgmd_chat_created_idx")
   @@map("hermes_group_mutation_drafts")
 }
+
+
+/// Storage inventory only: tracks all observed Nextcloud items, including
+/// files that have never been registered as CTIS documents.
+model NextcloudFileIndex {
+  id             String   @id @default(cuid())
+  folderKey      String
+  fileName       String
+  kind           String
+  providerFileId String?
+  providerEtag   String?
+  sizeBytes      BigInt?
+  mimeType       String?
+  modifiedAt     DateTime? @db.Timestamptz(6)
+  lastSeenAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([folderKey, fileName])
+  @@index([providerFileId])
+  @@index([folderKey])
+  @@map("nextcloud_file_index")
+}
+
+/// One completeness checkpoint per fixed CTIS document category.
+/// A failed scan must never erase a previously successful inventory.
+model NextcloudFolderSync {
+  folderKey      String   @id
+  status         String   @default("never")
+  lastAttemptAt  DateTime? @db.Timestamptz(6)
+  lastSuccessAt  DateTime? @db.Timestamptz(6)
+  lastErrorCode  String?
+  itemsCount     Int?
+
+  @@map("nextcloud_folder_sync")
+}

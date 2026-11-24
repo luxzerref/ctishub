@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import {
-  DocumentFileActions, documentFileUrl, type DocumentFileActionScopes,
+  DocumentFileActions, type DocumentFileActionScopes,
 } from "@/components/documents/document-file-actions";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
 import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
+import { DocumentPdfPreview } from "@/components/documents/document-pdf-preview";
 import type { DocumentRegistryScopes } from "@/components/documents/document-file-manager";
 import type { DocumentUploadScopes } from "@/components/documents/document-uploader";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
@@ -43,6 +44,7 @@ function documentStatus(status?: string): string {
     case "linked": return "Terkait stakeholder/kegiatan";
     case "unlinked": return "Belum Dikaitkan";
     case "missing": return "File Tidak Ditemukan";
+    case "unverified": return "Belum Diverifikasi";
     case "changed": return "Perlu Peninjauan";
     case "archiving": return "Sedang Diarsipkan";
     default: return "Belum Diregistrasi";
@@ -193,9 +195,7 @@ export function DocumentDetail({
                 <p>File tersimpan di Nextcloud dan ditampilkan melalui JUSTCTIS HUB.</p>
               </div></div>
               {isPdf && canRead && healthy ? (
-                <iframe title={"Pratinjau " + file.name} loading="lazy"
-                  src={documentFileUrl(folderKey, file.name, "preview")}
-                  referrerPolicy="no-referrer" />
+                <DocumentPdfPreview folderKey={folderKey} fileName={file.name} />
               ) : (
                 <div className="document-profile-preview-empty">
                   <Icon name="file" />

@@ -11,7 +11,7 @@ import { RegistryError } from "@/modules/documents/registry-validation";
  * A document record is one storage file; its join rows can refer to many
  * stakeholders and activities without making duplicate Nextcloud files.
  */
-const registryInclude = {
+export const registryInclude = {
   stakeholders: {
     include: { stakeholder: { select: { id: true, code: true, name: true } } },
   },
@@ -20,7 +20,7 @@ const registryInclude = {
   },
 } satisfies Prisma.DocumentInclude;
 
-type RegistryRecord = Prisma.DocumentGetPayload<{ include: typeof registryInclude }>;
+export type RegistryRecord = Prisma.DocumentGetPayload<{ include: typeof registryInclude }>;
 
 export function summarizeRegistry(record: RegistryRecord): DocumentRegistrySummary {
   return {
@@ -55,6 +55,7 @@ export function providerIdentityChanged(
 export function decorateNextcloudListing(
   files: DocumentFile[],
   registered: RegistryRecord[],
+  options: { complete?: boolean } = {},
 ): DocumentManagedFile[] {
   const byName = new Map(registered.map(record => [record.fileName, record]));
   const remoteNames = new Set<string>();
@@ -64,6 +65,7 @@ export function decorateNextcloudListing(
     const registry = record ? summarizeRegistry(record) : null;
     const registry_status: DocumentRegistryStatus = !record ? "unregistered"
       : record.archivePendingAt ? "archiving"
+      : !!record.providerFileId && !file.fileId ? "unverified"
       : providerIdentityChanged(file, record) ? "changed"
       : record.stakeholders.length + record.activities.length > 0 ? "linked" : "unlinked";
     return { ...file, registry, registry_status };
@@ -80,7 +82,8 @@ export function decorateNextcloudListing(
       mimeType: null,
       etag: null,
       fileId: record.providerFileId,
-      registry_status: record.archivePendingAt ? "archiving" : "missing",
+      registry_status: record.archivePendingAt ? "archiving"
+        : options.complete === false ? "unverified" : "missing",
       registry: summarizeRegistry(record),
     });
   }

@@ -36,12 +36,25 @@ export async function GET(request: Request): Promise<Response> {
       const activityAccess = await requireServerPermission("activities:read");
       metadataEnabled = manager.ok && stakeholderAccess.ok && activityAccess.ok;
     }
+    if (registryRequested && process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true") {
+      // Read PostgreSQL ONLY: slow/failed WebDAV sync cannot block this endpoint.
+      const { listIndexedDocuments } = await import("@/modules/documents/index");
+      const snapshot = await listIndexedDocuments(key, metadataEnabled);
+      return Response.json({ data: {
+        files: snapshot.files, folder, metadata_enabled: snapshot.metadata_enabled,
+        source: "postgresql_index",
+        index: {
+          status: snapshot.status,
+          last_synced_at: snapshot.last_synced_at,
+          last_error_code: snapshot.last_error_code,
+        },
+      } }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const files = metadataEnabled
       ? await (await import("@/modules/documents/registry")).listManagedDocuments(key)
       : await listDocumentsFromNextcloud(key);
-    return Response.json({ data: { files, folder, metadata_enabled: metadataEnabled } }, {
-      headers: { "Cache-Control": "private, no-store" },
-    });
+    return Response.json({ data: { files, folder, metadata_enabled: metadataEnabled,
+      source: "nextcloud_live" } }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (caught) {
     if (caught instanceof NextcloudError) {
       const message: Record<NextcloudError["code"], string> = {

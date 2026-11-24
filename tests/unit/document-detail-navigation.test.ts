@@ -23,7 +23,7 @@ describe("Documents show a single list action with a full profile", () => {
     expect(detail).toContain("<DocumentFileActions");
     expect(detail).toContain('showPreview={false}');
     expect(detail).toContain("<DocumentRegistryEditor");
-    expect(detail).toContain('documentFileUrl(folderKey, file.name, "preview")');
+    expect(detail).toContain("<DocumentPdfPreview");
   });
   it("keeps linked file records separate from formal NDA approvals", () => {
     expect(stakeholder).toContain('label: "NDA & Persetujuan"');

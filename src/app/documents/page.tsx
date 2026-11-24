@@ -24,7 +24,8 @@ export default async function DocumentsPage() {
     <PermissionPage permission="documents:read">
       <SectionHero eyebrow="JUSTCTIS HUB / DOKUMEN" title="Pusat Dokumen"
         description="Arsip dokumen stakeholder dan internal terintegrasi Nextcloud." />
-      <DocumentFileManager uploadScopes={uploadScopes} />
+      <DocumentFileManager uploadScopes={uploadScopes}
+        canSync={process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true" && manager.ok} />
     </PermissionPage>
   );
 }

@@ -125,6 +125,7 @@ export async function listDocumentsFromNextcloud(
   folderKey: string,
   env: NodeJS.ProcessEnv = process.env,
   remoteFetch: typeof fetch = fetch,
+  timeoutMs = 12000,
 ): Promise<DocumentFile[]> {
   const folder = resolveDocumentFolder(folderKey);
   if (!folder) throw new NextcloudError("FOLDER_NOT_FOUND");
@@ -142,7 +143,7 @@ export async function listDocumentsFromNextcloud(
       body: requestBody,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(Math.min(Math.max(timeoutMs, 1000), 30000)),
     });
   } catch { throw new NextcloudError("PROVIDER_ERROR"); }
   if (response.status === 401 || response.status === 403) throw new NextcloudError("AUTH_REJECTED");

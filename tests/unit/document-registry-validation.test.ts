@@ -68,6 +68,8 @@ describe("Nextcloud document metadata validation", () => {
     expect(decorateNextcloudListing([file], [])[0].registry_status).toBe("unregistered");
     expect(decorateNextcloudListing([file], [record] as never[])[0].registry_status).toBe("unlinked");
     expect(decorateNextcloudListing([], [record] as never[])[0].registry_status).toBe("missing");
+    expect(decorateNextcloudListing([], [record] as never[], { complete: false })[0].registry_status)
+      .toBe("unverified");
     expect(decorateNextcloudListing([file], [
       { ...record, stakeholders: [{ stakeholder: { id: "x", name: "Org", code: "ABC" } }] },
     ] as never[])[0].registry_status).toBe("linked");

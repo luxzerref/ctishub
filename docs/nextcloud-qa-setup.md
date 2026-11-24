@@ -279,3 +279,71 @@ different remediation. Also inspect the QA service log without secrets:
 When the file browse fails, "Status metadata belum dapat diperiksa" in
 the footer means the registry state is UNKNOWN, not that it was disabled.
 Do not reset migrations or re-upload sensitive files during this outage.
+
+
+## Stage 5 - PostgreSQL file index + independent PDF loading (QA)
+
+This phase is **additive**: two tables, nextcloud_file_index and
+nextcloud_folder_sync, do not replace document registry, NDA entries,
+versions, stakeholder associations, or audit. Nextcloud continues storing
+the original file bytes; no documents are moved by this migration.
+
+Deployment order (QA ONLY; no production port 3001 operations):
+
+    cd ~/ctishub-masterdata-qa
+    git pull --ff-only origin feat/stakeholder-profile-v2
+    # Take a verified ctis_management_qa backup first.
+    npm run qa:index-migrate
+    npx prisma generate
+    npm run typecheck && npm test && npm run build
+
+Set in .env.production.local AFTER a successful migration and build:
+
+    CTIS_DOCUMENT_INDEX_ENABLED="true"
+
+Restart only ctis-masterdata-qa (systemctl --user restart).
+
+Under this flag GET /api/v1/documents/nextcloud?folder=<key> reads
+PostgreSQL. It does NOT call Nextcloud. It may show only **registered**
+documents before the first successful complete folder synchronization;
+these are labeled "Belum Diverifikasi", NEVER falsely "missing".
+The other unregistered files will appear after a successful sync.
+A failed refresh retains the last successful indexed inventory, metadata
+and relationships and displays a stale-sync status.
+
+Admins use "Sinkronkan Nextcloud" in the selected category. This sends a
+separate, same-origin, audit-protected POST request to
+/api/v1/documents/nextcloud/sync?folder=<key>. It reads Nextcloud through
+PROPFIND (up to 30 seconds in the sync flow only) and atomically publishes
+one complete folder snapshot. If the response is truncated to 500 items,
+or WebDAV responds with an error/timeout, the prior inventory stays intact.
+No automatic matching of NDA/stakeholder documents by filename occurs.
+Neither a failed scan nor empty index proves that a file was deleted.
+
+"Muat ulang" reloads the current DB index; "Sinkronkan Nextcloud" is the
+separate provider refresh. This release intentionally does NOT install a
+systemd timer or perform unbounded background polling; scheduled sync
+should follow administrator validation of load, provider rate limits,
+permissions and the first scan.
+
+Uploads made via JUSTCTIS insert a conservative index entry immediately,
+without inventing an ETag or provider file ID. A successful Nextcloud
+sync populates those fields. The existing metadata registration still
+verifies Nextcloud live for writes. Archive still requires live provider
+identity checks; after a confirmed move, its indexed old location is
+deleted inside the metadata finalization transaction.
+
+The standalone DocumentPdfPreview makes a separate authenticated,
+audited fetch to JUSTCTIS' proxy (which retrieves PDF bytes from Nextcloud).
+Metadata and stakeholder links render independently. The PDF has its own
+loading indicator, retry state and error message. Browser Blob URLs are
+revoked when the viewer is closed or retried; no WebDAV password or URL
+is disclosed to the browser. This component does not cache PDFs in
+PostgreSQL.
+
+If the previous PROPFIND consistently times out, the DB index can still
+render already registered documents, but the initial full inventory
+CANNOT be populated until connectivity or Nextcloud performance is
+addressed. Do not misinterpret "empty" as deletion or availability.
+Use only synthetic documents on QA HTTP, and continue TLS/document ACL
+work before production.

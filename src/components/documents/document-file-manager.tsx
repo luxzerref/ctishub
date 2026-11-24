@@ -11,7 +11,20 @@ import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modu
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 
 type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
-type Listing = { data?: { files: ListedFile[]; metadata_enabled?: boolean }; error?: { message: string } };
+type DocumentIndexInfo = {
+  status: "never" | "ok" | "error";
+  last_synced_at: string | null;
+  last_error_code: string | null;
+};
+type Listing = {
+  data?: {
+    files: ListedFile[];
+    metadata_enabled?: boolean;
+    source?: "postgresql_index" | "nextcloud_live";
+    index?: DocumentIndexInfo;
+  };
+  error?: { message: string };
+};
 export type DocumentRegistryScopes = { enabled: boolean; canManage: boolean; relinkEnabled: boolean };
 
 function formatSize(size: number | null): string {
@@ -32,13 +45,19 @@ function status(status?: string, links = 0): string {
     case "archiving": return "Sedang Diarsipkan";
     case "changed": return "Perlu Peninjauan";
     case "missing": return "File Tidak Ditemukan";
+    case "unverified": return "Belum Diverifikasi";
     default: return "Belum Diregistrasi";
   }
 }
 
 /** The list has ONE action: Lihat. Preview, metadata, download and archive
  * are managed in the dedicated document profile, never crowded in a row. */
-export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUploadScopes }) {
+export function DocumentFileManager({
+  uploadScopes, canSync = false,
+}: {
+  uploadScopes: DocumentUploadScopes;
+  canSync?: boolean;
+}) {
   const searchParams = useSearchParams();
   const requestedFolder = searchParams.get("folder") ?? "nda-pks";
   const [selected, setSelected] = useState(resolveDocumentFolder(requestedFolder)?.key ?? "nda-pks");
@@ -47,6 +66,10 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"name" | "recent">("name");
   const [connected, setConnected] = useState(false);
+  const [indexInfo, setIndexInfo] = useState<DocumentIndexInfo | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState("");
+  const [syncFeedback, setSyncFeedback] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -68,12 +91,14 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
       if (!signal.aborted) {
         setFiles(json.data?.files ?? []);
         setMetadataEnabled(json.data?.metadata_enabled === true);
+        setIndexInfo(json.data?.source === "postgresql_index" ? json.data.index ?? null : null);
         setConnected(true);
       }
     } catch (cause) {
       if (!signal.aborted) {
         setFiles([]);
-        setError(cause instanceof Error ? cause.message : "Koneksi Nextcloud gagal.");
+        setIndexInfo(null);
+        setError(cause instanceof Error ? cause.message : "Daftar dokumen gagal dimuat.");
       }
     } finally {
       if (!signal.aborted) setLoading(false);
@@ -84,6 +109,41 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
     void load(controller.signal);
     return () => controller.abort();
   }, [load, refresh]);
+
+  async function syncFolder() {
+    if (!canSync || syncing) return;
+    setSyncing(true);
+    setSyncError("");
+    setSyncFeedback("");
+    try {
+      const response = await fetch(
+        "/api/v1/documents/nextcloud/sync?folder=" + encodeURIComponent(selected),
+        {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        },
+      );
+      const json = await response.json() as {
+        data?: { count: number; skipped: boolean };
+        error?: { message?: string };
+      };
+      if (!response.ok || !json.data) {
+        throw new Error(json.error?.message ?? "Sinkronisasi tidak berhasil.");
+      }
+      setSyncFeedback(json.data.skipped
+        ? "Ada sinkronisasi yang lebih baru; data indeks tetap tersedia."
+        : json.data.count + " file/folder berhasil diperbarui pada indeks.");
+      setRefresh(value => value + 1);
+    } catch (caught) {
+      setSyncError(caught instanceof Error ? caught.message : "Sinkronisasi gagal.");
+      setRefresh(value => value + 1);
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   const visible = useMemo(() => files.filter(file => file.name.toLocaleLowerCase("id")
     .includes(search.trim().toLocaleLowerCase("id"))).sort((a, b) => {
@@ -99,7 +159,8 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
         <p>Nextcloud / [ JUSTCTIS-HUB ] · 12 kategori dokumen</p>
       </div>
         <span className={"documents-connection " + (connected ? "online" : "")}>
-          {connected ? "NEXTCLOUD TERHUBUNG" : loading ? "MEMUAT..." : "TIDAK TERHUBUNG"}
+          {connected ? (indexInfo ? "INDEKS DATABASE" : "NEXTCLOUD TERHUBUNG")
+            : loading ? "MEMUAT..." : "DAFTAR TIDAK TERSEDIA"}
         </span>
       </div>
       <div className="documents-layout">
@@ -137,10 +198,32 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
               onClick={() => setRefresh(value => value + 1)}>
               <Icon name="refresh-cw" />Muat ulang
             </button>
+            {canSync && indexInfo ? (
+              <button type="button" className="action-button secondary documents-sync-button"
+                onClick={() => void syncFolder()} disabled={syncing}>
+                <Icon name="refresh-cw" />
+                {syncing ? "Menyinkronkan..." : "Sinkronkan Nextcloud"}
+              </button>
+            ) : null}
           </div>
           <DocumentUploader key={selected} folderKey={selected}
             folderLabel={folder?.label ?? ""}
             enabled={canUpload} onUploaded={() => setRefresh(value => value + 1)} />
+          {indexInfo ? (
+            <div className="documents-index-state" role="status">
+              <Icon name="layers" />
+              <span>{indexInfo.status === "never"
+                ? "Indeks belum pernah disinkronkan. File yang sudah diregistrasi tetap terlihat; file lain akan muncul setelah sinkronisasi berhasil."
+                : indexInfo.status === "error"
+                  ? "Sinkronisasi terakhir gagal. Daftar dan metadata lama tetap dapat dibaca dari PostgreSQL."
+                  : "Daftar file dibaca dari PostgreSQL tanpa menunggu Nextcloud."}
+                {indexInfo.last_synced_at ? " Sinkron terakhir: " +
+                  new Date(indexInfo.last_synced_at).toLocaleString("id-ID") + "." : ""}
+              </span>
+            </div>
+          ) : null}
+          {syncError ? <p className="documents-error" role="alert">{syncError}</p> : null}
+          {syncFeedback ? <p className="documents-success" role="status">{syncFeedback}</p> : null}
           {error ? <p className="documents-error" role="alert">{error}</p> : null}
           <div className="table-wrap">
             <table className="data-table documents-table">
@@ -175,7 +258,7 @@ export function DocumentFileManager({ uploadScopes }: { uploadScopes: DocumentUp
                   </tr>
                 ))}
                 {loading ? <tr><td className="documents-empty" colSpan={metadataEnabled ? 6 : 5}>
-                  Membaca folder Nextcloud...
+                  {indexInfo ? "Membaca indeks database..." : "Memuat daftar dokumen..."}
                 </td></tr> : null}
                 {!loading && !error && !visible.length ?
                   <tr><td className="documents-empty" colSpan={metadataEnabled ? 6 : 5}>

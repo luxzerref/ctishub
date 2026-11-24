@@ -3197,3 +3197,27 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 :root[data-theme] .app-shell .documents-panel .documents-table{min-width:830px}
 :root[data-theme] .app-shell .documents-panel .documents-table th:last-child,
 :root[data-theme] .app-shell .documents-panel .documents-table td:last-child{width:105px;min-width:105px}
+
+
+/* Standalone Nextcloud PDF viewer; metadata remains interactive throughout. */
+.document-pdf-preview{position:relative;min-height:475px;background:var(--panel);border-top:1px solid var(--edge)}
+.document-pdf-preview iframe{display:block;width:100%;min-height:475px;height:min(72vh,850px);background:#fff;border:0}
+.document-pdf-loading{min-height:475px;padding:55px 28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;text-align:center;color:var(--ink)}
+.document-pdf-loading>.ui-icon{width:28px;height:28px;color:var(--menu-accent)}
+.document-pdf-loading[role="status"]>.ui-icon,.document-pdf-rendering>.ui-icon{animation:document-preview-rotate 1.1s linear infinite}
+.document-pdf-loading strong{font:700 13px/1.5 var(--sans)}
+.document-pdf-loading p{max-width:320px;font:11px/1.55 var(--sans);margin:0;color:var(--secondary)}
+.document-pdf-loading .action-button{margin-top:6px;min-height:36px}
+.document-pdf-rendering{min-height:475px;display:flex;align-items:center;justify-content:center;gap:8px;font:12px/1.4 var(--sans);color:var(--secondary)}
+.document-pdf-rendering>.ui-icon{width:18px;height:18px}
+.document-pdf-frame-loading{position:absolute;top:0;left:0;visibility:hidden}
+@keyframes document-preview-rotate{to{transform:rotate(360deg)}}
+@media(max-width:640px){.document-pdf-preview,.document-pdf-preview iframe,.document-pdf-loading,.document-pdf-rendering{min-height:360px}}
+@media(prefers-reduced-motion:reduce){.document-pdf-loading>.ui-icon,.document-pdf-rendering>.ui-icon{animation:none}}
+
+
+/* DB-backed inventory: independent manual Nextcloud synchronization status. */
+.documents-index-state{display:flex;align-items:flex-start;gap:9px;margin:0 15px 12px;padding:10px 12px;border:1px solid var(--edge);border-radius:7px;background:var(--menu-tint);color:var(--ink);font:11px/1.6 var(--sans)}
+.documents-index-state>.ui-icon{width:17px;height:17px;flex-shrink:0;color:var(--menu-accent)}
+.documents-sync-button{white-space:nowrap}
+.documents-sync-button:disabled{opacity:.55;cursor:wait}

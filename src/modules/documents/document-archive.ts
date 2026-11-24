@@ -210,6 +210,16 @@ export async function completeDocumentArchive(
       },
     });
     if (updated.count !== 1) throw new ArchiveConflictError("ARCHIVE_CONFLICT");
+    // Remove the old cached location after a confirmed WebDAV MOVE.
+    // The server must already have the additive index migration when enabled.
+    if (process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true") {
+      await tx.nextcloudFileIndex.deleteMany({
+        where: {
+          folderKey: reservation.originalFolderKey,
+          fileName: reservation.originalFileName,
+        },
+      });
+    }
     await tx.auditLog.create({
       data: {
         actorId, action: "document.archive.completed",
