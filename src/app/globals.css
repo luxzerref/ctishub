@@ -3190,3 +3190,10 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 :root[data-theme="dark"] .app-shell .document-profile-header-actions .documents-file-actions .documents-download-button:hover {
   color:#14231b;
 }
+
+
+/* The simplified document list uses a single Lihat action; release the
+   former 335px button column and avoid unnecessary horizontal scrolling. */
+:root[data-theme] .app-shell .documents-panel .documents-table{min-width:830px}
+:root[data-theme] .app-shell .documents-panel .documents-table th:last-child,
+:root[data-theme] .app-shell .documents-panel .documents-table td:last-child{width:105px;min-width:105px}
