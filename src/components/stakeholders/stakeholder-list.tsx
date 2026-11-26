@@ -503,11 +503,7 @@ export function StakeholderList({
                   {visibleColumns.has("subsector") ? <th scope="col">Subsektor</th> : null}
                   {visibleColumns.has("pic") ? <th scope="col">PIC</th> : null}
                   {visibleColumns.has("whitelist") ? <th scope="col">Aset Whitelist</th> : null}
-                  {visibleColumns.has("submitted") ? (
-                    <th aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
-                      <button className="table-sort" onClick={() => setSortField("created_at")} type="button">Pengajuan</button>
-                    </th>
-                  ) : null}
+                  {visibleColumns.has("submitted") ? <th scope="col">Tahun pengajuan</th> : null}
                   {visibleColumns.has("implemented") ? <th scope="col">Tahun mulai implementasi</th> : null}
                   {visibleColumns.has("status") ? (
                     <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
