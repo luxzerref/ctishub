@@ -138,6 +138,7 @@ model Stakeholder {
   sectorId        String?
   ownershipOptionId String?
   subsectorOptionId String?
+  sectorSupervisorCode String? @map("sector_supervisor_code")
   parentStakeholderId String?
   primaryContact  String?
   email           String?
@@ -177,6 +178,7 @@ model Stakeholder {
 
   @@index([ownershipOptionId])
   @@index([subsectorOptionId])
+  @@index([sectorSupervisorCode])
   @@index([parentStakeholderId])
   @@map("stakeholders")
 }
