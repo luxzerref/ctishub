@@ -9,6 +9,7 @@ import {
 } from "@/modules/auth/integration-context";
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
 import { isStakeholderYear, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
+import { isSectorSupervisorCode, type SectorSupervisorCode } from "@/modules/stakeholders/sector-supervisors";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
 
@@ -20,6 +21,7 @@ export type StakeholderMutationInput = {
   sectorId?: string | null;
   ownershipTypeCode?: string | null;
   industrySubsectorCode?: string | null;
+  sectorSupervisorCode?: SectorSupervisorCode | null;
   parentStakeholderId?: string | null;
   primaryContact?: string | null;
   email?: string | null;
@@ -79,6 +81,7 @@ const allowedFields = new Set([
   "sector_id",
   "ownership_type",
   "industry_subsector",
+  "pembina_sektor",
   "parent_stakeholder_id",
   "primary_contact",
   "email",
@@ -160,6 +163,13 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
   }
   if ("ownership_type" in value) input.ownershipTypeCode = readText(value.ownership_type, "ownership_type", 64, true);
   if ("industry_subsector" in value) input.industrySubsectorCode = readText(value.industry_subsector, "industry_subsector", 64, true);
+  if ("pembina_sektor" in value) {
+    const code = readText(value.pembina_sektor, "pembina_sektor", 3, true);
+    if (code && !isSectorSupervisorCode(code)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "pembina_sektor");
+    }
+    input.sectorSupervisorCode = code as SectorSupervisorCode | null;
+  }
   if ("parent_stakeholder_id" in value) input.parentStakeholderId = readText(value.parent_stakeholder_id, "parent_stakeholder_id", 64, true);
   if ("primary_contact" in value) input.primaryContact = readText(value.primary_contact, "primary_contact", 160, true);
   if ("email" in value) {
@@ -384,6 +394,7 @@ export async function createStakeholder(
           sectorId: input.sectorId!,
           ownershipOptionId: ownershipOptionId ?? null,
           subsectorOptionId: subsectorOptionId ?? null,
+          sectorSupervisorCode: input.sectorSupervisorCode ?? null,
           parentStakeholderId: input.parentStakeholderId ?? null,
           primaryContact: input.primaryContact ?? null,
           email: input.email ?? null,
@@ -493,6 +504,7 @@ export async function updateStakeholder(
       if (input.sectorId !== undefined) data.sectorId = input.sectorId;
       if (ownershipOptionId !== undefined) data.ownershipOptionId = ownershipOptionId;
       if (subsectorOptionId !== undefined) data.subsectorOptionId = subsectorOptionId;
+      if (input.sectorSupervisorCode !== undefined) data.sectorSupervisorCode = input.sectorSupervisorCode;
       if (input.parentStakeholderId !== undefined) data.parentStakeholderId = input.parentStakeholderId;
       if (input.primaryContact !== undefined) data.primaryContact = input.primaryContact;
       if (input.email !== undefined) data.email = input.email;
