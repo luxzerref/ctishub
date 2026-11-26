@@ -28,6 +28,16 @@ describe("Stakeholder logo browser normalization", () => {
     expect(stakeholderLogoSourceAllowed({ name: "logo.webp", type: "image/webp", size: 200 })).toBe(true);
   });
 
+  it("accepts .jfif with common browser MIME types while still requiring JPEG image bytes", () => {
+    for (const type of ["image/jpeg", "image/pjpeg", "image/jfif", "application/octet-stream", ""]) {
+      expect(stakeholderLogoSourceAllowed({
+        name: "logo.JFIF", type, size: 200,
+      })).toBe(true);
+    }
+    expect(stakeholderLogoSourceAllowed({ name: "logo.jfif", type: "image/svg+xml", size: 200 })).toBe(false);
+    expect(detectStakeholderLogoMime(jpegSignature)).toBe("image/jpeg");
+  });
+
   it("rejects SVG, GIF, oversized, empty, and untrusted file types", () => {
     expect(stakeholderLogoSourceAllowed({ name: "logo.svg", type: "image/svg+xml", size: 200 })).toBe(false);
     expect(stakeholderLogoSourceAllowed({ name: "logo.svg", type: "image/png", size: 200 })).toBe(false);
@@ -44,6 +54,13 @@ describe("Stakeholder logo browser normalization", () => {
     expect(detectStakeholderLogoMime(webpSignature)).toBe("image/webp");
     expect(detectStakeholderLogoMime(new TextEncoder().encode("<svg onload='alert(1)'/>"))).toBeNull();
     expect(detectStakeholderLogoMime(new TextEncoder().encode("GIF89a"))).toBeNull();
+  });
+
+  it("rejects a mislabeled JFIF with non-image bytes", async () => {
+    const invalid = fakeFile("renamed.jfif", "image/jpeg", new TextEncoder().encode("<svg onload='x'/>"));
+    await expect(normalizeStakeholderLogo(invalid)).rejects.toMatchObject({
+      name: "StakeholderLogoConversionError",
+    });
   });
 
   it("rejects false PNG headers without opening an image", async () => {
@@ -77,7 +94,7 @@ describe("Stakeholder logo browser normalization", () => {
       },
     };
     vi.stubGlobal("document", { createElement: () => canvas });
-    const result = await normalizeStakeholderLogo(fakeFile("logo.jpg", "image/jpeg", jpegSignature));
+    const result = await normalizeStakeholderLogo(fakeFile("logo.jfif", "image/jpeg", jpegSignature));
     expect(result.type).toBe("image/png");
     expect(result.size).toBeLessThanOrEqual(512 * 1024);
     expect(canvas.width).toBe(1024);
