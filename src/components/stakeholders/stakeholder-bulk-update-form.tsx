@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
-import { BULK_UPDATE_CLEAR, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_MAX_ROWS, type BulkUpdatePreview } from "@/modules/stakeholders/bulk-update";
+import { BULK_UPDATE_CLEAR, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_MAX_ROWS, type BulkUpdatePreview } from "@/modules/stakeholders/bulk-update-contract";
 
 type BulkUpdateResult = BulkUpdatePreview & { updated?: number; dry_run: boolean };
 
