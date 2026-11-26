@@ -45,6 +45,30 @@ describe("stakeholder mutation validation", () => {
     }, true)).toThrowError(expect.objectContaining({ code: "INVALID_DATE_ORDER" }));
   });
 
+  it("records whether a date came from YYYY or YYYY-MM-DD", () => {
+    expect(parseStakeholderMutation({
+      submitted_at: "2023", implemented_at: "2023-09-27",
+    }, true)).toMatchObject({
+      submittedAtYearOnly: true,
+      submittedAt: new Date("2023-01-01T00:00:00.000Z"),
+      implementedAt: new Date("2023-09-27T00:00:00.000Z"),
+    });
+    const exactJanuary = parseStakeholderMutation({ submitted_at: "2023-01-01" }, true);
+    expect(exactJanuary.submittedAtYearOnly).toBeUndefined();
+  });
+
+  it("compares precise dates within the same year while allowing year-only dates", () => {
+    expect(() => parseStakeholderMutation({
+      submitted_at: "2023-09-27", implemented_at: "2023-09-26",
+    }, true)).toThrowError(expect.objectContaining({ code: "INVALID_DATE_ORDER" }));
+    expect(parseStakeholderMutation({
+      submitted_at: "2023-09-27", implemented_at: "2023",
+    }, true)).toMatchObject({ implementedAtYearOnly: true });
+    expect(parseStakeholderMutation({
+      submitted_at: "2023", implemented_at: "2023-01-01",
+    }, true)).toMatchObject({ submittedAtYearOnly: true });
+  });
+
   it("rejects invalid year strings and preserves validation of legacy dates", () => {
     for (const invalid of ["23", "2023-1-1", "abcd", "0999", "202a"]) {
       expect(() => parseStakeholderMutation({ submitted_at: invalid }, true))
