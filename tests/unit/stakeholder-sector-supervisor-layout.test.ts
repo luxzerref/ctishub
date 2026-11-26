@@ -10,6 +10,11 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
     expect(schema).toContain('sectorSupervisorCode String? @map("sector_supervisor_code")');
     expect(sql).toContain('ADD COLUMN "sector_supervisor_code" TEXT');
     expect(sql).toContain("'D34','D41','D42','D43','D44'");
+    const expansion = source("prisma/migrations/20261127053000_stakeholder_supervisor_internal_uker/migration.sql");
+    expect(expansion).toContain("'D34','D41','D42','D43','D44','INT'");
+    expect(expansion).toContain('DROP CONSTRAINT "stakeholders_sector_supervisor_code_check"');
+    expect(expansion).not.toMatch(/\\bUPDATE\\s+"stakeholders"/i);
+    expect(expansion).not.toMatch(/\\bDELETE\\s+FROM\\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bUPDATE\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bDELETE\s+FROM\s+"stakeholders"/i);
   });
@@ -27,6 +32,7 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
     expect(profile).toContain('<dt>Pembina Sektor</dt>');
     expect(read).toContain("sectorSupervisorCode: true");
     expect(read).toContain("pembina_sektor: record.sectorSupervisorCode ?? null");
+    expect(shared).toContain('option.code === "INT" ? option.name');
   });
 
   it("provides update-only XLSX tool alongside create-only importer", () => {
@@ -53,9 +59,10 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
   it("has interactive QA migration protections for only this additive migration", () => {
     const script = source("src/scripts/qa-sector-supervisor-migrate.ts");
     expect(script).toContain("20261127040000_stakeholder_sector_supervisor");
+    expect(script).toContain("20261127053000_stakeholder_supervisor_internal_uker");
     expect(script).toContain("MIGRATE ctis_management_qa PEMBINA");
     expect(script).toContain('basename(process.cwd()) !== "ctishub-masterdata-qa"');
-    expect(script).toContain("pending.length !== 1");
+    expect(script).toContain('pending.join("|") !== expectedPending.join("|")');
     expect(source("package.json")).toContain("qa:sector-supervisor-migrate");
   });
 });
