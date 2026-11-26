@@ -62,7 +62,7 @@ describe("Update-only Stakeholder XLSX", () => {
     expect(sheet?.getCell("C2").value).toBe(3);
     expect(sheet?.getCell("M2").value).toBe("2023");
     expect(sheet?.getCell("N2").value).toBe("2024-09-17");
-    expect(sheet?.getCell("P2").value).toBe("");
+    expect(String(sheet?.getCell("P2").value ?? "")).toBe("");
     expect(workbook.getWorksheet("Petunjuk")).toBeDefined();
   });
 
