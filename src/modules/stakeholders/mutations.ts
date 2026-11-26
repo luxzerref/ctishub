@@ -441,6 +441,7 @@ export async function updateStakeholder(
   actorId: string,
   integration?: IntegrationMutationContext,
   transaction?: Prisma.TransactionClient,
+  options?: { expectedVersion?: number },
 ): Promise<boolean> {
   try {
     return await withPrismaTransaction(transaction, async (transaction) => {
@@ -456,7 +457,8 @@ export async function updateStakeholder(
         },
       });
       if (!existing) return false;
-      if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
+      const expectedVersion = options?.expectedVersion ?? integration?.expectedVersion;
+      if (expectedVersion !== undefined && existing.version !== expectedVersion) {
         throw new StakeholderMutationError(409, "VERSION_CONFLICT");
       }
       // The form omits unchanged date fields; an explicitly submitted YYYY
@@ -527,7 +529,7 @@ export async function updateStakeholder(
           id,
           archivedAt: null,
           ...(input.stakeholderType !== undefined ? { stakeholderType: existing.stakeholderType } : {}),
-          ...(integration?.expectedVersion !== undefined ? { version: integration.expectedVersion } : {}),
+          ...(expectedVersion !== undefined ? { version: expectedVersion } : {}),
         },
         data: { ...data, version: { increment: 1 } },
       });
