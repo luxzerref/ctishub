@@ -72,7 +72,8 @@ export async function POST(request: Request): Promise<Response> {
     const form = await request.formData();
     const file = form.get("file");
     const dryRun = form.get("dry_run");
-    if (!(file instanceof File) || (dryRun !== "true" && dryRun !== "false")) {
+    if (!file || typeof file === "string" || !("arrayBuffer" in file) ||
+        (dryRun !== "true" && dryRun !== "false")) {
       return error(400, "INVALID_FORM", "Pilih XLSX dan jalankan pratinjau.");
     }
     if (file.size > BULK_UPDATE_MAX_BYTES) return error(413, "FILE_TOO_LARGE", "Maksimal 2 MB.");
