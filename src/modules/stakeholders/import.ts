@@ -22,6 +22,7 @@ const templateHeaders = [
   "implemented_at",
   "notes",
   "pembina_sektor",
+  "labeling_ctis",
 ] as const;
 
 const importAliases: Record<string, string> = {
@@ -153,6 +154,7 @@ function toMutationInput(
     implemented_at: values.implemented_at || null,
     notes: values.notes || null,
     pembina_sektor: values.pembina_sektor || null,
+    labeling_ctis: values.labeling_ctis || null,
   });
 }
 
@@ -356,6 +358,7 @@ export async function importStakeholders(
             ? input.implementedAtYearOnly ? "year" : "day" : null,
           notes: input.notes ?? null,
           sectorSupervisorCode: input.sectorSupervisorCode ?? null,
+          ctisLabelCode: input.ctisLabelCode ?? null,
           createdById: actorId,
         },
         select: { id: true },
