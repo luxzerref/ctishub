@@ -113,6 +113,14 @@ describe("Stakeholder mutations", () => {
       where: { id: stakeholderId }, select: { submittedAt: true },
     });
     expect(current.submittedAt?.toISOString()).toBe("2026-08-17T00:00:00.000Z");
+
+    // Explicit full-date API requests still have their original meaning.
+    expect(await updateStakeholder(stakeholderId,
+      parseStakeholderMutation({ submitted_at: "2026-01-01" }, true), actorId)).toBe(true);
+    const corrected = await prisma.stakeholder.findUniqueOrThrow({
+      where: { id: stakeholderId }, select: { submittedAt: true },
+    });
+    expect(corrected.submittedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
   });
 
   it("rejects duplicate codes and names without changing the existing record", async () => {
