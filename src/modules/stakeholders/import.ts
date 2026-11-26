@@ -360,7 +360,10 @@ export async function importStakeholders(
           entityType: "stakeholder",
           entityId: stakeholder.id,
           message: "Stakeholder record imported.",
-          details: { source_row: row.row, changed_fields: Object.keys(input).sort() },
+          details: {
+            source_row: row.row,
+            changed_fields: Object.keys(input).filter(key => !key.endsWith("YearOnly")).sort(),
+          },
         },
       });
       await transaction.stakeholderActivity.create({
