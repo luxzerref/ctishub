@@ -36,6 +36,20 @@ describe("Stakeholder table visible columns", () => {
     expect(source).not.toContain('id: "code"');
   });
 
+  it("offers 20, 50 and 100 stakeholders per page and resets pagination on change", () => {
+    expect(source).toContain("const pageSizeOptions = [20, 50, 100] as const;");
+    expect(source).toContain("useState<StakeholderPageSize>(20)");
+    expect(source).toContain('aria-label="Jumlah stakeholder per halaman"');
+    expect(source).toContain("page_size: String(pageSize)");
+    expect(source).toContain("setPageSize(size as StakeholderPageSize)");
+    expect(source).toContain("setPage(1)");
+    expect(source).toContain("page, pageSize, search");
+    expect(source).toContain("Math.ceil(result.meta.total / pageSize)");
+    expect(source).toContain("{(page - 1) * pageSize + index + 1}");
+    expect(source).toContain("Math.min(page * pageSize, result.meta.total)");
+    expect(source).toContain('useState<StakeholderSortField>("code")');
+  });
+
   it("does not use hidden columns for authorization or change the server query", () => {
     expect(source).toContain("stakeholder.ip_access_restricted");
     expect(source).toContain("Memerlukan permission stakeholder-ip:read");
