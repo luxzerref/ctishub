@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   isStakeholderYear, stakeholderYearInput, stakeholderYearDisplay,
+  stakeholderDateMode, stakeholderDateInput, stakeholderExactDate,
+  stakeholderDatePrecisionUnknown,
 } from "@/modules/stakeholders/year";
 
 const source = (name: string) => readFileSync(name, "utf8");
 
-describe("Stakeholder years are year-only UI values", () => {
-  it("renders historical ISO dates only as years", () => {
+describe("Stakeholder submission and implementation date precision", () => {
+  it("keeps yearly recap independent of exact day/month", () => {
     expect(stakeholderYearDisplay("2023-09-27T00:00:00.000Z")).toBe("2023");
     expect(stakeholderYearInput("2023-09-27T00:00:00.000Z")).toBe("2023");
     expect(stakeholderYearDisplay(null)).toBe("—");
@@ -18,45 +20,59 @@ describe("Stakeholder years are year-only UI values", () => {
     expect(isStakeholderYear("999")).toBe(false);
   });
 
-  it("accepts year-only values in add, edit and summary forms", () => {
+  it("distinguishes real January 1 from a placeholder year-only date", () => {
+    const stored = "2023-01-01T00:00:00.000Z";
+    expect(stakeholderDateMode(stored, "year")).toBe("year");
+    expect(stakeholderDateInput(stored, "year")).toBe("2023");
+    expect(stakeholderExactDate(stored, "year")).toBeNull();
+    expect(stakeholderDateMode(stored, "day")).toBe("day");
+    expect(stakeholderDateInput(stored, "day")).toBe("2023-01-01");
+    expect(stakeholderExactDate(stored, "day")).toContain("2023");
+    expect(stakeholderDatePrecisionUnknown(stored, null)).toBe(true);
+    expect(stakeholderExactDate(stored, null)).toBeNull();
+    expect(stakeholderExactDate("2023-09-27T00:00:00.000Z", null)).toContain("September");
+  });
+
+  it("provides both year and date picker modes on every stakeholder form", () => {
     const create = source("src/components/stakeholders/stakeholder-create-form.tsx");
     const edit = source("src/components/stakeholders/stakeholder-edit-form.tsx");
     const summary = source("src/components/stakeholders/stakeholder-related-forms.tsx");
-    for (const [label, code] of [
-      ["Tahun Pengajuan", "submitted_at"],
-      ["Tahun Mulai Implementasi", "implemented_at"],
-    ]) {
-      for (const file of [create, edit, summary]) {
-        expect(file).toContain(label);
-        expect(file).toContain(`name="${code}"`);
-      }
+    const picker = source("src/components/stakeholders/stakeholder-flexible-date-field.tsx");
+    for (const file of [create, edit, summary]) {
+      expect(file).toContain('name="submitted_at"');
+      expect(file).toContain('name="implemented_at"');
+      expect(file).toContain("<StakeholderFlexibleDateField");
     }
-    expect(create).toContain('name="submitted_at" type="number"');
-    expect(edit).toContain('stakeholderYearInput(stakeholder.submitted_at)');
-    expect(edit).toContain('submittedYear !== stakeholderYearInput(stakeholder.submitted_at)');
-    expect(summary).toContain('type="number" inputMode="numeric"');
-    expect(summary).not.toContain('shortDate(stakeholder.submitted_at)');
+    expect(picker).toContain("Tahun saja");
+    expect(picker).toContain("Tanggal lengkap");
+    expect(picker).toContain('type="date"');
+    expect(picker).toContain('type="number"');
+    expect(edit).toContain("submittedValue !== stakeholderDateInput");
+    expect(summary).toContain("unchangedFields");
   });
 
-  it("shows only years on the list and profile, without changing other calendar dates", () => {
+  it("shows year for recap and a known full date on stakeholder detail", () => {
     const list = source("src/components/stakeholders/stakeholder-list.tsx");
     const detail = source("src/components/stakeholders/stakeholder-detail.tsx");
-    for (const field of ["submitted_at", "implemented_at"]) {
-      expect(list).toContain(`stakeholderYearDisplay(stakeholder.${field})`);
-      expect(detail).toContain(`stakeholderYearDisplay(stakeholder.${field})`);
-      expect(detail).not.toContain(`formatDate(stakeholder.${field})`);
+    const read = source("src/modules/stakeholders/read.ts");
+    for (const field of ["submitted", "implemented"]) {
+      expect(list).toContain(`stakeholderYearDisplay(stakeholder.${field}_at)`);
+      expect(detail).toContain(`precision={stakeholder.${field}_at_precision ?? null}`);
+      expect(read).toContain(`${field}_at_precision:`);
     }
+    expect(detail).toContain("Tanggal lengkap:");
     expect(detail).toContain("formatDate(nda.expires_at)");
     expect(detail).toContain("formatDate(stakeholder.csirt.last_verified_at)");
   });
 
-  it("keeps legacy import column keys but explains numeric years", () => {
+  it("accepts year or exact date in CSV and Excel without discarding exact dates", () => {
     const importer = source("src/modules/stakeholders/import.ts");
     const ui = source("src/components/stakeholders/stakeholder-import-form.tsx");
     expect(importer).toContain('"submitted_at"');
     expect(importer).toContain('"implemented_at"');
     expect(importer).toContain("value >= 1000 && value <= 9999");
     expect(importer).toContain('worksheet.getColumn(11).numFmt = "0"');
-    expect(ui).toContain("Kolom submitted_at dan implemented_at diisi tahun saja");
+    expect(importer).toContain("date.toISOString().slice(0, 10)");
+    expect(ui).toContain("Kolom submitted_at dan implemented_at");
   });
 });
