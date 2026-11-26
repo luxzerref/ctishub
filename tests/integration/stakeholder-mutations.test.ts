@@ -101,26 +101,40 @@ describe("Stakeholder mutations", () => {
     expect(history).toHaveLength(2);
   });
 
-  it("keeps historical day/month precision when a year-only update matches the stored year", async () => {
+  it("keeps full dates on unrelated edits and changes precision only on explicit input", async () => {
     const previousDate = new Date("2026-08-17T00:00:00.000Z");
     expect(await updateStakeholder(stakeholderId, {
       submittedAt: previousDate,
     }, actorId)).toBe(true);
     const { parseStakeholderMutation } = await import("@/modules/stakeholders/mutations");
     expect(await updateStakeholder(stakeholderId,
-      parseStakeholderMutation({ submitted_at: "2026" }, true), actorId)).toBe(true);
-    const current = await prisma.stakeholder.findUniqueOrThrow({
-      where: { id: stakeholderId }, select: { submittedAt: true },
+      parseStakeholderMutation({ notes: "Changed without touching date" }, true), actorId)).toBe(true);
+    const unchanged = await prisma.stakeholder.findUniqueOrThrow({
+      where: { id: stakeholderId },
+      select: { submittedAt: true, submittedAtPrecision: true },
     });
-    expect(current.submittedAt?.toISOString()).toBe("2026-08-17T00:00:00.000Z");
+    expect(unchanged.submittedAt?.toISOString()).toBe("2026-08-17T00:00:00.000Z");
+    expect(unchanged.submittedAtPrecision).toBe("day");
 
-    // Explicit full-date API requests still have their original meaning.
+    // Choosing only 2026 explicitly removes day-level precision.
+    expect(await updateStakeholder(stakeholderId,
+      parseStakeholderMutation({ submitted_at: "2026" }, true), actorId)).toBe(true);
+    const byYear = await prisma.stakeholder.findUniqueOrThrow({
+      where: { id: stakeholderId },
+      select: { submittedAt: true, submittedAtPrecision: true },
+    });
+    expect(byYear.submittedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(byYear.submittedAtPrecision).toBe("year");
+
+    // Confirming January 1 as a real date records day precision separately.
     expect(await updateStakeholder(stakeholderId,
       parseStakeholderMutation({ submitted_at: "2026-01-01" }, true), actorId)).toBe(true);
-    const corrected = await prisma.stakeholder.findUniqueOrThrow({
-      where: { id: stakeholderId }, select: { submittedAt: true },
+    const exact = await prisma.stakeholder.findUniqueOrThrow({
+      where: { id: stakeholderId },
+      select: { submittedAt: true, submittedAtPrecision: true },
     });
-    expect(corrected.submittedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(exact.submittedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(exact.submittedAtPrecision).toBe("day");
   });
 
   it("rejects duplicate codes and names without changing the existing record", async () => {
