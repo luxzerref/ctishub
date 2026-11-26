@@ -130,7 +130,7 @@ function listProfiles() {
   });
 }
 
-/** Download one bounded batch; all data is already registered, never demo/fake. */
+/** Download one bounded batch of existing, non-archived records. */
 export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buffer> {
   const records = await prisma.stakeholder.findMany({
     where: { archivedAt: null },
@@ -308,20 +308,15 @@ export async function applyStakeholderBulkUpdate(
 ): Promise<number> {
   if (prepared.preview.invalid) throw new BulkUpdateError(422, "INVALID_ROWS");
   if (!prepared.updates.length) return 0;
-  try {
-    await prisma.$transaction(async transaction => {
-      for (const row of prepared.updates) {
-        const updated = await updateStakeholder(
-          row.id, row.input, actorId, undefined, transaction,
-          { expectedVersion: row.version },
-        );
-        if (!updated) throw new BulkUpdateError(409, "STAKEHOLDER_NOT_FOUND");
-      }
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      maxWait: 5_000, timeout: 120_000 });
-  } catch (error) {
-    if (error instanceof BulkUpdateError) throw error;
-    throw error;
-  }
+  await prisma.$transaction(async transaction => {
+    for (const row of prepared.updates) {
+      const updated = await updateStakeholder(
+        row.id, row.input, actorId, undefined, transaction,
+        { expectedVersion: row.version },
+      );
+      if (!updated) throw new BulkUpdateError(409, "STAKEHOLDER_NOT_FOUND");
+    }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    maxWait: 5_000, timeout: 120_000 });
   return prepared.updates.length;
 }
