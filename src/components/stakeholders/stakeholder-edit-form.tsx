@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { StakeholderOverviewDto } from "@/modules/stakeholders/read";
 import type { StakeholderFormSector } from "@/components/stakeholders/stakeholder-create-form";
@@ -48,6 +48,7 @@ export function StakeholderEditForm({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [logoSaving, setLogoSaving] = useState(false);
   const [logoError, setLogoError] = useState("");
   const [logoMessage, setLogoMessage] = useState("");
@@ -122,6 +123,7 @@ export function StakeholderEditForm({
         return;
       }
       setLogoFile(null);
+      if (logoInputRef.current) logoInputRef.current.value = "";
       setLogoMessage(method === "DELETE" ? "Logo dikembalikan ke gambar default." : "Logo instansi berhasil diperbarui.");
       onLogoChanged(logoUrl ?? null);
     } catch (caught) {
@@ -200,6 +202,7 @@ export function StakeholderEditForm({
           <label className="field">
             Pilih gambar logo
             <input
+              ref={logoInputRef}
               accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
               aria-label="Pilih logo instansi PNG JPG JPEG atau WebP"
               disabled={logoSaving}
@@ -220,7 +223,8 @@ export function StakeholderEditForm({
             </p>
           ) : null}
           <div className="stakeholder-logo-editor-actions">
-            <button className="action-button secondary" disabled={!logoFile || logoSaving || saving}
+            <button className="action-button secondary"
+              disabled={!logoFile || !stakeholderLogoSourceAllowed(logoFile) || logoSaving || saving}
               onClick={() => void changeLogo("PUT")} type="button">
               {logoSaving ? "Memproses…" : "Unggah logo"}
             </button>
