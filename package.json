@@ -25,7 +25,8 @@
     "qa:documents-migrate": "NODE_ENV=production tsx src/scripts/qa-document-migrate.ts",
     "qa:archive-migrate": "NODE_ENV=production tsx src/scripts/qa-document-archive-migrate.ts",
     "qa:nextcloud-diagnose": "NODE_ENV=production tsx src/scripts/qa-nextcloud-diagnose.ts",
-    "qa:index-migrate": "NODE_ENV=production tsx src/scripts/qa-document-index-migrate.ts"
+    "qa:index-migrate": "NODE_ENV=production tsx src/scripts/qa-document-index-migrate.ts",
+    "qa:stakeholder-dates-migrate": "NODE_ENV=production tsx src/scripts/qa-stakeholder-dates-migrate.ts"
   },
   "dependencies": {
     "@next/env": "15.5.27",
