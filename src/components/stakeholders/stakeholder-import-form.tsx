@@ -15,7 +15,7 @@ type ImportReport = {
 const errorLabels: Record<string, string> = {
   INVALID_BODY: "Baris tidak valid",
   INVALID_FIELD: "Format kolom tidak valid",
-  INVALID_DATE_ORDER: "Tahun implementasi lebih awal dari tahun pengajuan",
+  INVALID_DATE_ORDER: "Mulai implementasi lebih awal dari pengajuan",
   INVALID_SECTOR: "Kode sektor tidak dikenal",
   REQUIRED_CLASSIFICATION: "Sektor dan jenis organisasi wajib diisi",
   INVALID_STAKEHOLDER_TYPE: "Kode jenis organisasi tidak valid (ORG001–ORG009)",
@@ -91,7 +91,7 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
         <div>
           <h2 id="stakeholder-import-title">Import stakeholder</h2>
           <p>CSV/XLSX, maksimum 500 baris dan 2 MB. Import ulang tidak menimpa data yang ada.</p>
-          <p>Kolom submitted_at dan implemented_at diisi tahun saja (mis. 2023, 2024); keduanya opsional. Format tanggal lengkap lama tetap diterima untuk kompatibilitas.</p>
+          <p>Kolom submitted_at dan implemented_at opsional: boleh isi tahun (2023) atau tanggal lengkap (2023-09-27). Tahun dipakai untuk rekap; tanggal lengkap disimpan jika tersedia.</p>
         </div>
       </div>
       <div className="stakeholder-import-templates">
