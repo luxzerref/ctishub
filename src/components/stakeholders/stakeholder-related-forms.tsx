@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { stakeholderYearInput } from "@/modules/stakeholders/year";
+import { stakeholderDateInput } from "@/modules/stakeholders/year";
+import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
 
 import type {
   StakeholderIpAssetDto,
@@ -22,12 +23,14 @@ function MutationForm({
   endpoint,
   method,
   onSaved,
+  unchangedFields,
 }: {
   title: string;
   children: ReactNode;
   endpoint: string;
   method: "POST" | "PATCH";
   onSaved: () => void;
+  unchangedFields?: Record<string, string>;
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -38,7 +41,9 @@ function MutationForm({
     setError("");
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     const payload = Object.fromEntries(
-      Object.entries(values).map(([key, value]) => [key, typeof value === "string" && value.trim() === "" ? null : value]),
+      Object.entries(values)
+        .filter(([key, value]) => unchangedFields?.[key] === undefined || unchangedFields[key] !== value)
+        .map(([key, value]) => [key, typeof value === "string" && value.trim() === "" ? null : value]),
     );
     try {
       const response = await fetch(endpoint, {
@@ -122,6 +127,14 @@ export function StakeholderStatusSummaryForm({
       method="PATCH"
       onSaved={onSaved}
       title="Edit ringkasan status"
+      unchangedFields={{
+        submitted_at: stakeholderDateInput(
+          stakeholder.submitted_at, stakeholder.submitted_at_precision ?? null,
+        ),
+        implemented_at: stakeholderDateInput(
+          stakeholder.implemented_at, stakeholder.implemented_at_precision ?? null,
+        ),
+      }}
     >
       <label className="field">
         Status stakeholder
@@ -133,14 +146,16 @@ export function StakeholderStatusSummaryForm({
           <option value="interested">Minat</option>
         </select>
       </label>
-      <label className="field">Tahun Pengajuan
-        <input defaultValue={stakeholderYearInput(stakeholder.submitted_at)} name="submitted_at"
-          type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Mis. 2023" />
-      </label>
-      <label className="field">Tahun Mulai Implementasi
-        <input defaultValue={stakeholderYearInput(stakeholder.implemented_at)} name="implemented_at"
-          type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Mis. 2024" />
-      </label>
+      <StakeholderFlexibleDateField
+        key={`summary-submitted-${stakeholder.id}-${stakeholder.submitted_at}-${stakeholder.submitted_at_precision}`}
+        label="Pengajuan" name="submitted_at"
+        initialValue={stakeholder.submitted_at}
+        precision={stakeholder.submitted_at_precision ?? null} />
+      <StakeholderFlexibleDateField
+        key={`summary-implemented-${stakeholder.id}-${stakeholder.implemented_at}-${stakeholder.implemented_at_precision}`}
+        label="Mulai Implementasi" name="implemented_at"
+        initialValue={stakeholder.implemented_at}
+        precision={stakeholder.implemented_at_precision ?? null} />
     </MutationForm>
   );
 }
