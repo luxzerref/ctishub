@@ -18,7 +18,7 @@ type Identity = { database: string; username: string };
 async function main(): Promise<void> {
   nextEnv.loadEnvConfig(process.cwd(), false);
   if (process.env.NODE_ENV !== "production" || basename(process.cwd()) !== "ctishub-masterdata-qa") {
-    throw new Error("STOP: QA date migration must run from ctishub-masterdata-qa with NODE_ENV=production.");
+    throw new Error("STOP: QA Pembina Sektor migration must run from ctishub-masterdata-qa with NODE_ENV=production.");
   }
   const raw = process.env.DATABASE_URL;
   if (!raw) throw new Error("STOP: DATABASE_URL is not configured.");
@@ -89,6 +89,6 @@ async function main(): Promise<void> {
 }
 
 main().catch(error => {
-  console.error(error instanceof Error ? error.message : "QA date migration failed.");
+  console.error(error instanceof Error ? error.message : "QA Pembina Sektor migration failed.");
   process.exitCode = 1;
 });
