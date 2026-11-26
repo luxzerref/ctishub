@@ -46,6 +46,7 @@ export function StakeholderCreateForm({
       ownership_type: String(form.get("ownership_type") ?? "") || null,
       industry_subsector: String(form.get("industry_subsector") ?? "") || null,
       pembina_sektor: String(form.get("pembina_sektor") ?? "") || null,
+      labeling_ctis: String(form.get("labeling_ctis") ?? "") || null,
       parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
