@@ -7,6 +7,7 @@ This introduces a new nullable, internal CTIS `pembina_sektor` classification, i
 - D42 — Direktorat Keamanan Siber dan Sandi Energi dan Sumber Daya Alam
 - D43 — Direktorat Keamanan Siber dan Sandi Teknologi Informasi dan Komunikasi, Media, dan Transportasi
 - D44 — Direktorat Keamanan Siber dan Sandi Industri
+- INT — Internal Uker BSSN (kategori internal, bukan direktorat)
 
 No stakeholder is automatically assigned. Existing records remain NULL / Belum ditetapkan. This is NOT a replacement for Sector/SKT or Industry Subsector.
 
@@ -22,7 +23,7 @@ No stakeholder is automatically assigned. Existing records remain NULL / Belum d
 The existing **Import CSV/XLSX** remains CREATE-ONLY and does not overwrite existing stakeholder data. This new bulk feature never creates or deletes records. NDA, IP whitelist, document relations, and logo bytes are not included in the export or update.
 
 ## Migration approval / QA isolation
-**Do not apply to production.** Schema changes require architecture/integrator review and a restorable backup before migration. The sole additive migration `20261127040000_stakeholder_sector_supervisor` adds one nullable TEXT column, a five-code CHECK constraint and an index; it does not update existing rows.
+**Do not apply to production.** Schema changes require architecture/integrator review and a restorable backup before migration. The original additive migration `20261127040000_stakeholder_sector_supervisor` adds the nullable TEXT column, five-code CHECK constraint, and index. A separate **forward migration** `20261127053000_stakeholder_supervisor_internal_uker` expands the CHECK constraint to allow `INT` while retaining D34–D44. Neither migration rewrites existing rows. Do not modify the historical migration because it may already be applied to QA.
 
 After a backup, on the approved QA VM from `~/ctishub-masterdata-qa`:
 
@@ -35,10 +36,12 @@ npm run typecheck && npm test && npm run build
 systemctl --user restart ctis-masterdata-qa
 ```
 
-The guarded migration script refuses unknown pending migrations, non-QA database name/user/host, non-production Node mode, or noninteractive execution; it prompts for `MIGRATE ctis_management_qa PEMBINA`. If any verification fails, STOP and investigate before build/restart.
+The guarded migration script accepts **only** the two known migrations if neither has been applied, or **only** the forward INT migration if the original has already been applied. It refuses unrelated pending migrations, non-QA database name/user/host, non-production Node mode, or noninteractive execution; it prompts for `MIGRATE ctis_management_qa PEMBINA`. If any verification fails, STOP and investigate before build/restart.
 
 ## QA smoke tests
 - Existing sector, organisation type and optional subsector remain unchanged after choosing Pembina Sektor.
+- Assign **Internal Uker BSSN** in a profile; its stored code is `INT`. Verify the profile shows the descriptive label.
+- Export XLSX and select `INT` in the Pembina Sektor dropdown; confirm preview and update-only round-trip work without changing other fields.
 - Create/edit a synthetic stakeholder with D41; verify the profile, optional table column and XLSX export show D41.
 - Download; set a second row to D43; preview shows only that field, commit succeeds, history is audited.
 - Blank an existing field: no change. `__CLEAR__` on an optional value explicitly clears it.
