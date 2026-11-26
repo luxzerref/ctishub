@@ -1,0 +1,347 @@
+import ExcelJS from "exceljs";
+import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
+import { Prisma } from "@prisma/client";
+
+import { prisma } from "@/lib/prisma";
+import { parseStakeholderMutation, updateStakeholder, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
+import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
+import { stakeholderDateInput, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
+
+export const BULK_UPDATE_MAX_ROWS = 250;
+export const BULK_UPDATE_MAX_BYTES = 2 * 1024 * 1024;
+export const BULK_UPDATE_CLEAR = "__CLEAR__";
+export const bulkUpdateHeaders = [
+  "stakeholder_id", "code", "version", "name", "legal_name", "sector_code",
+  "stakeholder_type", "ownership_type", "industry_subsector",
+  "parent_stakeholder_code", "pic_name", "status", "submitted_at",
+  "implemented_at", "notes", "pembina_sektor",
+  "primary_contact", "email", "phone", "website",
+] as const;
+
+type Editable = Exclude<(typeof bulkUpdateHeaders)[number], "stakeholder_id" | "code" | "version">;
+export type BulkUpdateRow = {
+  row: number;
+  code: string;
+  name: string;
+  status: "changed" | "unchanged" | "invalid";
+  changes: Array<{ field: Editable; from: string; to: string }>;
+  errors: string[];
+};
+type PreparedRow = { id: string; version: number; input: StakeholderMutationInput };
+export type BulkUpdatePreview = {
+  rows: BulkUpdateRow[];
+  changed: number;
+  unchanged: number;
+  invalid: number;
+  file_hash: string;
+};
+export type PreparedBulkUpdate = { preview: BulkUpdatePreview; updates: PreparedRow[] };
+
+export class BulkUpdateError extends Error {
+  constructor(readonly status: 400 | 409 | 413 | 422, readonly code: string) {
+    super(code);
+  }
+}
+
+function stringifyCell(value: ExcelJS.CellValue, dateColumn: boolean, date1904 = false): string {
+  if (value == null) return "";
+  if (value instanceof Date) return dateColumn ? value.toISOString().slice(0, 10) : value.toISOString();
+  if (typeof value === "number") {
+    if (dateColumn) {
+      if (Number.isInteger(value) && value >= 1000 && value <= 9999) return String(value);
+      const origin = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+      const date = new Date(origin + value * 86_400_000);
+      if (Number.isNaN(date.getTime())) throw new BulkUpdateError(400, "INVALID_DATE_CELL");
+      return date.toISOString().slice(0, 10);
+    }
+    return String(value);
+  }
+  if (typeof value === "string") return value.trim();
+  // Do not evaluate formulas, hyperlinks, rich text, or any other embedded objects.
+  throw new BulkUpdateError(400, "FORMULA_OR_OBJECT_NOT_ALLOWED");
+}
+
+async function readUpdateSheet(bytes: Buffer, filename: string) {
+  if (bytes.length > BULK_UPDATE_MAX_BYTES) throw new BulkUpdateError(413, "FILE_TOO_LARGE");
+  if (!filename.toLowerCase().endsWith(".xlsx")) throw new BulkUpdateError(400, "XLSX_REQUIRED");
+  const workbook = new ExcelJS.Workbook();
+  try {
+    await workbook.xlsx.read(Readable.from([bytes]));
+  } catch {
+    throw new BulkUpdateError(400, "INVALID_XLSX");
+  }
+  const sheet = workbook.getWorksheet("Update Stakeholder");
+  if (!sheet) throw new BulkUpdateError(400, "WRONG_TEMPLATE");
+  if (sheet.columnCount > bulkUpdateHeaders.length ||
+      sheet.rowCount > BULK_UPDATE_MAX_ROWS + 1) {
+    throw new BulkUpdateError(413, "TOO_MANY_ROWS_OR_COLUMNS");
+  }
+  const header = sheet.getRow(1);
+  const headers = Array.from({ length: header.cellCount }, (_, i) =>
+    stringifyCell(header.getCell(i + 1).value, false).replace(/^\uFEFF/, "").toLowerCase());
+  if (new Set(headers).size !== headers.length ||
+      headers.some(h => !(bulkUpdateHeaders as readonly string[]).includes(h)) ||
+      !["stakeholder_id", "code", "version"].every(h => headers.includes(h))) {
+    throw new BulkUpdateError(400, "INVALID_HEADERS");
+  }
+  const rows: Array<{ row: number; values: Record<string, string> }> = [];
+  for (let i = 2; i <= sheet.rowCount; i++) {
+    const source = sheet.getRow(i);
+    if (source.cellCount > headers.length) throw new BulkUpdateError(400, "UNEXPECTED_CELL");
+    const values: Record<string, string> = {};
+    headers.forEach((header, index) => {
+      values[header] = stringifyCell(source.getCell(index + 1).value,
+        header === "submitted_at" || header === "implemented_at",
+        workbook.properties.date1904);
+    });
+    if (Object.values(values).every(v => !v)) continue;
+    rows.push({ row: i, values });
+  }
+  if (!rows.length) throw new BulkUpdateError(400, "EMPTY_FILE");
+  return rows;
+}
+
+type Profile = Awaited<ReturnType<typeof listProfiles>>[number];
+
+function dateText(value: Date | null, precision: string | null) {
+  const parsed = precision === "year" || precision === "day" ? precision as StakeholderDatePrecision : null;
+  return stakeholderDateInput(value?.toISOString() ?? null, parsed);
+}
+
+function exportValues(row: Profile): Record<Editable, string> {
+  return {
+    name: row.name,
+    legal_name: row.legalName ?? "",
+    sector_code: row.sector?.code ?? "",
+    stakeholder_type: row.stakeholderType ?? "",
+    ownership_type: row.ownershipOption?.code ?? "",
+    industry_subsector: row.subsectorOption?.code ?? "",
+    parent_stakeholder_code: row.parentStakeholder?.code ?? "",
+    pic_name: row.picName ?? "",
+    status: row.status,
+    submitted_at: dateText(row.submittedAt, row.submittedAtPrecision),
+    implemented_at: dateText(row.implementedAt, row.implementedAtPrecision),
+    notes: row.notes ?? "",
+    pembina_sektor: row.sectorSupervisorCode ?? "",
+    primary_contact: row.primaryContact ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    website: row.website ?? "",
+  };
+}
+
+function listProfiles() {
+  return prisma.stakeholder.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ code: "asc" }, { id: "asc" }],
+    take: BULK_UPDATE_MAX_ROWS,
+    select: {
+      id: true, code: true, version: true, name: true, legalName: true,
+      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      picName: true, submittedAt: true, submittedAtPrecision: true,
+      implementedAt: true, implementedAtPrecision: true, notes: true,
+      primaryContact: true, email: true, phone: true, website: true,
+      sector: { select: { id: true, code: true } },
+      ownershipOption: { select: { code: true } },
+      subsectorOption: { select: { code: true } },
+      parentStakeholder: { select: { code: true } },
+    },
+  });
+}
+
+/** Download one bounded batch; all data is already registered, never demo/fake. */
+export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buffer> {
+  const records = await prisma.stakeholder.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ code: "asc" }, { id: "asc" }],
+    skip: (page - 1) * BULK_UPDATE_MAX_ROWS,
+    take: BULK_UPDATE_MAX_ROWS,
+    select: {
+      id: true, code: true, version: true, name: true, legalName: true,
+      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      picName: true, submittedAt: true, submittedAtPrecision: true,
+      implementedAt: true, implementedAtPrecision: true, notes: true,
+      primaryContact: true, email: true, phone: true, website: true,
+      sector: { select: { id: true, code: true } },
+      ownershipOption: { select: { code: true } },
+      subsectorOption: { select: { code: true } },
+      parentStakeholder: { select: { code: true } },
+    },
+  });
+  if (!records.length) throw new BulkUpdateError(400, "EMPTY_EXPORT_PAGE");
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "JUSTCTIS HUB";
+  const sheet = workbook.addWorksheet("Update Stakeholder");
+  sheet.addRow([...bulkUpdateHeaders]);
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.autoFilter = { from: "A1", to: "T1" };
+  sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF283257" } };
+  sheet.columns.forEach((column, index) => {
+    column.width = index === 0 ? 31 : index === 4 || index === 14 ? 30 : 19;
+    column.numFmt = "@";
+  });
+  for (const record of records) {
+    const values = exportValues(record);
+    const row = sheet.addRow([record.id, record.code, record.version,
+      ...bulkUpdateHeaders.slice(3).map(key => values[key as Editable])]);
+    row.getCell(3).numFmt = "0";
+    row.getCell(16).dataValidation = {
+      type: "list", allowBlank: true, formulae: ['"D34,D41,D42,D43,D44"'],
+    };
+  }
+  const instruction = workbook.addWorksheet("Petunjuk");
+  instruction.addRow(["UPDATE STAKEHOLDER SAJA — TIDAK MEMBUAT RECORD BARU"]);
+  instruction.addRow(["1. Edit sel pada sheet 'Update Stakeholder'. Jangan ubah stakeholder_id, code, version."]);
+  instruction.addRow(["2. Kolom yang dibiarkan kosong TIDAK menghapus nilai lama."]);
+  instruction.addRow(["3. Gunakan __CLEAR__ pada kolom opsional untuk menghapus isian."]);
+  instruction.addRow(["4. Pembina Sektor isi D34, D41, D42, D43, atau D44."]);
+  instruction.addRow(["5. Tahun gunakan YYYY atau tanggal lengkap YYYY-MM-DD."]);
+  instruction.addRow(["6. Unggah → Pratinjau → Konfirmasi update; cek konflik versi."]);
+  instruction.addRow(["7. Jika data sudah berubah sejak diekspor, unduh file baru."]);
+  instruction.addRow([]);
+  for (const choice of sectorSupervisorOptions) {
+    instruction.addRow([choice.code, choice.name]);
+  }
+  instruction.getColumn(1).width = 72;
+  instruction.getColumn(2).width = 100;
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+const nullableFields = new Set<Editable>([
+  "legal_name", "ownership_type", "industry_subsector", "parent_stakeholder_code",
+  "pic_name", "submitted_at", "implemented_at", "notes", "pembina_sektor",
+  "primary_contact", "email", "phone", "website",
+]);
+
+export async function prepareStakeholderBulkUpdate(
+  bytes: Buffer, filename: string,
+): Promise<PreparedBulkUpdate> {
+  const rows = await readUpdateSheet(bytes, filename);
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const ids = rows.map(row => row.values.stakeholder_id);
+  const records = await prisma.stakeholder.findMany({
+    where: { id: { in: ids }, archivedAt: null },
+    select: {
+      id: true, code: true, version: true, name: true, legalName: true,
+      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      picName: true, submittedAt: true, submittedAtPrecision: true,
+      implementedAt: true, implementedAtPrecision: true, notes: true,
+      primaryContact: true, email: true, phone: true, website: true,
+      sector: { select: { id: true, code: true } },
+      ownershipOption: { select: { code: true } },
+      subsectorOption: { select: { code: true } },
+      parentStakeholder: { select: { code: true } },
+    },
+  });
+  const byId = new Map(records.map(record => [record.id, record]));
+  const sectorCodes = [...new Set(rows.map(row => row.values.sector_code)
+    .filter(code => !!code && code !== BULK_UPDATE_CLEAR))];
+  const parentCodes = [...new Set(rows.map(row => row.values.parent_stakeholder_code)
+    .filter(code => !!code && code !== BULK_UPDATE_CLEAR))];
+  const [sectors, parents] = await Promise.all([
+    prisma.sector.findMany({ where: { isActive: true, code: { in: sectorCodes } }, select: { id: true, code: true } }),
+    prisma.stakeholder.findMany({
+      where: { archivedAt: null, code: { in: parentCodes } },
+      select: { id: true, code: true },
+    }),
+  ]);
+  const sectorByCode = new Map(sectors.map(item => [item.code, item.id]));
+  const parentByCode = new Map(parents.map(item => [item.code, item.id]));
+  const seen = new Set<string>();
+  const results: BulkUpdateRow[] = [];
+  const updates: PreparedRow[] = [];
+  for (const source of rows) {
+    const values = source.values;
+    const id = values.stakeholder_id ?? "";
+    const code = values.code ?? "";
+    const profile = byId.get(id);
+    const errors: string[] = [];
+    const changes: BulkUpdateRow["changes"] = [];
+    if (seen.has(id)) errors.push("ID_DUPLICATE");
+    seen.add(id);
+    if (!profile || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) errors.push("ID_NOT_FOUND");
+    if (profile && code !== profile.code) errors.push("CODE_MISMATCH");
+    const version = Number(values.version);
+    if (!Number.isSafeInteger(version) || version < 1 ||
+        (profile && version !== profile.version)) errors.push("VERSION_CONFLICT");
+    const original = profile ? exportValues(profile) : null;
+    const mutation: Record<string, string | null> = {};
+    if (original) {
+      for (const field of bulkUpdateHeaders.slice(3) as readonly Editable[]) {
+        if (!(field in values)) continue;
+        const proposed = values[field];
+        if (!proposed) continue; // blank means leave unchanged, never erase.
+        if (proposed === BULK_UPDATE_CLEAR && !nullableFields.has(field)) {
+          errors.push("CANNOT_CLEAR_" + field);
+          continue;
+        }
+        const next = proposed === BULK_UPDATE_CLEAR ? "" : proposed;
+        if (next === original[field]) continue;
+        changes.push({ field, from: original[field], to: next });
+        if (field === "sector_code") {
+          const found = sectorByCode.get(next);
+          if (!found) errors.push("INVALID_SECTOR");
+          else mutation.sector_id = found;
+        } else if (field === "parent_stakeholder_code") {
+          const found = next ? parentByCode.get(next) : null;
+          if (next && !found) errors.push("INVALID_PARENT");
+          else mutation.parent_stakeholder_id = found ?? null;
+        } else {
+          mutation[field] = next === "" && nullableFields.has(field) ? null : next;
+        }
+      }
+    }
+    let parsed: StakeholderMutationInput | null = null;
+    if (!errors.length && changes.length) {
+      try {
+        parsed = parseStakeholderMutation(mutation, true);
+      } catch {
+        errors.push("INVALID_FIELD_OR_DATE");
+      }
+    }
+    results.push({
+      row: source.row,
+      code,
+      name: profile?.name ?? "",
+      status: errors.length ? "invalid" : changes.length ? "changed" : "unchanged",
+      changes,
+      errors,
+    });
+    if (parsed && profile && !errors.length) updates.push({ id: profile.id, version, input: parsed });
+  }
+  const preview = {
+    rows: results,
+    changed: results.filter(row => row.status === "changed").length,
+    unchanged: results.filter(row => row.status === "unchanged").length,
+    invalid: results.filter(row => row.status === "invalid").length,
+    file_hash: digest,
+  };
+  return { preview, updates };
+}
+
+/** All-or-nothing. No new stakeholder, no delete, and version check on each write. */
+export async function applyStakeholderBulkUpdate(
+  prepared: PreparedBulkUpdate,
+  actorId: string,
+): Promise<number> {
+  if (prepared.preview.invalid) throw new BulkUpdateError(422, "INVALID_ROWS");
+  if (!prepared.updates.length) return 0;
+  try {
+    await prisma.$transaction(async transaction => {
+      for (const row of prepared.updates) {
+        const updated = await updateStakeholder(
+          row.id, row.input, actorId, undefined, transaction,
+          { expectedVersion: row.version },
+        );
+        if (!updated) throw new BulkUpdateError(409, "STAKEHOLDER_NOT_FOUND");
+      }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      maxWait: 5_000, timeout: 120_000 });
+  } catch (error) {
+    if (error instanceof BulkUpdateError) throw error;
+    throw error;
+  }
+  return prepared.updates.length;
+}
