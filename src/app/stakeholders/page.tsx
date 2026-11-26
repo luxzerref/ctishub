@@ -35,7 +35,7 @@ export default async function StakeholdersPage({
         canCreate={createAuthorization.ok}
         canImport={importAuthorization.ok}
         canBulkUpdate={importAuthorization.ok && updateAuthorization.ok &&
-          (!importAuthorization.ok || !updateAuthorization.ok || importAuthorization.actor.id === updateAuthorization.actor.id)}
+          importAuthorization.actor.id === updateAuthorization.actor.id}
         canRestore={restoreAuthorization.ok}
         initialSectorId={initialSectorId}
         initialStatus={initialStatus}
