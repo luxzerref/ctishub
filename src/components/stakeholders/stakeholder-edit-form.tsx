@@ -10,6 +10,12 @@ import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-
 import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { stakeholderDateInput } from "@/modules/stakeholders/year";
+import {
+  MAX_STAKEHOLDER_LOGO_SOURCE_BYTES,
+  normalizeStakeholderLogo,
+  stakeholderLogoSourceAllowed,
+  StakeholderLogoConversionError,
+} from "@/modules/stakeholders/logo-client";
 
 const statusLabels: Record<string, string> = {
   active: "Aktif",
@@ -83,23 +89,28 @@ export function StakeholderEditForm({
   async function changeLogo(method: "PUT" | "DELETE") {
     setLogoError("");
     setLogoMessage("");
-    if (method === "PUT" && (!logoFile || logoFile.type !== "image/png" || logoFile.size > 512 * 1024)) {
-      setLogoError("Pilih logo PNG maksimal 512 KB.");
+    if (method === "PUT" && (!logoFile || !stakeholderLogoSourceAllowed(logoFile))) {
+      setLogoError("Pilih logo PNG, JPG/JPEG, atau WebP maksimal 5 MB.");
       return;
     }
     setLogoSaving(true);
     try {
+      // The QA API continues to require PNG. Browsers normalize other formats
+      // and reduce image dimensions before calling that existing endpoint.
+      const uploadBytes = method === "PUT" && logoFile
+        ? await normalizeStakeholderLogo(logoFile)
+        : null;
       const response = await fetch(`/api/v1/stakeholders/${encodeURIComponent(stakeholder.id)}/logo`, {
         method,
-        ...(method === "PUT" && logoFile
-          ? { headers: { "Content-Type": "image/png" }, body: logoFile }
+        ...(uploadBytes
+          ? { headers: { "Content-Type": "image/png" }, body: uploadBytes }
           : {}),
       });
       if (!response.ok) {
         setLogoError(response.status === 403
           ? "Akun tidak diizinkan mengganti logo instansi."
           : response.status === 413 || response.status === 415
-            ? "Logo tidak valid. Gunakan PNG maksimal 512 KB dan 1024 px."
+            ? "Logo tidak valid. Pilih PNG, JPG/JPEG, atau WebP maksimal 5 MB; gambar akan diperkecil otomatis."
             : "Logo belum berhasil disimpan. Coba kembali.");
         return;
       }
@@ -113,8 +124,10 @@ export function StakeholderEditForm({
       setLogoFile(null);
       setLogoMessage(method === "DELETE" ? "Logo dikembalikan ke gambar default." : "Logo instansi berhasil diperbarui.");
       onLogoChanged(logoUrl ?? null);
-    } catch {
-      setLogoError("Layanan tidak dapat dijangkau. Coba kembali.");
+    } catch (caught) {
+      setLogoError(caught instanceof StakeholderLogoConversionError
+        ? caught.message
+        : "Layanan tidak dapat dijangkau. Coba kembali.");
     } finally {
       setLogoSaving(false);
     }
@@ -180,20 +193,32 @@ export function StakeholderEditForm({
             <StakeholderAvatar large name={stakeholder.name} logoUrl={stakeholder.logo_url} />
             <div>
               <strong>{stakeholder.logo_url ? "Logo saat ini" : "Gambar default instansi"}</strong>
-              <p>Unggah PNG maksimal 512 KB, dimensi maksimal 1024 × 1024 px.</p>
+              <p>Unggah PNG, JPG/JPEG, atau WebP (maksimal 5 MB). Logo otomatis diubah menjadi PNG dan diperkecil hingga maksimal 1024 × 1024 px / 512 KB.</p>
               <small>Logo disimpan terpisah dari profil dan setiap perubahan dicatat di Audit Log.</small>
             </div>
           </div>
           <label className="field">
             Pilih gambar logo
             <input
-              accept="image/png"
-              aria-label="Pilih logo instansi PNG"
+              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+              aria-label="Pilih logo instansi PNG JPG JPEG atau WebP"
               disabled={logoSaving}
-              onChange={(event) => setLogoFile(event.currentTarget.files?.[0] ?? null)}
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0] ?? null;
+                setLogoFile(chosen);
+                setLogoError(chosen && !stakeholderLogoSourceAllowed(chosen)
+                  ? `Format/ukuran tidak didukung. Maksimal ${Math.round(MAX_STAKEHOLDER_LOGO_SOURCE_BYTES / (1024 * 1024))} MB, PNG/JPG/JPEG/WebP.`
+                  : "");
+                setLogoMessage("");
+              }}
               type="file"
             />
           </label>
+          {logoFile ? (
+            <p className="stakeholder-logo-selection" role="status">
+              File dipilih: {logoFile.name}. Klik Unggah logo untuk memproses dan menyimpan.
+            </p>
+          ) : null}
           <div className="stakeholder-logo-editor-actions">
             <button className="action-button secondary" disabled={!logoFile || logoSaving || saving}
               onClick={() => void changeLogo("PUT")} type="button">
