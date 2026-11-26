@@ -13,8 +13,8 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
     const expansion = source("prisma/migrations/20261127053000_stakeholder_supervisor_internal_uker/migration.sql");
     expect(expansion).toContain("'D34','D41','D42','D43','D44','INT'");
     expect(expansion).toContain('DROP CONSTRAINT "stakeholders_sector_supervisor_code_check"');
-    expect(expansion).not.toMatch(/\\bUPDATE\\s+"stakeholders"/i);
-    expect(expansion).not.toMatch(/\\bDELETE\\s+FROM\\s+"stakeholders"/i);
+    expect(expansion).not.toMatch(/\bUPDATE\s+"stakeholders"/i);
+    expect(expansion).not.toMatch(/\bDELETE\s+FROM\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bUPDATE\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bDELETE\s+FROM\s+"stakeholders"/i);
   });
