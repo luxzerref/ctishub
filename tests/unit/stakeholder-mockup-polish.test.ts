@@ -8,9 +8,11 @@ const css = readFileSync(resolve("src/app/globals.css"), "utf8");
 
 describe("Stakeholder directory polish without fabricated data", () => {
   it("keeps actions permission-gated with familiar icons", () => {
-    expect(list).toContain("{canCreate || canImport ? (");
+    expect(list).toContain("{canCreate || canImport || canBulkUpdate ? (");
     expect(list).toContain("{canCreate ? (");
     expect(list).toContain("{canImport ? (");
+    expect(list).toContain("{canBulkUpdate ? (");
+    expect(list).toContain("{bulkOpen && canBulkUpdate ? (");
     expect(list).toContain('<Icon name={createOpen ? "arrow-left" : "plus"} />');
     expect(list).toContain('<Icon name={importOpen ? "arrow-left" : "upload"} />');
     expect(icons).toContain('plus: "M12 5v14M5 12h14"');
