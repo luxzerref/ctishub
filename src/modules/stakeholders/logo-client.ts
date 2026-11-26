@@ -1,7 +1,7 @@
 /**
  * Browser-only image normalization for stakeholder logos.
  *
- * Editors can select PNG, JPEG or WebP. The server still accepts only verified
+ * Editors can select PNG, JPEG/JFIF or WebP. The server still accepts only verified
  * PNG bytes, so no new image parser, external URL or migration is required.
  * Draw/re-encode to strip metadata and resize large originals before upload.
  */
@@ -11,7 +11,7 @@ export const MAX_STAKEHOLDER_LOGO_OUTPUT_DIMENSION = 1024;
 const MAX_SOURCE_DIMENSION = 8192;
 
 const allowedMimeTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
-const allowedExtensions = /\.(?:png|jpe?g|webp)$/i;
+const allowedExtensions = /\.(?:png|jpe?g|jfif|webp)$/i;
 
 export function stakeholderLogoSourceAllowed(
   file: Pick<File, "name" | "type" | "size">,
@@ -23,7 +23,13 @@ export function stakeholderLogoSourceAllowed(
   // Never allow active-image extensions such as .svg, even if MIME is spoofed.
   const extension = /\.[A-Za-z0-9]+$/.exec(file.name)?.[0] ?? "";
   if (extension && !allowedExtensions.test(extension)) return false;
-  return allowedMimeTypes.has(type) || (!type && allowedExtensions.test(file.name));
+  // Windows often marks .jfif as image/jpeg, image/pjpeg, image/jfif,
+  // or application/octet-stream. Byte signature and decoding still govern
+  // whether the browser can convert it to the server's required PNG format.
+  const isJfif = /\.jfif$/i.test(file.name);
+  return allowedMimeTypes.has(type) ||
+    (isJfif && ["image/pjpeg", "image/jfif", "application/octet-stream"].includes(type)) ||
+    (!type && allowedExtensions.test(file.name));
 }
 
 export function detectStakeholderLogoMime(signature: Uint8Array): string | null {
@@ -73,14 +79,14 @@ function encodePng(canvas: HTMLCanvasElement): Promise<Blob> {
 export async function normalizeStakeholderLogo(file: File): Promise<Blob> {
   if (!stakeholderLogoSourceAllowed(file)) {
     throw new StakeholderLogoConversionError(
-      "Pilih PNG, JPG/JPEG, atau WebP berukuran maksimal 5 MB.",
+      "Pilih PNG, JPG/JPEG, JFIF, atau WebP berukuran maksimal 5 MB.",
     );
   }
   const signature = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const detectedType = detectStakeholderLogoMime(signature);
   if (!detectedType) {
     throw new StakeholderLogoConversionError(
-      "Isi file bukan gambar PNG, JPG/JPEG, atau WebP yang valid.",
+      "Isi file bukan gambar PNG, JPG/JPEG, JFIF, atau WebP yang valid.",
     );
   }
   // The file extension and browser MIME are convenience hints; the signature
@@ -91,7 +97,7 @@ export async function normalizeStakeholderLogo(file: File): Promise<Blob> {
       const loaded = new Image();
       loaded.onload = () => resolve(loaded);
       loaded.onerror = () => reject(new StakeholderLogoConversionError(
-        "Gambar tidak dapat dibaca. Pilih file PNG, JPG/JPEG, atau WebP yang valid.",
+        "Gambar tidak dapat dibaca. Pilih file PNG, JPG/JPEG, JFIF, atau WebP yang valid.",
       ));
       loaded.src = objectUrl;
     });
