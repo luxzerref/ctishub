@@ -151,6 +151,7 @@ export function StakeholderEditForm({
       ownership_type: String(form.get("ownership_type") ?? "") || null,
       industry_subsector: String(form.get("industry_subsector") ?? "") || null,
       pembina_sektor: String(form.get("pembina_sektor") ?? "") || null,
+      labeling_ctis: String(form.get("labeling_ctis") ?? "") || null,
       parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
@@ -270,6 +271,7 @@ export function StakeholderEditForm({
           initialOwnership={stakeholder.ownership_type}
           initialSubsector={stakeholder.industry_subsector}
           initialSupervisor={stakeholder.pembina_sektor}
+          initialLabel={stakeholder.labeling_ctis}
           initialParent={stakeholder.parent_stakeholder}
           stakeholderId={stakeholder.id} />
         <label className="field">PIC<input defaultValue={stakeholder.pic_name ?? ""} maxLength={160} name="pic_name" /></label>
