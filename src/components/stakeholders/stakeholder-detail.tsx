@@ -13,6 +13,7 @@ import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
 import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelName } from "@/modules/stakeholders/ctis-labeling";
 import {
   stakeholderExactDate, stakeholderDatePrecisionUnknown, stakeholderYearDisplay,
   type StakeholderDatePrecision,
@@ -335,6 +336,7 @@ export function StakeholderDetail({
               <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
               <div><dt>Pembina Sektor</dt><dd>{sectorSupervisorLabel(stakeholder.pembina_sektor)}</dd></div>
+              <div><dt>Labeling CTIS</dt><dd>{ctisLabelName(stakeholder.labeling_ctis)}</dd></div>
               <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
               <div><dt>Kepemilikan</dt><dd>{stakeholder.ownership_label ?? "Belum diisi"}</dd></div>
               <div><dt>Subsektor</dt><dd>{stakeholder.industry_subsector_label ?? "Belum diisi"}</dd></div>
