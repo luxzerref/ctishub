@@ -26,6 +26,32 @@ describe("stakeholder mutation validation", () => {
     });
   });
 
+  it("accepts year-only stakeholder dates and compares chronology by year", () => {
+    expect(parseStakeholderMutation({
+      code: "ORG-ALPHA", name: "Example", status: "active",
+      submitted_at: "2023", implemented_at: "2023",
+    })).toMatchObject({
+      submittedAt: new Date("2023-01-01T00:00:00.000Z"),
+      implementedAt: new Date("2023-01-01T00:00:00.000Z"),
+    });
+    expect(parseStakeholderMutation({
+      submitted_at: "2023-09-27", implemented_at: "2023",
+    }, true)).toMatchObject({
+      submittedAt: new Date("2023-09-27T00:00:00.000Z"),
+      implementedAt: new Date("2023-01-01T00:00:00.000Z"),
+    });
+    expect(() => parseStakeholderMutation({
+      submitted_at: "2025", implemented_at: "2024",
+    }, true)).toThrowError(expect.objectContaining({ code: "INVALID_DATE_ORDER" }));
+  });
+
+  it("rejects invalid year strings and preserves validation of legacy dates", () => {
+    for (const invalid of ["23", "2023-1-1", "abcd", "0999", "202a"]) {
+      expect(() => parseStakeholderMutation({ submitted_at: invalid }, true))
+        .toThrowError(expect.objectContaining({ code: "INVALID_FIELD" }));
+    }
+  });
+
   it("allows nullable fields to be explicitly cleared in a partial update", () => {
     expect(parseStakeholderMutation({ sector_id: null, notes: null }, true)).toEqual({
       sectorId: null,
