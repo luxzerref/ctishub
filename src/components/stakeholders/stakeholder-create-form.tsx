@@ -47,6 +47,8 @@ export function StakeholderCreateForm({
       parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
+      submitted_at: String(form.get("submitted_at") ?? "") || null,
+      implemented_at: String(form.get("implemented_at") ?? "") || null,
     };
 
     try {
@@ -118,6 +120,17 @@ export function StakeholderCreateForm({
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="field">
+          Tahun Pengajuan
+          <input name="submitted_at" type="number" inputMode="numeric"
+            min={1000} max={9999} step={1} placeholder="Contoh: 2023" />
+        </label>
+        <label className="field">
+          Tahun Mulai Implementasi
+          <input name="implemented_at" type="number" inputMode="numeric"
+            min={1000} max={9999} step={1} placeholder="Contoh: 2024" />
+        </label>
+        <p className="stakeholder-readonly-note">Isi tahun saja (YYYY). Kedua kolom opsional; tahun implementasi tidak boleh lebih awal dari tahun pengajuan.</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
           <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
