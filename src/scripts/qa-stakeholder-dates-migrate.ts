@@ -36,15 +36,15 @@ async function main(): Promise<void> {
   const client = new PrismaClient({ datasources: { db: { url: raw } } });
   await client.$connect();
   try {
-    const [identity] = await client.$queryRaw<Identity[]>\`
+    const [identity] = await client.$queryRaw<Identity[]>`
       SELECT current_database() AS database, current_user AS username
-    \`;
+    `;
     if (identity?.database !== expectedDatabase || identity.username !== expectedUser) {
       throw new Error("STOP: Connected database is not the isolated QA instance.");
     }
-    const rows = await client.$queryRaw<MigrationRow[]>\`
+    const rows = await client.$queryRaw<MigrationRow[]>`
       SELECT migration_name, finished_at, rolled_back_at FROM "_prisma_migrations"
-    \`;
+    `;
     if (rows.some(row => !row.finished_at && !row.rolled_back_at)) {
       throw new Error("STOP: Pending failed migration. Review Prisma migration history first.");
     }
