@@ -20,7 +20,26 @@ export function stakeholderLogoSourceAllowed(
   const type = file.type.trim().toLowerCase();
   // File.type may be empty on some devices; the browser image decoder
   // still needs to successfully decode the bytes before any upload occurs.
+  // Never allow active-image extensions such as .svg, even if MIME is spoofed.
+  const extension = /\.[A-Za-z0-9]+$/.exec(file.name)?.[0] ?? "";
+  if (extension && !allowedExtensions.test(extension)) return false;
   return allowedMimeTypes.has(type) || (!type && allowedExtensions.test(file.name));
+}
+
+export function detectStakeholderLogoMime(signature: Uint8Array): string | null {
+  if (signature.length >= 8 &&
+      [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => signature[index] === value)) {
+    return "image/png";
+  }
+  if (signature.length >= 3 && signature[0] === 255 && signature[1] === 216 && signature[2] === 255) {
+    return "image/jpeg";
+  }
+  if (signature.length >= 12 &&
+      String.fromCharCode(...signature.subarray(0, 4)) === "RIFF" &&
+      String.fromCharCode(...signature.subarray(8, 12)) === "WEBP") {
+    return "image/webp";
+  }
+  return null;
 }
 
 export class StakeholderLogoConversionError extends Error {
@@ -57,6 +76,15 @@ export async function normalizeStakeholderLogo(file: File): Promise<Blob> {
       "Pilih PNG, JPG/JPEG, atau WebP berukuran maksimal 5 MB.",
     );
   }
+  const signature = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const detectedType = detectStakeholderLogoMime(signature);
+  if (!detectedType) {
+    throw new StakeholderLogoConversionError(
+      "Isi file bukan gambar PNG, JPG/JPEG, atau WebP yang valid.",
+    );
+  }
+  // The file extension and browser MIME are convenience hints; the signature
+  // is the format gate. The PNG-only server validates the final raster output.
   const objectUrl = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
