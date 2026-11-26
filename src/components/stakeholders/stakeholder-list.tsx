@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
+import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { useCallback, useEffect, useState } from "react";
@@ -46,8 +47,8 @@ const selectableColumns = [
   { id: "subsector", label: "Subsektor" },
   { id: "pic", label: "PIC" },
   { id: "whitelist", label: "Aset Whitelist" },
-  { id: "submitted", label: "Pengajuan" },
-  { id: "implemented", label: "Mulai implementasi" },
+  { id: "submitted", label: "Tahun pengajuan" },
+  { id: "implemented", label: "Tahun mulai implementasi" },
   { id: "status", label: "Status" },
 ] as const;
 type SelectableColumn = (typeof selectableColumns)[number]["id"];
@@ -68,12 +69,6 @@ const ndaLabels: Record<NdaStatusFilter, string> = {
   missing: "Belum ada",
   pending: "Proses",
 };
-
-function formatDate(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(value))
-    : "—";
-}
 
 export function StakeholderList({
   canCreate = false,
@@ -513,7 +508,7 @@ export function StakeholderList({
                       <button className="table-sort" onClick={() => setSortField("created_at")} type="button">Pengajuan</button>
                     </th>
                   ) : null}
-                  {visibleColumns.has("implemented") ? <th scope="col">Mulai implementasi</th> : null}
+                  {visibleColumns.has("implemented") ? <th scope="col">Tahun mulai implementasi</th> : null}
                   {visibleColumns.has("status") ? (
                     <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
                       <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
@@ -540,8 +535,8 @@ export function StakeholderList({
                     {visibleColumns.has("subsector") ? <td>{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
                     {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
-                    {visibleColumns.has("submitted") ? <td>{formatDate(stakeholder.submitted_at)}</td> : null}
-                    {visibleColumns.has("implemented") ? <td>{formatDate(stakeholder.implemented_at)}</td> : null}
+                    {visibleColumns.has("submitted") ? <td>{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
+                    {visibleColumns.has("implemented") ? <td>{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
                     {visibleColumns.has("status") ? <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
                     <td>
                       <div className="stakeholder-row-actions">
