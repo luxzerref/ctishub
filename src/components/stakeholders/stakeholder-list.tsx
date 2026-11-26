@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/icon";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelName } from "@/modules/stakeholders/ctis-labeling";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { useCallback, useEffect, useState } from "react";
@@ -49,6 +50,7 @@ const selectableColumns = [
   { id: "ownership", label: "Kepemilikan" },
   { id: "subsector", label: "Subsektor" },
   { id: "supervisor", label: "Pembina Sektor" },
+  { id: "ctis_label", label: "Labeling CTIS" },
   { id: "pic", label: "PIC" },
   { id: "whitelist", label: "Aset Whitelist" },
   { id: "submitted", label: "Tahun pengajuan" },
@@ -545,6 +547,7 @@ export function StakeholderList({
                   {visibleColumns.has("ownership") ? <th scope="col">Kepemilikan</th> : null}
                   {visibleColumns.has("subsector") ? <th scope="col">Subsektor</th> : null}
                   {visibleColumns.has("supervisor") ? <th scope="col">Pembina Sektor</th> : null}
+                  {visibleColumns.has("ctis_label") ? <th scope="col">Labeling CTIS</th> : null}
                   {visibleColumns.has("pic") ? <th scope="col">PIC</th> : null}
                   {visibleColumns.has("whitelist") ? <th scope="col">Aset Whitelist</th> : null}
                   {visibleColumns.has("submitted") ? <th scope="col">Tahun pengajuan</th> : null}
@@ -574,6 +577,7 @@ export function StakeholderList({
                     {visibleColumns.has("ownership") ? <td>{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
                     {visibleColumns.has("subsector") ? <td>{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
                     {visibleColumns.has("supervisor") ? <td>{sectorSupervisorLabel(stakeholder.pembina_sektor)}</td> : null}
+                    {visibleColumns.has("ctis_label") ? <td>{ctisLabelName(stakeholder.labeling_ctis)}</td> : null}
                     {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
                     {visibleColumns.has("submitted") ? <td>{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
