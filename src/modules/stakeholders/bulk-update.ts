@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseStakeholderMutation, updateStakeholder, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelAllowedForSupervisor, ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 import { stakeholderDateInput, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
 import {
@@ -108,6 +109,7 @@ function exportValues(row: Profile): Record<Editable, string> {
     email: row.email ?? "",
     phone: row.phone ?? "",
     website: row.website ?? "",
+    labeling_ctis: row.ctisLabelCode ?? "",
   };
 }
 
@@ -118,7 +120,7 @@ function listProfiles() {
     take: BULK_UPDATE_MAX_ROWS,
     select: {
       id: true, code: true, version: true, name: true, legalName: true,
-      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      stakeholderType: true, sectorSupervisorCode: true, ctisLabelCode: true, status: true,
       picName: true, submittedAt: true, submittedAtPrecision: true,
       implementedAt: true, implementedAtPrecision: true, notes: true,
       primaryContact: true, email: true, phone: true, website: true,
@@ -139,7 +141,7 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
     take: BULK_UPDATE_MAX_ROWS,
     select: {
       id: true, code: true, version: true, name: true, legalName: true,
-      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      stakeholderType: true, sectorSupervisorCode: true, ctisLabelCode: true, status: true,
       picName: true, submittedAt: true, submittedAtPrecision: true,
       implementedAt: true, implementedAtPrecision: true, notes: true,
       primaryContact: true, email: true, phone: true, website: true,
@@ -155,7 +157,7 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   const sheet = workbook.addWorksheet("Update Stakeholder");
   sheet.addRow([...bulkUpdateHeaders]);
   sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = { from: "A1", to: "T1" };
+  sheet.autoFilter = { from: "A1", to: "U1" };
   sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
   sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF283257" } };
   sheet.columns.forEach((column, index) => {
@@ -171,6 +173,12 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
       type: "list", allowBlank: true,
       formulae: [`"${sectorSupervisorOptions.map(option => option.code).join(",")}"`],
     };
+    // Excel lists all codes; the server validates the parent-label match at
+    // preview time, including files edited by programs that ignore dropdowns.
+    row.getCell(21).dataValidation = {
+      type: "list", allowBlank: true,
+      formulae: [`"${ctisLabelOptions.map(option => option.code).join(",")}"`],
+    };
   }
   const instruction = workbook.addWorksheet("Petunjuk");
   instruction.addRow(["UPDATE STAKEHOLDER SAJA — TIDAK MEMBUAT RECORD BARU"]);
@@ -181,9 +189,18 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow(["5. Tahun gunakan YYYY atau tanggal lengkap YYYY-MM-DD."]);
   instruction.addRow(["6. Unggah → Pratinjau → Konfirmasi update; cek konflik versi."]);
   instruction.addRow(["7. Jika data sudah berubah sejak diekspor, unduh file baru."]);
+  instruction.addRow(["8. Labeling CTIS turunan Pembina Sektor. Pilih kode label di kolom labeling_ctis."]);
+  instruction.addRow(["9. Label INTERNASIONAL atau LAINNYA hanya jika Pembina Sektor kosong."]);
+  instruction.addRow(["10. Mengganti Pembina wajib menyesuaikan Labeling CTIS; gunakan __CLEAR__ jika perlu."]);
   instruction.addRow([]);
+  instruction.addRow(["PEMBINA", "NAMA PEMBINA"]);
   for (const choice of sectorSupervisorOptions) {
     instruction.addRow([choice.code, choice.name]);
+  }
+  instruction.addRow([]);
+  instruction.addRow(["KODE LABEL", "LABELING CTIS", "PEMBINA"]);
+  for (const label of ctisLabelOptions) {
+    instruction.addRow([label.code, label.name, label.supervisor ?? "(tanpa Pembina)"]);
   }
   instruction.getColumn(1).width = 72;
   instruction.getColumn(2).width = 100;
@@ -193,7 +210,7 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
 const nullableFields = new Set<Editable>([
   "legal_name", "ownership_type", "industry_subsector", "parent_stakeholder_code",
   "pic_name", "submitted_at", "implemented_at", "notes", "pembina_sektor",
-  "primary_contact", "email", "phone", "website",
+  "primary_contact", "email", "phone", "website", "labeling_ctis",
 ]);
 
 export async function prepareStakeholderBulkUpdate(
@@ -206,7 +223,7 @@ export async function prepareStakeholderBulkUpdate(
     where: { id: { in: ids }, archivedAt: null },
     select: {
       id: true, code: true, version: true, name: true, legalName: true,
-      stakeholderType: true, sectorSupervisorCode: true, status: true,
+      stakeholderType: true, sectorSupervisorCode: true, ctisLabelCode: true, status: true,
       picName: true, submittedAt: true, submittedAtPrecision: true,
       implementedAt: true, implementedAtPrecision: true, notes: true,
       primaryContact: true, email: true, phone: true, website: true,
@@ -272,6 +289,17 @@ export async function prepareStakeholderBulkUpdate(
         } else {
           mutation[field] = next === "" && nullableFields.has(field) ? null : next;
         }
+      }
+    }
+    // Validate the effective pair (including unchanged values), not merely
+    // fields that happened to be modified in the spreadsheet.
+    if (!errors.length && original) {
+      const effectiveSupervisor = mutation.pembina_sektor === undefined
+        ? original.pembina_sektor : mutation.pembina_sektor;
+      const effectiveLabel = mutation.labeling_ctis === undefined
+        ? original.labeling_ctis : mutation.labeling_ctis;
+      if (!ctisLabelAllowedForSupervisor(effectiveLabel, effectiveSupervisor)) {
+        errors.push("LABEL_SUPERVISOR_MISMATCH");
       }
     }
     let parsed: StakeholderMutationInput | null = null;
