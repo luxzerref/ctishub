@@ -27,7 +27,7 @@ const record = {
 };
 
 async function workbookWithChange(column: number, value: string | number,
-  profile: typeof record = record) {
+  profile: Record<string, unknown> = record) {
   vi.mocked(prisma.stakeholder.findMany).mockResolvedValueOnce([profile] as never);
   const exported = await exportStakeholdersForBulkUpdate(1);
   const book = new ExcelJS.Workbook();
@@ -38,7 +38,7 @@ async function workbookWithChange(column: number, value: string | number,
   return Buffer.from(await book.xlsx.writeBuffer());
 }
 
-async function prepare(bytes: Buffer, profile: typeof record = record) {
+async function prepare(bytes: Buffer, profile: Record<string, unknown> = record) {
   vi.mocked(prisma.stakeholder.findMany)
     .mockResolvedValueOnce([profile] as never)
     .mockResolvedValueOnce([] as never);
