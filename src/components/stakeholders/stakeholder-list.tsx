@@ -279,7 +279,7 @@ export function StakeholderList({
               onClick={() => setBulkOpen((value) => !value)}
               type="button"
             >
-              <Icon name={bulkOpen ? "arrow-left" : "file-spreadsheet"} />
+              <Icon name={bulkOpen ? "arrow-left" : "file"} />
               {bulkOpen ? "Tutup Update Massal" : "Update Massal XLSX"}
             </button>
           ) : null}
