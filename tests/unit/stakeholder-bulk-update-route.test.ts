@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Route-level unit tests must never open a real Prisma connection.
+// The shared HTTP error helper imports domain-mutations transitively.
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/modules/auth/authorization", () => ({ requireServerPermission: vi.fn() }));
 vi.mock("@/modules/stakeholders/bulk-update", () => ({
   BULK_UPDATE_MAX_BYTES: 2 * 1024 * 1024,
