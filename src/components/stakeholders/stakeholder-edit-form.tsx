@@ -8,6 +8,7 @@ import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
+import { stakeholderYearInput } from "@/modules/stakeholders/year";
 
 const statusLabels: Record<string, string> = {
   active: "Aktif",
@@ -16,10 +17,6 @@ const statusLabels: Record<string, string> = {
   queued: "Antrian",
   interested: "Minat",
 };
-
-function dateInput(value: string | null): string {
-  return value ? value.slice(0, 10) : "";
-}
 
 export function StakeholderEditForm({
   stakeholder,
@@ -127,6 +124,8 @@ export function StakeholderEditForm({
     setSaving(true);
     setError("");
     const form = new FormData(event.currentTarget);
+    const submittedYear = String(form.get("submitted_at") ?? "").trim();
+    const implementedYear = String(form.get("implemented_at") ?? "").trim();
     const payload = {
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
@@ -138,8 +137,12 @@ export function StakeholderEditForm({
       parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
-      submitted_at: String(form.get("submitted_at") ?? "") || null,
-      implemented_at: String(form.get("implemented_at") ?? "") || null,
+      // Do not overwrite an existing full date if its displayed year was not
+      // changed. The database retains historical date precision internally.
+      ...(submittedYear !== stakeholderYearInput(stakeholder.submitted_at)
+        ? { submitted_at: submittedYear || null } : {}),
+      ...(implementedYear !== stakeholderYearInput(stakeholder.implemented_at)
+        ? { implemented_at: implementedYear || null } : {}),
       notes: String(form.get("notes") ?? "") || null,
     };
 
@@ -243,8 +246,14 @@ export function StakeholderEditForm({
             {stakeholderStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
           </select>
         </label>
-        <label className="field">Tanggal pengajuan<input defaultValue={dateInput(stakeholder.submitted_at)} name="submitted_at" type="date" /></label>
-        <label className="field">Mulai implementasi<input defaultValue={dateInput(stakeholder.implemented_at)} name="implemented_at" type="date" /></label>
+        <label className="field">Tahun Pengajuan
+          <input defaultValue={stakeholderYearInput(stakeholder.submitted_at)} name="submitted_at"
+            type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Contoh: 2023" />
+        </label>
+        <label className="field">Tahun Mulai Implementasi
+          <input defaultValue={stakeholderYearInput(stakeholder.implemented_at)} name="implemented_at"
+            type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Contoh: 2024" />
+        </label>
         <label className="field">Keterangan<textarea defaultValue={stakeholder.description ?? ""} maxLength={4000} name="notes" /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
