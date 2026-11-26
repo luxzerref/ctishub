@@ -64,6 +64,8 @@ describe("Update-only Stakeholder XLSX", () => {
     expect(sheet?.getCell("N2").value).toBe("2024-09-17");
     expect(String(sheet?.getCell("P2").value ?? "")).toBe("");
     expect(workbook.getWorksheet("Petunjuk")).toBeDefined();
+    expect(sheet?.getCell("P2").dataValidation.formulae)
+      .toEqual(['"D34,D41,D42,D43,D44,INT"']);
   });
 
   it("previews a single Pembina Sektor change without recreating records", async () => {
@@ -75,6 +77,16 @@ describe("Update-only Stakeholder XLSX", () => {
     ]);
     expect(result.updates).toMatchObject([{ id: "stakeholder-1", version: 3,
       input: { sectorSupervisorCode: "D41" } }]);
+  });
+
+  it("previews Internal Uker BSSN as an update-only supervisor change", async () => {
+    const bytes = await workbookWithChange(16, "INT");
+    const result = await prepare(bytes);
+    expect(result.preview).toMatchObject({ changed: 1, unchanged: 0, invalid: 0 });
+    expect(result.preview.rows[0].changes).toEqual([
+      { field: "pembina_sektor", from: "", to: "INT" },
+    ]);
+    expect(result.updates[0].input.sectorSupervisorCode).toBe("INT");
   });
 
   it("rejects unknown directorates, stale versions and codes that do not match IDs", async () => {
