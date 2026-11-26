@@ -8,6 +8,7 @@ import {
   type IntegrationMutationContext,
 } from "@/modules/auth/integration-context";
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
+import { isStakeholderYear } from "@/modules/stakeholders/year";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
 
@@ -42,7 +43,15 @@ export class StakeholderMutationError extends Error {
 }
 
 function validateDateOrder(submittedAt: Date | null, implementedAt: Date | null): void {
-  if (submittedAt && implementedAt && implementedAt < submittedAt) {
+  if (!submittedAt || !implementedAt) return;
+  // A year-only value is stored as January 1 for compatibility with the
+  // existing DATE columns. Never infer that it happened before a legacy
+  // precise date within the same year.
+  const yearOnly = (date: Date) => date.getUTCMonth() === 0 && date.getUTCDate() === 1;
+  const wrongYear = implementedAt.getUTCFullYear() < submittedAt.getUTCFullYear();
+  const wrongPreciseDate = !yearOnly(submittedAt) && !yearOnly(implementedAt) &&
+    implementedAt < submittedAt;
+  if (wrongYear || wrongPreciseDate) {
     throw new StakeholderMutationError(400, "INVALID_DATE_ORDER", "implemented_at");
   }
 }
@@ -89,11 +98,17 @@ function readText(
 
 function readDate(value: unknown, field: string): Date | null {
   if (value === null || value === "") return null;
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (typeof value !== "string") {
     throw new StakeholderMutationError(400, "INVALID_FIELD", field);
   }
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+  // Form and CSV accept YYYY. Keep YYYY-MM-DD for existing integrations and
+  // imports, without exposing precision in the stakeholder UI.
+  const dateText = isStakeholderYear(value) ? value + "-01-01" : value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+    throw new StakeholderMutationError(400, "INVALID_FIELD", field);
+  }
+  const date = new Date(`${dateText}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateText) {
     throw new StakeholderMutationError(400, "INVALID_FIELD", field);
   }
   return date;
@@ -401,9 +416,18 @@ export async function updateStakeholder(
       if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
         throw new StakeholderMutationError(409, "VERSION_CONFLICT");
       }
+      // Preserve the exact legacy day/month when the user edits a profile
+      // but keeps the same year. A year-only form must not silently truncate it.
+      const keepLegacyDay = (incoming: Date | null | undefined, previous: Date | null): Date | null | undefined =>
+        incoming && previous &&
+        incoming.getUTCMonth() === 0 && incoming.getUTCDate() === 1 &&
+        incoming.getUTCFullYear() === previous.getUTCFullYear()
+          ? previous : incoming;
+      const nextSubmitted = keepLegacyDay(input.submittedAt, existing.submittedAt);
+      const nextImplemented = keepLegacyDay(input.implementedAt, existing.implementedAt);
       validateDateOrder(
-        input.submittedAt === undefined ? existing.submittedAt : input.submittedAt,
-        input.implementedAt === undefined ? existing.implementedAt : input.implementedAt,
+        nextSubmitted === undefined ? existing.submittedAt : nextSubmitted,
+        nextImplemented === undefined ? existing.implementedAt : nextImplemented,
       );
       const nextSector = input.sectorId === undefined ? existing.sectorId : input.sectorId;
       const nextType = input.stakeholderType === undefined ? existing.stakeholderType : input.stakeholderType;
@@ -443,8 +467,8 @@ export async function updateStakeholder(
       if (input.status !== undefined) data.status = input.status;
       if (input.notes !== undefined) data.notes = input.notes;
       if (input.picName !== undefined) data.picName = input.picName;
-      if (input.submittedAt !== undefined) data.submittedAt = input.submittedAt;
-      if (input.implementedAt !== undefined) data.implementedAt = input.implementedAt;
+      if (nextSubmitted !== undefined) data.submittedAt = nextSubmitted;
+      if (nextImplemented !== undefined) data.implementedAt = nextImplemented;
 
       const updated = await transaction.stakeholder.updateMany({
         where: {
