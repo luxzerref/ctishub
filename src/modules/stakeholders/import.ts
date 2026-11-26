@@ -59,12 +59,18 @@ type ImportPreview = {
 
 function cellText(value: unknown, dateField: boolean, date1904: boolean): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return dateField ? value.toISOString().slice(0, 10) : value.toISOString();
+  if (value instanceof Date) return dateField ? String(value.getUTCFullYear()) : value.toISOString();
   if (dateField && typeof value === "number") {
+    // ExcelJS reads a numeric 2023 as a number, NOT a calendar date. Keep
+    // it as the year instead of decoding it as an Excel serial (1905).
+    if (Number.isSafeInteger(value) && value >= 1000 && value <= 9999) {
+      return String(value);
+    }
+    // Legacy XLSX templates may still store actual Excel date serials.
     const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
     const date = new Date(epoch + value * 86_400_000);
     if (Number.isNaN(date.getTime())) throw new StakeholderImportError(400, "INVALID_CELL_VALUE");
-    return date.toISOString().slice(0, 10);
+    return String(date.getUTCFullYear());
   }
   if (typeof value === "object") throw new StakeholderImportError(400, "INVALID_CELL_VALUE");
   return String(value).trim();
@@ -376,5 +382,8 @@ export async function createStakeholderImportTemplate(format: "csv" | "xlsx"): P
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Stakeholders");
   worksheet.addRow([...templateHeaders]);
+  // Excel templates use plain numeric year cells, not date pickers.
+  worksheet.getColumn(11).numFmt = "0";
+  worksheet.getColumn(12).numFmt = "0";
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
