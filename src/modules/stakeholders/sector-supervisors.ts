@@ -5,6 +5,7 @@ export const sectorSupervisorOptions = [
   { code: "D42", name: "Direktorat Keamanan Siber dan Sandi Energi dan Sumber Daya Alam" },
   { code: "D43", name: "Direktorat Keamanan Siber dan Sandi Teknologi Informasi dan Komunikasi, Media, dan Transportasi" },
   { code: "D44", name: "Direktorat Keamanan Siber dan Sandi Industri" },
+  { code: "INT", name: "Internal Uker BSSN" },
 ] as const;
 
 export type SectorSupervisorCode = (typeof sectorSupervisorOptions)[number]["code"];
@@ -15,5 +16,6 @@ export function isSectorSupervisorCode(value: unknown): value is SectorSuperviso
 export function sectorSupervisorLabel(value: string | null | undefined): string {
   if (!value) return "Belum ditetapkan";
   const option = sectorSupervisorOptions.find(item => item.code === value);
-  return option ? option.code + " — " + option.name : value;
+  // Internal Uker is a category, not a directorate. Keep its display simple.
+  return option ? (option.code === "INT" ? option.name : option.code + " — " + option.name) : value;
 }
