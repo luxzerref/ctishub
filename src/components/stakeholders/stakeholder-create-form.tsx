@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
+import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
 import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
@@ -120,17 +121,9 @@ export function StakeholderCreateForm({
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="field">
-          Tahun Pengajuan
-          <input name="submitted_at" type="number" inputMode="numeric"
-            min={1000} max={9999} step={1} placeholder="Contoh: 2023" />
-        </label>
-        <label className="field">
-          Tahun Mulai Implementasi
-          <input name="implemented_at" type="number" inputMode="numeric"
-            min={1000} max={9999} step={1} placeholder="Contoh: 2024" />
-        </label>
-        <p className="stakeholder-readonly-note">Isi tahun saja (YYYY). Kedua kolom opsional; tahun implementasi tidak boleh lebih awal dari tahun pengajuan.</p>
+        <StakeholderFlexibleDateField label="Pengajuan" name="submitted_at" />
+        <StakeholderFlexibleDateField label="Mulai Implementasi" name="implemented_at" />
+        <p className="stakeholder-readonly-note">Isi tahun saja (2023) untuk rekap tahunan, atau pilih tanggal lengkap bila diketahui. Keduanya opsional.</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
           <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
