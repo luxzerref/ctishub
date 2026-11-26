@@ -44,8 +44,8 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
     expect(service).toContain("TransactionIsolationLevel.Serializable");
     expect(service).toContain('expectedVersion: row.version');
     expect(service).toContain("if (prepared.preview.invalid)");
-    expect(route).toContain('requireServerPermission("stakeholders:update")');
-    expect(route).toContain('requireServerPermission("stakeholders:import")');
+    expect(route).toContain('"stakeholders:update", "stakeholders:import"');
+    expect(route).toContain('requireServerPermission(permission)');
     expect(source("src/components/stakeholders/stakeholder-import-form.tsx"))
       .toContain("Import stakeholder");
   });
