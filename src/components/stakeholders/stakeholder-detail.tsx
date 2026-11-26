@@ -318,8 +318,8 @@ export function StakeholderDetail({
                   </Link>
                 : "Belum diisi"}</dd></div>
               <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
-              <div><dt>Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
-              <div><dt>Mulai implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
+              <div><dt>Tahun Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
+              <div><dt>Tahun Mulai Implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
               <div className="stakeholder-description"><dt>Keterangan</dt><dd>{stakeholder.description ?? "Belum ada keterangan."}</dd></div>
             </dl>
           </section>
