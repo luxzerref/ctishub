@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ReferenceSelect, useReferenceOptions } from "@/components/ui/reference-select";
+import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
 
 type ParentChoice = { id: string; name: string; code: string };
 
@@ -66,6 +67,7 @@ export function StakeholderProfileFields({
   initialSectorId = "",
   initialOwnership = "",
   initialSubsector = "",
+  initialSupervisor = "",
   initialParent,
   stakeholderId,
 }: {
@@ -73,6 +75,7 @@ export function StakeholderProfileFields({
   initialSectorId?: string;
   initialOwnership?: string | null;
   initialSubsector?: string | null;
+  initialSupervisor?: string | null;
   initialParent?: ParentChoice | null;
   stakeholderId?: string;
 }) {
@@ -103,6 +106,16 @@ export function StakeholderProfileFields({
           {selectedIsRetired ? <option value={subsector}>{subsector} (tersimpan / nonaktif)</option> : null}
         </select>
         {error ? <small className="form-error" role="alert">Daftar subsektor tidak dapat dimuat.</small> : null}
+      </label>
+      <label className="field">
+        Pembina Sektor (opsional)
+        <select name="pembina_sektor" defaultValue={initialSupervisor ?? ""}>
+          <option value="">Belum ditetapkan</option>
+          {sectorSupervisorOptions.map(option => (
+            <option key={option.code} value={option.code}>{option.code} — {option.name}</option>
+          ))}
+        </select>
+        <small>Klasifikasi pembinaan internal; berbeda dari Sektor (SKT).</small>
       </label>
       <ParentStakeholderLookup initialParent={initialParent} stakeholderId={stakeholderId} />
     </>
