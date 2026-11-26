@@ -59,7 +59,7 @@ describe("Protected update-only stakeholder XLSX API", () => {
 
   it("requires preview hash matching before any write", async () => {
     const form = new FormData();
-    form.set("file", new Blob([new Uint8Array([1, 2, 3])]), "list.xlsx");
+    form.set("file", new Blob(["test-xlsx"]), "list.xlsx");
     form.set("dry_run", "false");
     form.set("preview_hash", "incorrect-hash");
     const result = await POST(new Request(url, {
@@ -71,7 +71,7 @@ describe("Protected update-only stakeholder XLSX API", () => {
 
   it("runs preview without changes, then applies only approved update rows", async () => {
     const form = new FormData();
-    form.set("file", new Blob([new Uint8Array([1])]), "list.xlsx");
+    form.set("file", new Blob(["test-xlsx"]), "list.xlsx");
     form.set("dry_run", "true");
     const preview = await POST(new Request(url, {
       method: "POST", headers: { Origin: "http://localhost:3002" }, body: form,
