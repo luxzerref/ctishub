@@ -3255,3 +3255,18 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .stakeholder-flexible-date-field>small{display:block;margin-top:5px;color:var(--muted);font-size:10px;line-height:1.45}
 .stakeholder-date-detail{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.5}
 @media(max-width:640px){.stakeholder-flexible-date-controls{grid-template-columns:1fr}}
+
+
+/* Stakeholder list: selectable number of rows per page (20 / 50 / 100). */
+:root[data-theme] .app-shell .stakeholder-page-size{
+  display:flex;align-items:center;gap:9px;flex-shrink:0;
+  color:var(--muted);font:600 11px var(--sans);
+}
+:root[data-theme] .app-shell .stakeholder-page-size .pill-select{
+  min-width:100px;max-width:none;min-height:36px;
+  font:600 11px var(--mono);
+}
+@media(max-width:640px){
+  :root[data-theme] .app-shell .stakeholder-panel .panel-head{flex-wrap:wrap}
+  :root[data-theme] .app-shell .stakeholder-page-size{width:100%;justify-content:flex-end}
+}
