@@ -7,8 +7,9 @@ import type { StakeholderFormSector } from "@/components/stakeholders/stakeholde
 import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
+import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
-import { stakeholderYearInput } from "@/modules/stakeholders/year";
+import { stakeholderDateInput } from "@/modules/stakeholders/year";
 
 const statusLabels: Record<string, string> = {
   active: "Aktif",
@@ -124,8 +125,8 @@ export function StakeholderEditForm({
     setSaving(true);
     setError("");
     const form = new FormData(event.currentTarget);
-    const submittedYear = String(form.get("submitted_at") ?? "").trim();
-    const implementedYear = String(form.get("implemented_at") ?? "").trim();
+    const submittedValue = String(form.get("submitted_at") ?? "").trim();
+    const implementedValue = String(form.get("implemented_at") ?? "").trim();
     const payload = {
       code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
@@ -137,12 +138,13 @@ export function StakeholderEditForm({
       parent_stakeholder_id: String(form.get("parent_stakeholder_id") ?? "") || null,
       pic_name: String(form.get("pic_name") ?? "") || null,
       status: String(form.get("status") ?? ""),
-      // Do not overwrite an existing full date if its displayed year was not
-      // changed. The database retains historical date precision internally.
-      ...(submittedYear !== stakeholderYearInput(stakeholder.submitted_at)
-        ? { submitted_at: submittedYear || null } : {}),
-      ...(implementedYear !== stakeholderYearInput(stakeholder.implemented_at)
-        ? { implemented_at: implementedYear || null } : {}),
+      // Omit unchanged inputs to preserve exact legacy dates and precision.
+      ...(submittedValue !== stakeholderDateInput(
+        stakeholder.submitted_at, stakeholder.submitted_at_precision ?? null,
+      ) ? { submitted_at: submittedValue || null } : {}),
+      ...(implementedValue !== stakeholderDateInput(
+        stakeholder.implemented_at, stakeholder.implemented_at_precision ?? null,
+      ) ? { implemented_at: implementedValue || null } : {}),
       notes: String(form.get("notes") ?? "") || null,
     };
 
@@ -246,14 +248,14 @@ export function StakeholderEditForm({
             {stakeholderStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
           </select>
         </label>
-        <label className="field">Tahun Pengajuan
-          <input defaultValue={stakeholderYearInput(stakeholder.submitted_at)} name="submitted_at"
-            type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Contoh: 2023" />
-        </label>
-        <label className="field">Tahun Mulai Implementasi
-          <input defaultValue={stakeholderYearInput(stakeholder.implemented_at)} name="implemented_at"
-            type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Contoh: 2024" />
-        </label>
+        <StakeholderFlexibleDateField key={`submitted-${stakeholder.id}-${stakeholder.submitted_at}-${stakeholder.submitted_at_precision}`}
+          label="Pengajuan" name="submitted_at"
+          initialValue={stakeholder.submitted_at}
+          precision={stakeholder.submitted_at_precision ?? null} />
+        <StakeholderFlexibleDateField key={`implemented-${stakeholder.id}-${stakeholder.implemented_at}-${stakeholder.implemented_at_precision}`}
+          label="Mulai Implementasi" name="implemented_at"
+          initialValue={stakeholder.implemented_at}
+          precision={stakeholder.implemented_at_precision ?? null} />
         <label className="field">Keterangan<textarea defaultValue={stakeholder.description ?? ""} maxLength={4000} name="notes" /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
