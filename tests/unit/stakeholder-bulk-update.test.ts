@@ -17,7 +17,7 @@ import {
 const record = {
   id: "stakeholder-1", code: "SH0001", version: 3,
   name: "Contoh Organisasi", legalName: "Contoh Organisasi Resmi",
-  sectorSupervisorCode: null, status: "active", stakeholderType: "ORG001",
+  sectorSupervisorCode: null, ctisLabelCode: null, status: "active", stakeholderType: "ORG001",
   picName: "PIC Dummy", submittedAt: new Date("2023-01-01T00:00:00.000Z"),
   submittedAtPrecision: "year", implementedAt: new Date("2024-09-17T00:00:00.000Z"),
   implementedAtPrecision: "day", notes: null,
@@ -26,8 +26,9 @@ const record = {
   ownershipOption: null, subsectorOption: null, parentStakeholder: null,
 };
 
-async function workbookWithChange(column: number, value: string | number) {
-  vi.mocked(prisma.stakeholder.findMany).mockResolvedValueOnce([record] as never);
+async function workbookWithChange(column: number, value: string | number,
+  profile: typeof record = record) {
+  vi.mocked(prisma.stakeholder.findMany).mockResolvedValueOnce([profile] as never);
   const exported = await exportStakeholdersForBulkUpdate(1);
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(exported as never);
@@ -37,9 +38,9 @@ async function workbookWithChange(column: number, value: string | number) {
   return Buffer.from(await book.xlsx.writeBuffer());
 }
 
-async function prepare(bytes: Buffer) {
+async function prepare(bytes: Buffer, profile: typeof record = record) {
   vi.mocked(prisma.stakeholder.findMany)
-    .mockResolvedValueOnce([record] as never)
+    .mockResolvedValueOnce([profile] as never)
     .mockResolvedValueOnce([] as never);
   vi.mocked(prisma.sector.findMany).mockResolvedValueOnce([record.sector] as never);
   return prepareStakeholderBulkUpdate(bytes, "ctis-update.xlsx");
@@ -66,6 +67,9 @@ describe("Update-only Stakeholder XLSX", () => {
     expect(workbook.getWorksheet("Petunjuk")).toBeDefined();
     expect(sheet?.getCell("P2").dataValidation.formulae)
       .toEqual(['"D34,D41,D42,D43,D44,INT"']);
+    expect(String(sheet?.getCell("U1").value)).toBe("labeling_ctis");
+    expect(sheet?.getCell("U2").dataValidation.formulae?.[0]).toContain("INTERNASIONAL");
+    expect(sheet?.getCell("U2").dataValidation.formulae?.[0]).toContain("KL_PUSAT");
   });
 
   it("previews a single Pembina Sektor change without recreating records", async () => {
@@ -87,6 +91,38 @@ describe("Update-only Stakeholder XLSX", () => {
       { field: "pembina_sektor", from: "", to: "INT" },
     ]);
     expect(result.updates[0].input.sectorSupervisorCode).toBe("INT");
+  });
+
+  it("supports Internasional without a supervisor", async () => {
+    const bytes = await workbookWithChange(21, "INTERNASIONAL");
+    const result = await prepare(bytes);
+    expect(result.preview).toMatchObject({ changed: 1, unchanged: 0, invalid: 0 });
+    expect(result.updates[0].input).toMatchObject({ ctisLabelCode: "INTERNASIONAL" });
+  });
+
+  it("previews D34 and Pendidikan as a valid parent-child update", async () => {
+    const bytes = await workbookWithChange(16, "D34");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes as never);
+    workbook.getWorksheet("Update Stakeholder")!.getCell("U2").value = "PENDIDIKAN";
+    const prepared = await prepare(Buffer.from(await workbook.xlsx.writeBuffer()));
+    expect(prepared.preview).toMatchObject({ changed: 1, unchanged: 0, invalid: 0 });
+    expect(prepared.updates[0].input).toMatchObject({
+      sectorSupervisorCode: "D34", ctisLabelCode: "PENDIDIKAN",
+    });
+  });
+
+  it("blocks mismatched labels before any batch update is prepared", async () => {
+    const wrong = await prepare(await workbookWithChange(21, "PENDIDIKAN"));
+    expect(wrong.preview).toMatchObject({ invalid: 1, changed: 0 });
+    expect(wrong.preview.rows[0].errors).toContain("LABEL_SUPERVISOR_MISMATCH");
+    expect(wrong.updates).toHaveLength(0);
+
+    const oldProfile = { ...record, sectorSupervisorCode: "D34", ctisLabelCode: "PEMDA" };
+    const changedSupervisor = await prepare(await workbookWithChange(16, "D41", oldProfile), oldProfile);
+    expect(changedSupervisor.preview).toMatchObject({ invalid: 1 });
+    expect(changedSupervisor.preview.rows[0].errors).toContain("LABEL_SUPERVISOR_MISMATCH");
+    expect(changedSupervisor.updates).toHaveLength(0);
   });
 
   it("rejects unknown directorates, stale versions and codes that do not match IDs", async () => {
