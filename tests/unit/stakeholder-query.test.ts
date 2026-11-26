@@ -53,6 +53,20 @@ describe("Stakeholder list query validation", () => {
     });
   });
 
+  it.each([20, 50, 100])("supports %s stakeholder rows per page", (pageSize) => {
+    const query = parseStakeholderListQuery(
+      new URLSearchParams(`page=1&page_size=${pageSize}`),
+    );
+    expect(query.pageSize).toBe(pageSize);
+    expect(query.sort).toBe("code");
+    expect(query.order).toBe("asc");
+  });
+
+  it("keeps the backend page-size limit at 100", () => {
+    expect(() => parseStakeholderListQuery(new URLSearchParams("page_size=101")))
+      .toThrowError(expect.objectContaining({ field: "page_size" }));
+  });
+
   it("requires a supported archive-view flag", () => {
     expect(parseStakeholderListQuery(new URLSearchParams("include_archived=true"))).toMatchObject({
       includeArchived: true,
