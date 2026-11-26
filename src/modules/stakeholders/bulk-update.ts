@@ -168,7 +168,8 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
       ...bulkUpdateHeaders.slice(3).map(key => values[key as Editable])]);
     row.getCell(3).numFmt = "0";
     row.getCell(16).dataValidation = {
-      type: "list", allowBlank: true, formulae: ['"D34,D41,D42,D43,D44"'],
+      type: "list", allowBlank: true,
+      formulae: [`"${sectorSupervisorOptions.map(option => option.code).join(",")}"`],
     };
   }
   const instruction = workbook.addWorksheet("Petunjuk");
@@ -176,7 +177,7 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow(["1. Edit sel pada sheet 'Update Stakeholder'. Jangan ubah stakeholder_id, code, version."]);
   instruction.addRow(["2. Kolom yang dibiarkan kosong TIDAK menghapus nilai lama."]);
   instruction.addRow(["3. Gunakan __CLEAR__ pada kolom opsional untuk menghapus isian."]);
-  instruction.addRow(["4. Pembina Sektor isi D34, D41, D42, D43, atau D44."]);
+  instruction.addRow(["4. Pembina Sektor: D34, D41, D42, D43, D44, atau INT (Internal Uker BSSN)."]);
   instruction.addRow(["5. Tahun gunakan YYYY atau tanggal lengkap YYYY-MM-DD."]);
   instruction.addRow(["6. Unggah → Pratinjau → Konfirmasi update; cek konflik versi."]);
   instruction.addRow(["7. Jika data sudah berubah sejak diekspor, unduh file baru."]);
