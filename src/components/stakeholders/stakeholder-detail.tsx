@@ -12,7 +12,10 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
-import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
+import {
+  stakeholderExactDate, stakeholderDatePrecisionUnknown, stakeholderYearDisplay,
+  type StakeholderDatePrecision,
+} from "@/modules/stakeholders/year";
 import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
@@ -76,6 +79,27 @@ function formatDate(value: string | null, withTime = false): string {
     ...(withTime ? { timeStyle: "short" as const } : {}),
     timeZone: "Asia/Jakarta",
   }).format(new Date(value));
+}
+
+function StakeholderDateSummary({
+  value,
+  precision = null,
+}: {
+  value: string | null;
+  precision?: StakeholderDatePrecision;
+}) {
+  const fullDate = stakeholderExactDate(value, precision);
+  return (
+    <>
+      <span>{stakeholderYearDisplay(value)}</span>
+      {fullDate ? <small className="stakeholder-date-detail">Tanggal lengkap: {fullDate}</small> : null}
+      {stakeholderDatePrecisionUnknown(value, precision) ? (
+        <small className="stakeholder-date-detail">
+          Tanggal lengkap pada catatan lama belum dikonfirmasi.
+        </small>
+      ) : null}
+    </>
+  );
 }
 
 function statusLabel(status: string): string {
@@ -318,8 +342,8 @@ export function StakeholderDetail({
                   </Link>
                 : "Belum diisi"}</dd></div>
               <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
-              <div><dt>Tahun Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
-              <div><dt>Tahun Mulai Implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
+              <div><dt>Tahun Pengajuan</dt><dd><StakeholderDateSummary value={stakeholder.submitted_at} precision={stakeholder.submitted_at_precision ?? null} /></dd></div>
+              <div><dt>Tahun Mulai Implementasi</dt><dd><StakeholderDateSummary value={stakeholder.implemented_at} precision={stakeholder.implemented_at_precision ?? null} /></dd></div>
               <div className="stakeholder-description"><dt>Keterangan</dt><dd>{stakeholder.description ?? "Belum ada keterangan."}</dd></div>
             </dl>
           </section>
@@ -328,8 +352,8 @@ export function StakeholderDetail({
               <div className="panel-head"><div><h2 id="stakeholder-status-summary-title">Ringkasan Status</h2><p>Status tercatat di direktori</p></div></div>
               <dl className="stakeholder-status-summary">
                 <div><dt>Status stakeholder</dt><dd><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span></dd></div>
-                <div><dt>Tahun Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
-                <div><dt>Tahun Mulai Implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
+                <div><dt>Tahun Pengajuan</dt><dd><StakeholderDateSummary value={stakeholder.submitted_at} precision={stakeholder.submitted_at_precision ?? null} /></dd></div>
+                <div><dt>Tahun Mulai Implementasi</dt><dd><StakeholderDateSummary value={stakeholder.implemented_at} precision={stakeholder.implemented_at_precision ?? null} /></dd></div>
               </dl>
               {canUpdate && !stakeholder.archived_at ? (
                 <StakeholderStatusSummaryForm
