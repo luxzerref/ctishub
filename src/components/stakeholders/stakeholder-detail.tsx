@@ -12,6 +12,7 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
+import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
 import {
   stakeholderExactDate, stakeholderDatePrecisionUnknown, stakeholderYearDisplay,
   type StakeholderDatePrecision,
@@ -333,6 +334,7 @@ export function StakeholderDetail({
             <dl className="stakeholder-detail-grid">
               <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
+              <div><dt>Pembina Sektor</dt><dd>{sectorSupervisorLabel(stakeholder.pembina_sektor)}</dd></div>
               <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
               <div><dt>Kepemilikan</dt><dd>{stakeholder.ownership_label ?? "Belum diisi"}</dd></div>
               <div><dt>Subsektor</dt><dd>{stakeholder.industry_subsector_label ?? "Belum diisi"}</dd></div>
