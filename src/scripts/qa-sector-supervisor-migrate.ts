@@ -12,6 +12,7 @@ import { PrismaClient } from "@prisma/client";
 const allowedMigrations = [
   "20261127040000_stakeholder_sector_supervisor",
   "20261127053000_stakeholder_supervisor_internal_uker",
+  "20261127060000_stakeholder_ctis_labeling",
 ] as const;
 const expectedDatabase = "ctis_management_qa";
 const expectedUser = "ctis_app_qa";
@@ -73,7 +74,7 @@ async function main(): Promise<void> {
   stdout.write("JUSTCTIS HUB - SECTOR SUPERVISOR (QA ONLY)\n");
   stdout.write("Target: ctis_management_qa / 127.0.0.1\n");
   stdout.write("Allowed migrations: " + allowedMigrations.join(", ") + "\n");
-  stdout.write("The migrations add the nullable Pembina column if missing and extend allowed codes to INT. Existing stakeholder values are unchanged.\n");
+  stdout.write("The migrations add the nullable Pembina column if missing, INT supervisor and CTIS Labeling; existing stakeholder values are unchanged.\n");
   const terminal = createInterface({ input: stdin, output: stdout });
   try {
     const answer = (await terminal.question('Type "' + confirmation + '" to continue: ')).trim();
