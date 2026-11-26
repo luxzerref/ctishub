@@ -12,6 +12,7 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
+import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
@@ -317,8 +318,8 @@ export function StakeholderDetail({
                   </Link>
                 : "Belum diisi"}</dd></div>
               <div><dt>PIC</dt><dd>{stakeholder.pic_name ?? "—"}</dd></div>
-              <div><dt>Pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
-              <div><dt>Mulai implementasi</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
+              <div><dt>Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
+              <div><dt>Mulai implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
               <div className="stakeholder-description"><dt>Keterangan</dt><dd>{stakeholder.description ?? "Belum ada keterangan."}</dd></div>
             </dl>
           </section>
@@ -327,8 +328,8 @@ export function StakeholderDetail({
               <div className="panel-head"><div><h2 id="stakeholder-status-summary-title">Ringkasan Status</h2><p>Status tercatat di direktori</p></div></div>
               <dl className="stakeholder-status-summary">
                 <div><dt>Status stakeholder</dt><dd><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabel(stakeholder.status)}</span></dd></div>
-                <div><dt>Tanggal pengajuan</dt><dd>{formatDate(stakeholder.submitted_at)}</dd></div>
-                <div><dt>Implementasi dimulai</dt><dd>{formatDate(stakeholder.implemented_at)}</dd></div>
+                <div><dt>Tahun Pengajuan</dt><dd>{stakeholderYearDisplay(stakeholder.submitted_at)}</dd></div>
+                <div><dt>Tahun Mulai Implementasi</dt><dd>{stakeholderYearDisplay(stakeholder.implemented_at)}</dd></div>
               </dl>
               {canUpdate && !stakeholder.archived_at ? (
                 <StakeholderStatusSummaryForm
