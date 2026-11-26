@@ -98,8 +98,9 @@ export function StakeholderList({
   const { options: ownershipTypes } = useReferenceOptions("ownership_type");
   const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
-  // Start with stakeholder status (Aktif first), then let users change sorting.
-  const [sort, setSort] = useState<StakeholderSortField>("status");
+  // Default to the registered stakeholder code order (e.g. SH0001, SH0002).
+  // The code is a sort key only: it is not shown as a table column.
+  const [sort, setSort] = useState<StakeholderSortField>("code");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -197,6 +198,8 @@ export function StakeholderList({
     setIndustrySubsector("");
     setNdaStatus("");
     setIncludeArchived(false);
+    setSort("code");
+    setOrder("asc");
     setPage(1);
   };
   const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || organizationType || ownershipType || industrySubsector || includeArchived);
