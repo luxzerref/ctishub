@@ -49,6 +49,7 @@ export type StakeholderReadRecord = Pick<
   subsectorOption?: { id: string; code: string; label: string } | null;
   parentStakeholder?: { id: string; code: string; name: string } | null;
   logo?: { updatedAt: Date } | null;
+  sectorSupervisorCode?: string | null;
 };
 
 export type StakeholderReadDto = {
@@ -58,6 +59,7 @@ export type StakeholderReadDto = {
   legal_name: string | null;
   sector_id: string | null;
   sector: { id: string; code: string; name: string } | null;
+  pembina_sektor?: string | null;
   logo_url?: string | null;
   stakeholder_type: string | null;
   ownership_type: string | null;
@@ -271,6 +273,7 @@ export function toStakeholderReadDto(record: StakeholderReadRecord): Stakeholder
     legal_name: record.legalName,
     sector_id: record.sectorId,
     sector: record.sector,
+    pembina_sektor: record.sectorSupervisorCode ?? null,
     logo_url: record.logo ? `/api/v1/stakeholders/${encodeURIComponent(record.id)}/logo?v=${record.logo.updatedAt.getTime()}` : null,
     stakeholder_type: record.stakeholderType,
     ownership_type: record.ownershipOption?.code ?? null,
@@ -385,6 +388,7 @@ export async function listStakeholders(
         legalName: true,
         stakeholderType: true,
         sectorId: true,
+        sectorSupervisorCode: true,
         parentStakeholderId: true,
         ownershipOption: { select: { id: true, code: true, label: true } },
         subsectorOption: { select: { id: true, code: true, label: true } },
@@ -525,6 +529,7 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
       legalName: true,
       stakeholderType: true,
       sectorId: true,
+      sectorSupervisorCode: true,
       parentStakeholderId: true,
       ownershipOption: { select: { id: true, code: true, label: true } },
       subsectorOption: { select: { id: true, code: true, label: true } },
@@ -549,6 +554,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       legalName: true,
       stakeholderType: true,
       sectorId: true,
+      sectorSupervisorCode: true,
       parentStakeholderId: true,
       ownershipOption: { select: { id: true, code: true, label: true } },
       subsectorOption: { select: { id: true, code: true, label: true } },
