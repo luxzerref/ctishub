@@ -8,34 +8,14 @@ import { parseStakeholderMutation, updateStakeholder, type StakeholderMutationIn
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
 import { stakeholderDateInput, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
-export const BULK_UPDATE_MAX_ROWS = 250;
-export const BULK_UPDATE_MAX_BYTES = 2 * 1024 * 1024;
-export const BULK_UPDATE_CLEAR = "__CLEAR__";
-export const bulkUpdateHeaders = [
-  "stakeholder_id", "code", "version", "name", "legal_name", "sector_code",
-  "stakeholder_type", "ownership_type", "industry_subsector",
-  "parent_stakeholder_code", "pic_name", "status", "submitted_at",
-  "implemented_at", "notes", "pembina_sektor",
-  "primary_contact", "email", "phone", "website",
-] as const;
+import {
+  BULK_UPDATE_MAX_ROWS, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_CLEAR, bulkUpdateHeaders,
+  type BulkUpdateEditableColumn, type BulkUpdateRow, type BulkUpdatePreview,
+} from "@/modules/stakeholders/bulk-update-contract";
 
-type Editable = Exclude<(typeof bulkUpdateHeaders)[number], "stakeholder_id" | "code" | "version">;
-export type BulkUpdateRow = {
-  row: number;
-  code: string;
-  name: string;
-  status: "changed" | "unchanged" | "invalid";
-  changes: Array<{ field: Editable; from: string; to: string }>;
-  errors: string[];
-};
+export { BULK_UPDATE_MAX_BYTES } from "@/modules/stakeholders/bulk-update-contract";
+type Editable = BulkUpdateEditableColumn;
 type PreparedRow = { id: string; version: number; input: StakeholderMutationInput };
-export type BulkUpdatePreview = {
-  rows: BulkUpdateRow[];
-  changed: number;
-  unchanged: number;
-  invalid: number;
-  file_hash: string;
-};
 export type PreparedBulkUpdate = { preview: BulkUpdatePreview; updates: PreparedRow[] };
 
 export class BulkUpdateError extends Error {
