@@ -7,7 +7,12 @@ import { createInterface } from "node:readline/promises";
 import nextEnv from "@next/env";
 import { PrismaClient } from "@prisma/client";
 
-const migration = "20261127040000_stakeholder_sector_supervisor";
+// Accept the original Pembina migration if not yet applied, followed by
+// this new forward migration. Never permit unrelated pending migrations.
+const allowedMigrations = [
+  "20261127040000_stakeholder_sector_supervisor",
+  "20261127053000_stakeholder_supervisor_internal_uker",
+] as const;
 const expectedDatabase = "ctis_management_qa";
 const expectedUser = "ctis_app_qa";
 const confirmation = "MIGRATE ctis_management_qa PEMBINA";
@@ -56,7 +61,8 @@ async function main(): Promise<void> {
       stdout.write("No pending QA migrations. Nothing changed.\n");
       return;
     }
-    if (pending.length !== 1 || pending[0] !== migration) {
+    const expectedPending = allowedMigrations.filter(name => !applied.has(name));
+    if (pending.join("|") !== expectedPending.join("|")) {
       throw new Error("STOP: Unexpected pending migrations: " + pending.join(", "));
     }
   } finally {
@@ -66,8 +72,8 @@ async function main(): Promise<void> {
   if (!stdin.isTTY || !stdout.isTTY) throw new Error("STOP: An interactive QA terminal is required.");
   stdout.write("JUSTCTIS HUB - SECTOR SUPERVISOR (QA ONLY)\n");
   stdout.write("Target: ctis_management_qa / 127.0.0.1\n");
-  stdout.write("Migration: " + migration + "\n");
-  stdout.write("The migration adds only a nullable supervisor-code column, check constraint and index; existing stakeholders are unchanged.\n");
+  stdout.write("Allowed migrations: " + allowedMigrations.join(", ") + "\n");
+  stdout.write("The migrations add the nullable Pembina column if missing and extend allowed codes to INT. Existing stakeholder values are unchanged.\n");
   const terminal = createInterface({ input: stdin, output: stdout });
   try {
     const answer = (await terminal.question('Type "' + confirmation + '" to continue: ')).trim();
