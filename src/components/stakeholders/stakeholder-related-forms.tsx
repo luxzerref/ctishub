@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { stakeholderYearInput } from "@/modules/stakeholders/year";
 
 import type {
   StakeholderIpAssetDto,
@@ -132,8 +133,14 @@ export function StakeholderStatusSummaryForm({
           <option value="interested">Minat</option>
         </select>
       </label>
-      <label className="field">Tanggal pengajuan<input defaultValue={shortDate(stakeholder.submitted_at)} name="submitted_at" type="date" /></label>
-      <label className="field">Implementasi dimulai<input defaultValue={shortDate(stakeholder.implemented_at)} name="implemented_at" type="date" /></label>
+      <label className="field">Tahun Pengajuan
+        <input defaultValue={stakeholderYearInput(stakeholder.submitted_at)} name="submitted_at"
+          type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Mis. 2023" />
+      </label>
+      <label className="field">Tahun Mulai Implementasi
+        <input defaultValue={stakeholderYearInput(stakeholder.implemented_at)} name="implemented_at"
+          type="number" inputMode="numeric" min={1000} max={9999} step={1} placeholder="Mis. 2024" />
+      </label>
     </MutationForm>
   );
 }
