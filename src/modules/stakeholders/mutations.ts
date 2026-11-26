@@ -10,6 +10,7 @@ import {
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
 import { isStakeholderYear, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
 import { isSectorSupervisorCode, type SectorSupervisorCode } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelAllowedForSupervisor, isCtisLabelCode, type CtisLabelCode } from "@/modules/stakeholders/ctis-labeling";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
 
@@ -22,6 +23,7 @@ export type StakeholderMutationInput = {
   ownershipTypeCode?: string | null;
   industrySubsectorCode?: string | null;
   sectorSupervisorCode?: SectorSupervisorCode | null;
+  ctisLabelCode?: CtisLabelCode | null;
   parentStakeholderId?: string | null;
   primaryContact?: string | null;
   email?: string | null;
@@ -82,6 +84,7 @@ const allowedFields = new Set([
   "ownership_type",
   "industry_subsector",
   "pembina_sektor",
+  "labeling_ctis",
   "parent_stakeholder_id",
   "primary_contact",
   "email",
@@ -169,6 +172,17 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
       throw new StakeholderMutationError(400, "INVALID_FIELD", "pembina_sektor");
     }
     input.sectorSupervisorCode = code as SectorSupervisorCode | null;
+  }
+  if ("labeling_ctis" in value) {
+    const code = readText(value.labeling_ctis, "labeling_ctis", 32, true);
+    if (code && !isCtisLabelCode(code)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", "labeling_ctis");
+    }
+    input.ctisLabelCode = code as CtisLabelCode | null;
+  }
+  if ("pembina_sektor" in value && "labeling_ctis" in value &&
+      !ctisLabelAllowedForSupervisor(input.ctisLabelCode, input.sectorSupervisorCode)) {
+    throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
   }
   if ("parent_stakeholder_id" in value) input.parentStakeholderId = readText(value.parent_stakeholder_id, "parent_stakeholder_id", 64, true);
   if ("primary_contact" in value) input.primaryContact = readText(value.primary_contact, "primary_contact", 160, true);
@@ -372,6 +386,9 @@ export async function createStakeholder(
     throw new StakeholderMutationError(400, "REQUIRED_FIELD");
   }
   requireProfileClassification(input.sectorId, input.stakeholderType);
+  if (!ctisLabelAllowedForSupervisor(input.ctisLabelCode, input.sectorSupervisorCode)) {
+    throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
+  }
   validateDateOrder(
     input.submittedAt ?? null, input.implementedAt ?? null,
     precisionForInput(input.submittedAt, input.submittedAtYearOnly),
@@ -395,6 +412,7 @@ export async function createStakeholder(
           ownershipOptionId: ownershipOptionId ?? null,
           subsectorOptionId: subsectorOptionId ?? null,
           sectorSupervisorCode: input.sectorSupervisorCode ?? null,
+          ctisLabelCode: input.ctisLabelCode ?? null,
           parentStakeholderId: input.parentStakeholderId ?? null,
           primaryContact: input.primaryContact ?? null,
           email: input.email ?? null,
@@ -452,11 +470,19 @@ export async function updateStakeholder(
           id: true, submittedAt: true, implementedAt: true,
           submittedAtPrecision: true, implementedAtPrecision: true,
           stakeholderType: true, sectorId: true, status: true, version: true,
+          sectorSupervisorCode: true, ctisLabelCode: true,
           ownershipOptionId: true, subsectorOptionId: true, parentStakeholderId: true,
           subsectorOption: { select: { sectorId: true } },
         },
       });
       if (!existing) return false;
+      const nextSupervisor = input.sectorSupervisorCode === undefined
+        ? existing.sectorSupervisorCode : input.sectorSupervisorCode;
+      const nextCtisLabel = input.ctisLabelCode === undefined
+        ? existing.ctisLabelCode : input.ctisLabelCode;
+      if (!ctisLabelAllowedForSupervisor(nextCtisLabel, nextSupervisor)) {
+        throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
+      }
       const expectedVersion = options?.expectedVersion ?? integration?.expectedVersion;
       if (expectedVersion !== undefined && existing.version !== expectedVersion) {
         throw new StakeholderMutationError(409, "VERSION_CONFLICT");
@@ -507,6 +533,7 @@ export async function updateStakeholder(
       if (ownershipOptionId !== undefined) data.ownershipOptionId = ownershipOptionId;
       if (subsectorOptionId !== undefined) data.subsectorOptionId = subsectorOptionId;
       if (input.sectorSupervisorCode !== undefined) data.sectorSupervisorCode = input.sectorSupervisorCode;
+      if (input.ctisLabelCode !== undefined) data.ctisLabelCode = input.ctisLabelCode;
       if (input.parentStakeholderId !== undefined) data.parentStakeholderId = input.parentStakeholderId;
       if (input.primaryContact !== undefined) data.primaryContact = input.primaryContact;
       if (input.email !== undefined) data.email = input.email;
