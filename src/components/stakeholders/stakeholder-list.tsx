@@ -26,7 +26,8 @@ import type {
 
 type SectorResponse = { data: Array<{ id: string; code: string; name: string }> };
 
-const pageSize = 20;
+const pageSizeOptions = [20, 50, 100] as const;
+type StakeholderPageSize = (typeof pageSizeOptions)[number];
 
 function StakeholderNameCell({ id, name, legalName, logoUrl }: { id: string; name: string; legalName: string | null; logoUrl?: string | null }) {
   const parts = getStakeholderDisplayParts(name, legalName);
@@ -103,6 +104,7 @@ export function StakeholderList({
   const [sort, setSort] = useState<StakeholderSortField>("code");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<StakeholderPageSize>(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -171,7 +173,7 @@ export function StakeholderList({
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [includeArchived, ndaStatus, order, page, search, sectorId, sort, status, organizationType, ownershipType, industrySubsector]);
+  }, [includeArchived, ndaStatus, order, page, pageSize, search, sectorId, sort, status, organizationType, ownershipType, industrySubsector]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -491,6 +493,24 @@ export function StakeholderList({
               <span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="users" /></span>
               <div><h2 id="stakeholder-table-title">Daftar Stakeholder</h2><p>{result.meta.total} data sesuai filter</p></div>
             </div>
+            <label className="stakeholder-page-size">
+              Tampilkan
+              <select
+                aria-label="Jumlah stakeholder per halaman"
+                className="pill-select"
+                value={pageSize}
+                onChange={(event) => {
+                  const size = Number(event.target.value);
+                  if (!pageSizeOptions.some((option) => option === size)) return;
+                  setPageSize(size as StakeholderPageSize);
+                  setPage(1);
+                }}
+              >
+                {pageSizeOptions.map((size) => (
+                  <option key={size} value={size}>{size} baris</option>
+                ))}
+              </select>
+            </label>
           </div>
           <div className="table-wrap">
             <table className="data-table stakeholder-table">
@@ -574,7 +594,7 @@ export function StakeholderList({
             </table>
           </div>
           <nav aria-label="Halaman daftar stakeholder" className="stakeholder-pagination">
-            <span>Halaman {page} dari {totalPages} · {result.meta.total} data</span>
+            <span>Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, result.meta.total)} dari {result.meta.total} data · Halaman {page} dari {totalPages}</span>
             <div className="stakeholder-pagination-controls">
               <button aria-label="Halaman sebelumnya" className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">
                 <Icon name="arrow-left" />
