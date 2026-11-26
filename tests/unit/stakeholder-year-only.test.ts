@@ -33,6 +33,26 @@ describe("Stakeholder submission and implementation date precision", () => {
     expect(stakeholderExactDate("2023-09-27T00:00:00.000Z", null)).toContain("September");
   });
 
+  it("treats legacy January 1 ISO dates as year-only until precision is confirmed", () => {
+    for (const value of ["2023-01-01", "2023-01-01T00:00:00.000Z"]) {
+      expect(stakeholderDateMode(value, null)).toBe("year");
+      expect(stakeholderDateInput(value, null)).toBe("2023");
+      expect(stakeholderDatePrecisionUnknown(value, null)).toBe(true);
+      expect(stakeholderExactDate(value, null)).toBeNull();
+
+      // Explicit precision flags override legacy heuristic.
+      expect(stakeholderDatePrecisionUnknown(value, "day")).toBe(false);
+      expect(stakeholderDateMode(value, "day")).toBe("day");
+      expect(stakeholderExactDate(value, "day")).toContain("2023");
+      expect(stakeholderDatePrecisionUnknown(value, "year")).toBe(false);
+      expect(stakeholderDateMode(value, "year")).toBe("year");
+    }
+    expect(stakeholderDateMode("2023-01-02T00:00:00.000Z", null)).toBe("day");
+    expect(stakeholderDatePrecisionUnknown("2023-01-02T00:00:00.000Z", null)).toBe(false);
+    expect(stakeholderDateMode(null, null)).toBe("year");
+    expect(stakeholderDatePrecisionUnknown(null, null)).toBe(false);
+  });
+
   it("provides both year and date picker modes on every stakeholder form", () => {
     const create = source("src/components/stakeholders/stakeholder-create-form.tsx");
     const edit = source("src/components/stakeholders/stakeholder-edit-form.tsx");
