@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
+import { StakeholderBulkUpdateForm } from "@/components/stakeholders/stakeholder-bulk-update-form";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import type { CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 import type {
@@ -78,6 +79,7 @@ export function StakeholderList({
   canArchive = false,
   canRestore = false,
   canImport = false,
+  canBulkUpdate = false,
   initialSectorId = "",
   initialStatus = "",
 }: {
@@ -85,6 +87,7 @@ export function StakeholderList({
   canArchive?: boolean;
   canRestore?: boolean;
   canImport?: boolean;
+  canBulkUpdate?: boolean;
   initialSectorId?: string;
   initialStatus?: StakeholderStatusFilter | "";
 }) {
@@ -114,6 +117,7 @@ export function StakeholderList({
   const [sectorsExpanded, setSectorsExpanded] = useState(true);
   const [createdStakeholder, setCreatedStakeholder] = useState<CreatedStakeholderNotice | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState("");
@@ -241,7 +245,7 @@ export function StakeholderList({
 
   return (
     <>
-      {canCreate || canImport ? (
+      {canCreate || canImport || canBulkUpdate ? (
         <div className="stakeholder-create-action">
           {canCreate ? (
             <button
@@ -266,6 +270,17 @@ export function StakeholderList({
             >
               <Icon name={importOpen ? "arrow-left" : "upload"} />
               {importOpen ? "Tutup import" : "Import CSV/XLSX"}
+            </button>
+          ) : null}
+          {canBulkUpdate ? (
+            <button
+              aria-expanded={bulkOpen}
+              className="action-button secondary"
+              onClick={() => setBulkOpen((value) => !value)}
+              type="button"
+            >
+              <Icon name={bulkOpen ? "arrow-left" : "file-spreadsheet"} />
+              {bulkOpen ? "Tutup Update Massal" : "Update Massal XLSX"}
             </button>
           ) : null}
         </div>
@@ -303,6 +318,9 @@ export function StakeholderList({
       ) : null}
       {importOpen && canImport ? (
         <StakeholderImportForm onImported={() => setRetry((current) => current + 1)} />
+      ) : null}
+      {bulkOpen && canBulkUpdate ? (
+        <StakeholderBulkUpdateForm onUpdated={() => setRetry((current) => current + 1)} />
       ) : null}
       {result ? (
         <section aria-label="Ringkasan stakeholder" className="stakeholder-summary">
