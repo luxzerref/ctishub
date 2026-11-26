@@ -22,11 +22,18 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Tampilkan semua");
   });
 
-  it("uses a compact default and sorts by stakeholder status first", () => {
+  it("uses a compact default and sorts by registration code without exposing it", () => {
     expect(source).toContain('"sector", "organization", "implemented", "status"');
-    expect(source).toContain('useState<StakeholderSortField>("status")');
+    expect(source).toContain('useState<StakeholderSortField>("code")');
+    expect(source).toContain('setSort("code")');
+    expect(source).toContain('setOrder("asc")');
     expect(source).toContain("new Set(defaultVisibleColumns)");
     expect(source).toContain("new Set(selectableColumns.map(({ id }) => id))");
+    expect(source).toContain("query.set(\"stakeholder_status\", status)");
+    expect(source).toContain('scope="col">#</th>');
+    expect(source).toContain("{(page - 1) * pageSize + index + 1}");
+    expect(source).not.toContain("<td>{stakeholder.stakeholder_code}</td>");
+    expect(source).not.toContain('id: "code"');
   });
 
   it("does not use hidden columns for authorization or change the server query", () => {
