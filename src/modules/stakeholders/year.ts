@@ -23,7 +23,7 @@ export function stakeholderDateMode(
   precision: StakeholderDatePrecision = null,
 ): StakeholderDateMode {
   if (precision === "year" || precision === "day") return precision;
-  if (!value || value.slice(5, 10) === "-01-01") return "year";
+  if (!value || value.slice(4, 10) === "-01-01") return "year";
   return "day";
 }
 
@@ -56,5 +56,5 @@ export function stakeholderDatePrecisionUnknown(
   value: string | null,
   precision: StakeholderDatePrecision = null,
 ): boolean {
-  return !!value && precision === null && value.slice(5, 10) === "-01-01";
+  return !!value && precision === null && value.slice(4, 10) === "-01-01";
 }
