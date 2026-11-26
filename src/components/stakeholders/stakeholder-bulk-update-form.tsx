@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 import { BULK_UPDATE_CLEAR, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_MAX_ROWS, type BulkUpdatePreview } from "@/modules/stakeholders/bulk-update-contract";
 
 type BulkUpdateResult = BulkUpdatePreview & { updated?: number; dry_run: boolean };
@@ -16,6 +17,7 @@ const validationLabels: Record<string, string> = {
   INVALID_SECTOR: "Kode sektor tidak ditemukan atau sudah tidak aktif",
   INVALID_PARENT: "Kode organisasi induk tidak ditemukan",
   INVALID_FIELD_OR_DATE: "Isian, tanggal atau kode tidak valid",
+  LABEL_SUPERVISOR_MISMATCH: "Labeling CTIS tidak sesuai Pembina Sektor. Samakan kode, atau gunakan __CLEAR__ pada label.",
 };
 
 const updateErrorLabels: Record<string, string> = {
@@ -114,6 +116,8 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
       <p className="stakeholder-readonly-note">
         Pilihan Pembina Sektor: {sectorSupervisorOptions.map(item => item.code).join(", ")}.
         Nama lengkap tersedia pada sheet Petunjuk.
+        Labeling CTIS: {ctisLabelOptions.map(item => item.name).join(", ")}.
+        Khusus Internasional dan Lainnya, Pembina Sektor harus kosong.
       </p>
       <label className="field">
         Pilih XLSX yang sudah diedit (maks. 2 MB)
