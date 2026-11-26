@@ -149,6 +149,9 @@ model Stakeholder {
   isDemo          Boolean   @default(false)
   submittedAt     DateTime? @db.Date
   implementedAt   DateTime? @db.Date
+  // 'year' = intentionally year-only; 'day' = exact date; null = legacy unknown precision.
+  submittedAtPrecision   String? @map("submitted_at_precision")
+  implementedAtPrecision String? @map("implemented_at_precision")
   archivedAt      DateTime? @db.Timestamptz(6)
   createdById     String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)
