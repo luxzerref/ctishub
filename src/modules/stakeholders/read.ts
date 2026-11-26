@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { jakartaToday } from "@/modules/stakeholders/nda-reminders";
 import { resolveWhitelistStatus, type WhitelistStatus } from "@/modules/stakeholders/whitelist-status";
+import type { StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
@@ -153,6 +154,8 @@ export type StakeholderOverviewDto = StakeholderReadDto & {
   pic_name: string | null;
   submitted_at: string | null;
   implemented_at: string | null;
+  submitted_at_precision?: StakeholderDatePrecision;
+  implemented_at_precision?: StakeholderDatePrecision;
   archived_at: string | null;
   is_demo: boolean;
   csirt: {
@@ -556,6 +559,8 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       picName: true,
       submittedAt: true,
       implementedAt: true,
+      submittedAtPrecision: true,
+      implementedAtPrecision: true,
       archivedAt: true,
       notes: true,
       isDemo: true,
@@ -585,6 +590,8 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
     pic_name: record.picName,
     submitted_at: record.submittedAt?.toISOString() ?? null,
     implemented_at: record.implementedAt?.toISOString() ?? null,
+    submitted_at_precision: record.submittedAtPrecision as StakeholderDatePrecision,
+    implemented_at_precision: record.implementedAtPrecision as StakeholderDatePrecision,
     archived_at: record.archivedAt?.toISOString() ?? null,
     is_demo: record.isDemo,
     csirt: access.csirt && record.csirt ? {
