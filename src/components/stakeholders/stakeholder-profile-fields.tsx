@@ -112,7 +112,9 @@ export function StakeholderProfileFields({
         <select name="pembina_sektor" defaultValue={initialSupervisor ?? ""}>
           <option value="">Belum ditetapkan</option>
           {sectorSupervisorOptions.map(option => (
-            <option key={option.code} value={option.code}>{option.code} — {option.name}</option>
+            <option key={option.code} value={option.code}>
+              {option.code === "INT" ? option.name : `${option.code} — ${option.name}`}
+            </option>
           ))}
         </select>
         <small>Klasifikasi pembinaan internal; berbeda dari Sektor (SKT).</small>
