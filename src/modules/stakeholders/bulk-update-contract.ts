@@ -7,7 +7,7 @@ export const bulkUpdateHeaders = [
   "stakeholder_type", "ownership_type", "industry_subsector",
   "parent_stakeholder_code", "pic_name", "status", "submitted_at",
   "implemented_at", "notes", "pembina_sektor",
-  "primary_contact", "email", "phone", "website",
+  "primary_contact", "email", "phone", "website", "labeling_ctis",
 ] as const;
 
 export type BulkUpdateEditableColumn = Exclude<
