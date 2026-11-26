@@ -8,7 +8,7 @@ import {
   type IntegrationMutationContext,
 } from "@/modules/auth/integration-context";
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
-import { isStakeholderYear } from "@/modules/stakeholders/year";
+import { isStakeholderYear, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
 
@@ -45,16 +45,28 @@ export class StakeholderMutationError extends Error {
   }
 }
 
-function validateDateOrder(submittedAt: Date | null, implementedAt: Date | null): void {
+function precisionForInput(date: Date | null | undefined, isYearOnly?: true): StakeholderDatePrecision {
+  return date ? (isYearOnly ? "year" : "day") : null;
+}
+
+function isPreciseDate(date: Date, precision: StakeholderDatePrecision): boolean {
+  if (precision === "day") return true;
+  // A legacy January 1 date has unknown precision, not proven day-level.
+  return precision === null && !(date.getUTCMonth() === 0 && date.getUTCDate() === 1);
+}
+
+function validateDateOrder(
+  submittedAt: Date | null, implementedAt: Date | null,
+  submittedPrecision: StakeholderDatePrecision = null,
+  implementedPrecision: StakeholderDatePrecision = null,
+): void {
   if (!submittedAt || !implementedAt) return;
-  // A year-only value is stored as January 1 for compatibility with the
-  // existing DATE columns. Never infer that it happened before a legacy
-  // precise date within the same year.
-  const yearOnly = (date: Date) => date.getUTCMonth() === 0 && date.getUTCDate() === 1;
   const wrongYear = implementedAt.getUTCFullYear() < submittedAt.getUTCFullYear();
-  const wrongPreciseDate = !yearOnly(submittedAt) && !yearOnly(implementedAt) &&
+  const wrongExactDay = submittedAt.getUTCFullYear() === implementedAt.getUTCFullYear() &&
+    isPreciseDate(submittedAt, submittedPrecision) &&
+    isPreciseDate(implementedAt, implementedPrecision) &&
     implementedAt < submittedAt;
-  if (wrongYear || wrongPreciseDate) {
+  if (wrongYear || wrongExactDay) {
     throw new StakeholderMutationError(400, "INVALID_DATE_ORDER", "implemented_at");
   }
 }
@@ -190,7 +202,11 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
     if (isStakeholderYear(value.implemented_at)) input.implementedAtYearOnly = true;
   }
   if ("submitted_at" in value && "implemented_at" in value) {
-    validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
+    validateDateOrder(
+      input.submittedAt ?? null, input.implementedAt ?? null,
+      precisionForInput(input.submittedAt, input.submittedAtYearOnly),
+      precisionForInput(input.implementedAt, input.implementedAtYearOnly),
+    );
   }
 
   return input;
@@ -346,7 +362,11 @@ export async function createStakeholder(
     throw new StakeholderMutationError(400, "REQUIRED_FIELD");
   }
   requireProfileClassification(input.sectorId, input.stakeholderType);
-  validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
+  validateDateOrder(
+    input.submittedAt ?? null, input.implementedAt ?? null,
+    precisionForInput(input.submittedAt, input.submittedAtYearOnly),
+    precisionForInput(input.implementedAt, input.implementedAtYearOnly),
+  );
   try {
     return await withPrismaTransaction(transaction, async (transaction) => {
       if (integration) await assertIntegrationActor(transaction, actorId, integration);
@@ -373,6 +393,8 @@ export async function createStakeholder(
           picName: input.picName ?? null,
           submittedAt: input.submittedAt ?? null,
           implementedAt: input.implementedAt ?? null,
+          submittedAtPrecision: precisionForInput(input.submittedAt, input.submittedAtYearOnly),
+          implementedAtPrecision: precisionForInput(input.implementedAt, input.implementedAtYearOnly),
           createdById: actorId,
         },
         select: { id: true },
@@ -416,6 +438,7 @@ export async function updateStakeholder(
         where: { id, archivedAt: null },
         select: {
           id: true, submittedAt: true, implementedAt: true,
+          submittedAtPrecision: true, implementedAtPrecision: true,
           stakeholderType: true, sectorId: true, status: true, version: true,
           ownershipOptionId: true, subsectorOptionId: true, parentStakeholderId: true,
           subsectorOption: { select: { sectorId: true } },
@@ -425,19 +448,20 @@ export async function updateStakeholder(
       if (integration?.expectedVersion !== undefined && existing.version !== integration.expectedVersion) {
         throw new StakeholderMutationError(409, "VERSION_CONFLICT");
       }
-      // Preserve the exact legacy day/month when the user edits a profile
-      // but keeps the same year. A year-only form must not silently truncate it.
-      const keepLegacyDay = (
-        incoming: Date | null | undefined, previous: Date | null, yearOnly?: true,
-      ): Date | null | undefined =>
-        yearOnly && incoming && previous &&
-        incoming.getUTCFullYear() === previous.getUTCFullYear()
-          ? previous : incoming;
-      const nextSubmitted = keepLegacyDay(input.submittedAt, existing.submittedAt, input.submittedAtYearOnly);
-      const nextImplemented = keepLegacyDay(input.implementedAt, existing.implementedAt, input.implementedAtYearOnly);
+      // The form omits unchanged date fields; an explicitly submitted YYYY
+      // means change precision to year (and clear the previous exact day).
+      const nextSubmitted = input.submittedAt;
+      const nextImplemented = input.implementedAt;
+      const submittedPrecision = nextSubmitted === undefined
+        ? existing.submittedAtPrecision as StakeholderDatePrecision
+        : precisionForInput(nextSubmitted, input.submittedAtYearOnly);
+      const implementedPrecision = nextImplemented === undefined
+        ? existing.implementedAtPrecision as StakeholderDatePrecision
+        : precisionForInput(nextImplemented, input.implementedAtYearOnly);
       validateDateOrder(
         nextSubmitted === undefined ? existing.submittedAt : nextSubmitted,
         nextImplemented === undefined ? existing.implementedAt : nextImplemented,
+        submittedPrecision, implementedPrecision,
       );
       const nextSector = input.sectorId === undefined ? existing.sectorId : input.sectorId;
       const nextType = input.stakeholderType === undefined ? existing.stakeholderType : input.stakeholderType;
@@ -477,8 +501,14 @@ export async function updateStakeholder(
       if (input.status !== undefined) data.status = input.status;
       if (input.notes !== undefined) data.notes = input.notes;
       if (input.picName !== undefined) data.picName = input.picName;
-      if (nextSubmitted !== undefined) data.submittedAt = nextSubmitted;
-      if (nextImplemented !== undefined) data.implementedAt = nextImplemented;
+      if (nextSubmitted !== undefined) {
+        data.submittedAt = nextSubmitted;
+        data.submittedAtPrecision = submittedPrecision;
+      }
+      if (nextImplemented !== undefined) {
+        data.implementedAt = nextImplemented;
+        data.implementedAtPrecision = implementedPrecision;
+      }
 
       const updated = await transaction.stakeholder.updateMany({
         where: {
