@@ -101,6 +101,20 @@ describe("Stakeholder mutations", () => {
     expect(history).toHaveLength(2);
   });
 
+  it("keeps historical day/month precision when a year-only update matches the stored year", async () => {
+    const previousDate = new Date("2026-08-17T00:00:00.000Z");
+    expect(await updateStakeholder(stakeholderId, {
+      submittedAt: previousDate,
+    }, actorId)).toBe(true);
+    const { parseStakeholderMutation } = await import("@/modules/stakeholders/mutations");
+    expect(await updateStakeholder(stakeholderId,
+      parseStakeholderMutation({ submitted_at: "2026" }, true), actorId)).toBe(true);
+    const current = await prisma.stakeholder.findUniqueOrThrow({
+      where: { id: stakeholderId }, select: { submittedAt: true },
+    });
+    expect(current.submittedAt?.toISOString()).toBe("2026-08-17T00:00:00.000Z");
+  });
+
   it("rejects duplicate codes and names without changing the existing record", async () => {
     const existing = await prisma.stakeholder.findUniqueOrThrow({ where: { id: stakeholderId } });
     await expect(createStakeholder({
