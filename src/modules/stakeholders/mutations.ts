@@ -30,6 +30,9 @@ export type StakeholderMutationInput = {
   picName?: string | null;
   submittedAt?: Date | null;
   implementedAt?: Date | null;
+  /** Internal precision markers; not database columns or user-facing fields. */
+  submittedAtYearOnly?: true;
+  implementedAtYearOnly?: true;
 };
 
 export class StakeholderMutationError extends Error {
@@ -178,8 +181,14 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
   }
   if ("notes" in value) input.notes = readText(value.notes, "notes", 4000, true);
   if ("pic_name" in value) input.picName = readText(value.pic_name, "pic_name", 160, true);
-  if ("submitted_at" in value) input.submittedAt = readDate(value.submitted_at, "submitted_at");
-  if ("implemented_at" in value) input.implementedAt = readDate(value.implemented_at, "implemented_at");
+  if ("submitted_at" in value) {
+    input.submittedAt = readDate(value.submitted_at, "submitted_at");
+    if (isStakeholderYear(value.submitted_at)) input.submittedAtYearOnly = true;
+  }
+  if ("implemented_at" in value) {
+    input.implementedAt = readDate(value.implemented_at, "implemented_at");
+    if (isStakeholderYear(value.implemented_at)) input.implementedAtYearOnly = true;
+  }
   if ("submitted_at" in value && "implemented_at" in value) {
     validateDateOrder(input.submittedAt ?? null, input.implementedAt ?? null);
   }
@@ -321,7 +330,7 @@ async function assertUniqueStakeholder(
 }
 
 function auditDetails(input: StakeholderMutationInput) {
-  return { changed_fields: Object.keys(input).sort() };
+  return { changed_fields: Object.keys(input).filter(key => !key.endsWith("YearOnly")).sort() };
 }
 
 export async function createStakeholder(
@@ -418,13 +427,14 @@ export async function updateStakeholder(
       }
       // Preserve the exact legacy day/month when the user edits a profile
       // but keeps the same year. A year-only form must not silently truncate it.
-      const keepLegacyDay = (incoming: Date | null | undefined, previous: Date | null): Date | null | undefined =>
-        incoming && previous &&
-        incoming.getUTCMonth() === 0 && incoming.getUTCDate() === 1 &&
+      const keepLegacyDay = (
+        incoming: Date | null | undefined, previous: Date | null, yearOnly?: true,
+      ): Date | null | undefined =>
+        yearOnly && incoming && previous &&
         incoming.getUTCFullYear() === previous.getUTCFullYear()
           ? previous : incoming;
-      const nextSubmitted = keepLegacyDay(input.submittedAt, existing.submittedAt);
-      const nextImplemented = keepLegacyDay(input.implementedAt, existing.implementedAt);
+      const nextSubmitted = keepLegacyDay(input.submittedAt, existing.submittedAt, input.submittedAtYearOnly);
+      const nextImplemented = keepLegacyDay(input.implementedAt, existing.implementedAt, input.implementedAtYearOnly);
       validateDateOrder(
         nextSubmitted === undefined ? existing.submittedAt : nextSubmitted,
         nextImplemented === undefined ? existing.implementedAt : nextImplemented,
