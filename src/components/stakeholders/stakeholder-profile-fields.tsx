@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ReferenceSelect, useReferenceOptions } from "@/components/ui/reference-select";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelsForSupervisor } from "@/modules/stakeholders/ctis-labeling";
 
 type ParentChoice = { id: string; name: string; code: string };
 
@@ -68,6 +69,7 @@ export function StakeholderProfileFields({
   initialOwnership = "",
   initialSubsector = "",
   initialSupervisor = "",
+  initialLabel = "",
   initialParent,
   stakeholderId,
 }: {
@@ -76,11 +78,14 @@ export function StakeholderProfileFields({
   initialOwnership?: string | null;
   initialSubsector?: string | null;
   initialSupervisor?: string | null;
+  initialLabel?: string | null;
   initialParent?: ParentChoice | null;
   stakeholderId?: string;
 }) {
   const { options: subsectors, loading, error } = useReferenceOptions("industry_subsector", sectorId);
   const [subsector, setSubsector] = useState(initialSubsector ?? "");
+  const [supervisor, setSupervisor] = useState(initialSupervisor ?? "");
+  const [ctisLabel, setCtisLabel] = useState(initialLabel ?? "");
   const previousSectorId = useRef(initialSectorId);
   useEffect(() => {
     if (previousSectorId.current !== sectorId) {
@@ -109,7 +114,12 @@ export function StakeholderProfileFields({
       </label>
       <label className="field">
         Pembina Sektor (opsional)
-        <select name="pembina_sektor" defaultValue={initialSupervisor ?? ""}>
+        <select name="pembina_sektor" value={supervisor}
+          onChange={(event) => {
+            setSupervisor(event.target.value);
+            // Never silently retain a label belonging to a different Pembina.
+            setCtisLabel("");
+          }}>
           <option value="">Belum ditetapkan</option>
           {sectorSupervisorOptions.map(option => (
             <option key={option.code} value={option.code}>
@@ -118,6 +128,19 @@ export function StakeholderProfileFields({
           ))}
         </select>
         <small>Klasifikasi pembinaan internal; berbeda dari Sektor (SKT).</small>
+      </label>
+      <label className="field">
+        Labeling CTIS (opsional)
+        <select name="labeling_ctis" value={ctisLabel}
+          onChange={(event) => setCtisLabel(event.target.value)}>
+          <option value="">Belum ditetapkan</option>
+          {ctisLabelsForSupervisor(supervisor).map(option => (
+            <option key={option.code} value={option.code}>{option.name}</option>
+          ))}
+        </select>
+        <small>{supervisor
+          ? "Pilihan mengikuti Pembina Sektor yang dipilih."
+          : "Tanpa Pembina Sektor: tersedia label Internasional dan Lainnya."}</small>
       </label>
       <ParentStakeholderLookup initialParent={initialParent} stakeholderId={stakeholderId} />
     </>
