@@ -42,6 +42,17 @@ describe("Stakeholder list query validation", () => {
     );
   });
 
+  it("defaults to stakeholder registration code ascending when no sort was provided", () => {
+    expect(parseStakeholderListQuery(new URLSearchParams())).toMatchObject({
+      sort: "code",
+      order: "asc",
+    });
+    expect(parseStakeholderListQuery(new URLSearchParams("sort=status&order=desc"))).toMatchObject({
+      sort: "status",
+      order: "desc",
+    });
+  });
+
   it("requires a supported archive-view flag", () => {
     expect(parseStakeholderListQuery(new URLSearchParams("include_archived=true"))).toMatchObject({
       includeArchived: true,
