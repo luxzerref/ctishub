@@ -91,7 +91,7 @@ export function StakeholderEditForm({
     setLogoError("");
     setLogoMessage("");
     if (method === "PUT" && (!logoFile || !stakeholderLogoSourceAllowed(logoFile))) {
-      setLogoError("Pilih logo PNG, JPG/JPEG, atau WebP maksimal 5 MB.");
+      setLogoError("Pilih logo PNG, JPG/JPEG, JFIF, atau WebP maksimal 5 MB.");
       return;
     }
     setLogoSaving(true);
@@ -111,7 +111,7 @@ export function StakeholderEditForm({
         setLogoError(response.status === 403
           ? "Akun tidak diizinkan mengganti logo instansi."
           : response.status === 413 || response.status === 415
-            ? "Logo tidak valid. Pilih PNG, JPG/JPEG, atau WebP maksimal 5 MB; gambar akan diperkecil otomatis."
+            ? "Logo tidak valid. Pilih PNG, JPG/JPEG, JFIF, atau WebP maksimal 5 MB; gambar akan diperkecil otomatis."
             : "Logo belum berhasil disimpan. Coba kembali.");
         return;
       }
@@ -195,7 +195,7 @@ export function StakeholderEditForm({
             <StakeholderAvatar large name={stakeholder.name} logoUrl={stakeholder.logo_url} />
             <div>
               <strong>{stakeholder.logo_url ? "Logo saat ini" : "Gambar default instansi"}</strong>
-              <p>Unggah PNG, JPG/JPEG, atau WebP (maksimal 5 MB). Logo otomatis diubah menjadi PNG dan diperkecil hingga maksimal 1024 × 1024 px / 512 KB.</p>
+              <p>Unggah PNG, JPG/JPEG, JFIF, atau WebP (maksimal 5 MB). Logo otomatis diubah menjadi PNG dan diperkecil hingga maksimal 1024 × 1024 px / 512 KB.</p>
               <small>Logo disimpan terpisah dari profil dan setiap perubahan dicatat di Audit Log.</small>
             </div>
           </div>
@@ -203,14 +203,14 @@ export function StakeholderEditForm({
             Pilih gambar logo
             <input
               ref={logoInputRef}
-              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-              aria-label="Pilih logo instansi PNG JPG JPEG atau WebP"
+              accept=".png,.jpg,.jpeg,.jfif,.webp,image/png,image/jpeg,image/webp"
+              aria-label="Pilih logo instansi PNG JPG JPEG JFIF atau WebP"
               disabled={logoSaving}
               onChange={(event) => {
                 const chosen = event.currentTarget.files?.[0] ?? null;
                 setLogoFile(chosen);
                 setLogoError(chosen && !stakeholderLogoSourceAllowed(chosen)
-                  ? `Format/ukuran tidak didukung. Maksimal ${Math.round(MAX_STAKEHOLDER_LOGO_SOURCE_BYTES / (1024 * 1024))} MB, PNG/JPG/JPEG/WebP.`
+                  ? `Format/ukuran tidak didukung. Maksimal ${Math.round(MAX_STAKEHOLDER_LOGO_SOURCE_BYTES / (1024 * 1024))} MB, PNG/JPG/JPEG/JFIF/WebP.`
                   : "");
                 setLogoMessage("");
               }}
