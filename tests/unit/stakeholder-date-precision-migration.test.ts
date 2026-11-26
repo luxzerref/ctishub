@@ -24,7 +24,7 @@ describe("Stakeholder date precision migration safety", () => {
     expect(script).toContain('"ctis_app_qa"');
     expect(script).toContain('pending.length !== 1 || pending[0] !== migration');
     expect(script).toContain("stdin.isTTY");
-    expect(script).toContain("prisma\", \"migrate\", \"deploy");
+    expect(script).toContain('["--no-install", "prisma", "migrate", "deploy"]');
     expect(source("package.json")).toContain('"qa:stakeholder-dates-migrate"');
   });
 
