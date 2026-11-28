@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { SectionHero } from "@/components/layout/section-hero";
+import { DashboardYearClassificationChart } from "@/components/dashboard/dashboard-year-classification-chart";
 import { getSectorTone, type SectorTone } from "@/components/stakeholders/sector-badge";
 import {
   visibleDashboardSectors,
@@ -472,6 +473,13 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                   </p>
                 </section>
               </section>
+
+              <DashboardYearClassificationChart
+                stakeholder={stakeholder}
+                selectedStatuses={selectedStatusSet}
+                showUnassigned={showUnassigned}
+                showZero={showZero}
+              />
 
               {visibleMonitoringPanels.length ? (
               <section aria-label="Monitoring implementasi berdasarkan status" className="dashboard-monitoring">
