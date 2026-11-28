@@ -32,7 +32,7 @@ export function CtisButton({
       disabled={disabled || busy}
       type={type}
     >
-      {busy ? <Icon className="ctis-action-spinner" name="refresh-cw" />
+      {busy ? <Icon className="ui-icon ctis-action-spinner" name="refresh-cw" />
         : icon ? <Icon name={icon} /> : null}
       <span>{children}</span>
     </button>
