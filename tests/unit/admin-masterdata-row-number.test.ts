@@ -10,7 +10,7 @@ describe("Master Data row numbers", () => {
     const source = readFileSync(resolve("src/components/admin", filename), "utf8");
     expect(source).toContain('<th className="admin-row-number" scope="col">No.</th>');
     expect(source).toContain(`{${collection}.map((${item}, index) => (`);
-    expect(source).toContain('<td className="admin-row-number">{index + 1}</td>');
+    expect(source).toContain('<td className="admin-row-number" data-label="No.">{index + 1}</td>');
     expect(source).toContain(
       source.includes("Master Data — Pilihan Formulir")
         ? 'colSpan={category === "industry_subsector" ? 7 : 6}'
