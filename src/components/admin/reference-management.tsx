@@ -6,6 +6,7 @@ import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminSt
 
 import { apiRequest } from "@/components/admin/sector-management";
 import { Icon } from "@/components/ui/icon";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
   referenceCategories, type ReferenceCategory,
@@ -228,10 +229,15 @@ export function ReferenceManagement() {
           <h2 id="master-reference-title">Master Data — Pilihan Formulir</h2>
           <p>Kelola jenis organisasi, kepemilikan, subsektor, kegiatan, serta referensi VM.</p>
         </div>
-        <button className="action-button" disabled={category === "organization_type"} onClick={() => {
-          if (creating) reset();
-          else { reset(); setCreating(true); }
-        }} type="button">{creating ? "Batal" : "+ Tambah Pilihan"}</button>
+        <CtisButton intent={creating ? "neutral" : "save"}
+          icon={creating ? "arrow-left" : "plus"}
+          disabled={category === "organization_type"}
+          onClick={() => {
+            if (creating) reset();
+            else { reset(); setCreating(true); }
+          }}>
+          {creating ? "Batal" : "Tambah Pilihan"}
+        </CtisButton>
       </div>
       <div className="admin-reference-filter">
         <label className="field">
@@ -256,7 +262,10 @@ export function ReferenceManagement() {
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
       {creating || editing ? (
-        <form className="form-grid admin-edit-form" onSubmit={(event) => void submit(event)}>
+        <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void submit(event)}>
+          <CtisFormSection title={editing ? "Edit pilihan formulir" : "Tambah pilihan formulir"}
+            description="Perubahan kode referensi mengikuti validasi dan perlindungan relasi yang berlaku."
+            icon="layers" />
           <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, sedangkan Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna. Pilihan otomatis diurutkan berdasarkan Nama (A–Z).</p>
           <label className="field">
             Kode teknis (tersimpan di data)
@@ -293,10 +302,10 @@ export function ReferenceManagement() {
               value={description} />
           </label>
           <div className="form-actions">
-            <button className="action-button secondary" onClick={reset} type="button">Batal</button>
-            <button className="action-button" disabled={busy} type="submit">
+            <CtisButton intent="neutral" icon="arrow-left" onClick={reset}>Batal</CtisButton>
+            <CtisButton intent="save" icon="check-circle" busy={busy} type="submit">
               {busy ? "Menyimpan..." : "Simpan pilihan"}
-            </button>
+            </CtisButton>
           </div>
         </form>
       ) : null}
