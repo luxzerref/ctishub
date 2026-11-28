@@ -34,6 +34,9 @@ describe("JUSTCTIS theme controls", () => {
     for (const label of ["Sage", "Biru pastel", "Lavender", "Rose", "Peach", "Mint"]) {
       expect(markup).toContain(label);
     }
+    expect(markup).toContain('aria-label="Pratinjau tema dan warna aksen"');
+    expect(markup).toContain("Mode Gelap");
+    expect(markup).toContain("Warna Simpan, Edit, dan Hapus tetap sesuai fungsinya.");
   });
 
   it("keeps logout as an accessible icon-only button", () => {
