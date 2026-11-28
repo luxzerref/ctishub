@@ -230,8 +230,8 @@ export function DocumentFileManager({
           {syncError ? <p className="documents-error" role="alert">{syncError}</p> : null}
           {syncFeedback ? <p className="documents-success" role="status">{syncFeedback}</p> : null}
           {error ? <p className="documents-error" role="alert">{error}</p> : null}
-          <div className="table-wrap">
-            <table className="data-table documents-table">
+          <div className="table-wrap ctis-mobile-table-wrap">
+            <table className="data-table documents-table ctis-mobile-card-table">
               <thead><tr>
                 <th>Nama File</th><th>Jenis</th><th>Ukuran</th><th>Diubah</th>
                 {metadataEnabled ? <th>Status Metadata</th> : null}
@@ -240,21 +240,21 @@ export function DocumentFileManager({
               <tbody>
                 {visible.map(file => (
                   <tr key={file.kind + ":" + file.name}>
-                    <td><div className="documents-file">
+                    <td data-label="Nama file"><div className="documents-file">
                       <Icon name={file.kind === "folder" ? "layers" : "file"} />
                       <span>{file.name}</span>
                     </div></td>
-                    <td>{file.kind === "folder" ? "Folder"
+                    <td data-label="Jenis">{file.kind === "folder" ? "Folder"
                       : file.name.includes(".") ? file.name.split(".").pop()?.toUpperCase() : "FILE"}</td>
-                    <td>{file.kind === "folder" ? "—" : formatSize(file.size)}</td>
-                    <td>{formatDate(file.modifiedAt)}</td>
-                    {metadataEnabled ? <td>{file.kind === "file" ? (
+                    <td data-label="Ukuran">{file.kind === "folder" ? "—" : formatSize(file.size)}</td>
+                    <td data-label="Diubah">{formatDate(file.modifiedAt)}</td>
+                    {metadataEnabled ? <td data-label="Status metadata">{file.kind === "file" ? (
                       <span className={"documents-registry-status status-" + (file.registry_status ?? "unregistered")}>
                         {status(file.registry_status, (file.registry?.stakeholders.length ?? 0) +
                           (file.registry?.activities.length ?? 0))}
                       </span>
                     ) : "—"}</td> : null}
-                    <td>{file.kind === "file" ? (
+                    <td data-label="Aksi">{file.kind === "file" ? (
                       <Link className="action-button secondary documents-view-button"
                         href={documentDetailHref(selected, file.name)}>
                         <Icon name="eye" />Lihat
