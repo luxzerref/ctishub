@@ -23,7 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("justctis.theme");var a=localStorage.getItem("justctis.accent");document.documentElement.dataset.theme=t==="dark"?"dark":"light";if(["sage","sky","lavender","rose","peach","mint"].includes(a))document.documentElement.dataset.accent=a;}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement;var t="light",a="sage",n="normal";try{var s=localStorage.getItem("justctis.theme"),c=localStorage.getItem("justctis.accent"),p=localStorage.getItem("justctis.density");if(["light","dark","system"].includes(s))t=s;if(["sage","sky","lavender","rose","peach","mint","teal","indigo"].includes(c))a=c;if(["compact","normal","comfortable"].includes(p))n=p;}catch(e){}var dark=false;try{dark=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}d.dataset.theme=t==="system"?(dark?"dark":"light"):t;d.dataset.themePreference=t;d.dataset.accent=a;d.dataset.density=n;})();`,
           }}
         />
       </head>
