@@ -3,6 +3,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { stakeholderDateInput } from "@/modules/stakeholders/year";
 import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
+import { CtisButton } from "@/components/ui/ctis-actions";
+import { Icon } from "@/components/ui/icon";
 
 import type {
   StakeholderIpAssetDto,
@@ -68,15 +70,15 @@ function MutationForm({
   }
 
   return (
-    <details className="stakeholder-related-form">
-      <summary>{title}</summary>
-      <form className="form-grid" onSubmit={submit}>
+    <details className="stakeholder-related-form ctis-inline-form">
+      <summary><Icon name="pencil" />{title}</summary>
+      <form className="form-grid ctis-form-layout" onSubmit={submit}>
         {children}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
-          <button className="action-button" disabled={saving} type="submit">
+          <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
             {saving ? "Menyimpan…" : "Simpan"}
-          </button>
+          </CtisButton>
         </div>
       </form>
     </details>
