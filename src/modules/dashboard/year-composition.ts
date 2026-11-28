@@ -93,12 +93,12 @@ export function buildDashboardYearComposition({
   showZero: boolean;
 }): DashboardYearComposition {
   const entries = mode === "iiv" ? bySector : byLabel;
-  const categoryNames = new Map<string | null, string>(
+  const knownCategoryPairs: Array<readonly [string | null, string]> =
     mode === "iiv"
       ? sectors.filter((sector) => sector.sector_id !== null)
-        .map((sector) => [sector.sector_id!, sector.sector_name])
-      : ctisLabelOptions.map((label) => [label.code, label.name]),
-  );
+        .map((sector): readonly [string, string] => [sector.sector_id!, sector.sector_name])
+      : ctisLabelOptions.map((label): readonly [string, string] => [label.code, label.name]);
+  const categoryNames = new Map<string | null, string>(knownCategoryPairs);
   const allYears = new Set<number>();
   const perYear = new Map<number, Map<string | null, number>>();
   const totalCategories = new Map<string | null, number>();
