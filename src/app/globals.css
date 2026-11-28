@@ -3397,7 +3397,7 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   font:800 14px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);
 }
 .dashboard-year-classification-rail{
-  display:flex;flex-direction:column;justify-content:flex-end;min-height:204px;
+  display:flex;flex-direction:column;justify-content:flex-end;height:204px;
   width:100%;border-bottom:1px solid var(--line);
 }
 .dashboard-year-classification-stack{
