@@ -359,27 +359,24 @@ export function ReferenceManagement() {
                   <td>{row.usageCount} data</td>
                   <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
-                    <button className="action-button secondary" disabled={busy}
-                      onClick={() => startEditing(row)} type="button">Edit</button>
-                    <button className="action-button secondary" disabled={busy}
-                      onClick={() => void toggle(row)} type="button">
+                    <CtisButton intent="edit" icon="pencil" disabled={busy}
+                      onClick={() => startEditing(row)}>Edit</CtisButton>
+                    <CtisButton intent={row.isActive ? "archive" : "save"}
+                      icon={row.isActive ? "lock" : "check-circle"} disabled={busy}
+                      onClick={() => void toggle(row)}>
                       {row.isActive ? "Nonaktifkan" : "Aktifkan"}
-                    </button>
-                    <button
+                    </CtisButton>
+                    <CtisButton intent="danger" icon="trash" className="admin-delete-button"
                       aria-label={`Hapus pilihan ${row.code}`}
-                      className="action-button admin-delete-button"
                       disabled={busy || row.usageCount > 0 || row.isProtected}
                       onClick={() => void remove(row)}
                       title={row.isProtected
                         ? "Kode default sistem tidak dapat dihapus"
                         : row.usageCount > 0
                           ? "Pilihan sudah digunakan dalam data operasional. Nonaktifkan saja."
-                          : "Hapus pilihan secara permanen"}
-                      type="button"
-                    >
-                      <Icon name="trash" />
-                      <span>Hapus</span>
-                    </button>
+                          : "Hapus pilihan secara permanen"}>
+                      Hapus
+                    </CtisButton>
                   </td>
                 </tr>
               ))}
