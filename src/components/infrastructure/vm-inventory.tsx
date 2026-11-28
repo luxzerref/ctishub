@@ -493,7 +493,7 @@ export function VmInventory({
                       <Link href={`/infrastructure/${encodeURIComponent(asset.id)}`}>
                         {asset.name}
                       </Link>
-                      <small>{asset.hostname ?? asset.assetCode}</small>
+                      <small>{asset.hostname ?? "—"}</small>
                     </td>
                     <td>{asset.ipAddress ?? "—"}</td>
                     <td>{displayReferenceValue(asset.operatingSystem, osOptions)}</td>

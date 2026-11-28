@@ -31,7 +31,6 @@ export function VmAssetForm({
       return value || null;
     };
     const payload = {
-      asset_code: nullable("asset_code"),
       name: String(form.get("name") ?? "").trim(),
       hostname: nullable("hostname"),
       ip_address: nullable("ip_address"),
@@ -67,7 +66,7 @@ export function VmAssetForm({
           response.status === 403
             ? "Akun Anda belum memiliki permission untuk menyimpan data VM."
             : result?.error?.code === "CONFLICT"
-              ? "Kode inventaris tersebut sudah digunakan."
+              ? "Terjadi konflik identitas VM. Periksa data inventaris."
               : "VM belum berhasil disimpan. Periksa isian dan coba lagi.",
         );
         return;
@@ -93,22 +92,12 @@ export function VmAssetForm({
       <div className="panel-head">
         <div>
           <h2 id="vm-asset-form-title">{asset ? "Edit VM" : "Data VM"}</h2>
-          <p>Isi hanya kode inventaris dan nama VM; detail teknis dapat ditambahkan nanti.</p>
+          <p>Nama VM wajib diisi; identitas internal dibuat otomatis oleh sistem.</p>
         </div>
       </div>
       <form className="form-grid vm-asset-form ctis-form-layout" onSubmit={submit}>
         <CtisFormSection title="Identitas dan Status VM" description="Detail utama inventaris infrastruktur." icon="monitor" />
-        <p className="vm-form-wide">Kolom wajib: Kode Inventaris dan Nama VM. Status default Running.</p>
-        <label className="field">
-          Kode Inventaris
-          <input
-            autoComplete="off"
-            defaultValue={asset?.assetCode ?? ""}
-            maxLength={64}
-            name="asset_code"
-            required
-          />
-        </label>
+        <p className="vm-form-wide">Kolom wajib: Nama VM. Status default Running.</p>
         <label className="field">
           Nama VM
           <input

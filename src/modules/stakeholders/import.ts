@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
+import { newInternalIdentity } from "@/lib/internal-identity";
 
 import { prisma } from "@/lib/prisma";
 import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
@@ -17,6 +18,7 @@ const templateHeaders = [
   "ownership_type",
   "industry_subsector",
   "parent_stakeholder_code",
+  "parent_stakeholder_id",
   "pic_name",
   "submitted_at",
   "implemented_at",
@@ -24,6 +26,8 @@ const templateHeaders = [
   "pembina_sektor",
   "labeling_ctis",
 ] as const;
+// New templates omit legacy identity columns; old files remain accepted.
+const newTemplateHeaders = templateHeaders.filter(header => header !== "code" && header !== "parent_stakeholder_code");
 
 const importAliases: Record<string, string> = {
   stakeholder_code: "code",
@@ -50,7 +54,7 @@ export type StakeholderImportRowResult = {
 type ParsedImportRow = {
   row: number;
   input: StakeholderMutationInput;
-  code: string;
+  code: string | null;
   name: string;
 };
 
@@ -111,7 +115,7 @@ async function readRows(buffer: Buffer, filename: string): Promise<Array<{ row: 
     throw new StakeholderImportError(400, "UNSUPPORTED_COLUMN");
   }
   if (new Set(headers).size !== headers.length) throw new StakeholderImportError(400, "DUPLICATE_COLUMN");
-  for (const required of ["code", "name", "status"]) {
+  for (const required of ["name", "status"]) {
     if (!headers.includes(required)) throw new StakeholderImportError(400, "REQUIRED_COLUMN_MISSING");
   }
 
@@ -140,7 +144,7 @@ function toMutationInput(
   parentId: string | null,
 ): StakeholderMutationInput {
   return parseStakeholderMutation({
-    code: values.code,
+    ...(values.code ? { code: values.code } : {}),
     name: values.name,
     status: values.status,
     sector_id: sectorId,
@@ -170,18 +174,20 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
   });
   const activeOrganizationTypes = new Set(organizationTypes.map((item) => item.code));
   const requestedParentCodes = [...new Set(rows.map(({ values }) => values.parent_stakeholder_code).filter(Boolean))];
+  const requestedParentIds = [...new Set(rows.map(({ values }) => values.parent_stakeholder_id).filter(Boolean))];
   const [ownershipOptions, subsectorOptions, parents] = await Promise.all([
     prisma.referenceOption.findMany({ where: { category: "ownership_type", isActive: true }, select: { code: true } }),
     prisma.referenceOption.findMany({ where: { category: "industry_subsector", isActive: true },
       select: { code: true, sectorId: true } }),
-    requestedParentCodes.length
-      ? prisma.stakeholder.findMany({ where: { archivedAt: null, code: { in: requestedParentCodes } },
+    requestedParentCodes.length || requestedParentIds.length
+      ? prisma.stakeholder.findMany({ where: { archivedAt: null, OR: [{ code: { in: requestedParentCodes } }, { id: { in: requestedParentIds } }] },
           select: { id: true, code: true } })
       : Promise.resolve([]),
   ]);
   const validOwnership = new Set(ownershipOptions.map((item) => item.code));
   const subsectorsByCode = new Map(subsectorOptions.map((item) => [item.code, item.sectorId]));
   const parentIds = new Map(parents.map((item) => [item.code, item.id]));
+  const knownParentIds = new Set(parents.map(item => item.id));
 
 
   const results: StakeholderImportRowResult[] = [];
@@ -206,15 +212,21 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     if (values.industry_subsector && subsectorsByCode.get(values.industry_subsector) !== sectorId) {
       errors.push("INVALID_SUBSECTOR");
     }
-    const parentId = values.parent_stakeholder_code
-      ? parentIds.get(values.parent_stakeholder_code) ?? null : null;
-    if (values.parent_stakeholder_code && !parentId) errors.push("INVALID_PARENT");
+    const legacyParent = values.parent_stakeholder_code ? parentIds.get(values.parent_stakeholder_code) ?? null : null;
+    const parentId = values.parent_stakeholder_id
+      ? (knownParentIds.has(values.parent_stakeholder_id) ? values.parent_stakeholder_id : null)
+      : legacyParent;
+    if ((values.parent_stakeholder_code && !legacyParent) ||
+        (values.parent_stakeholder_id && !parentId) ||
+        (values.parent_stakeholder_id && values.parent_stakeholder_code && parentId !== legacyParent)) {
+      errors.push("INVALID_PARENT");
+    }
     try {
       const input = toMutationInput(values, sectorId ?? null, parentId);
-      if (!input.code || !input.name) throw new Error("REQUIRED_FIELD");
-      if (incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
+      if (!input.name) throw new Error("REQUIRED_FIELD");
+      if (input.code && incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
       if (incomingNames.has(input.name.toLowerCase())) errors.push("DUPLICATE_FILE_NAME");
-      incomingCodes.add(input.code.toLowerCase());
+      if (input.code) incomingCodes.add(input.code.toLowerCase());
       incomingNames.add(input.name.toLowerCase());
       candidates.push({ row, values, input });
     } catch (error) {
@@ -243,13 +255,13 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
   for (const candidate of candidates) {
     const result = results.find((item) => item.row === candidate.row);
     if (!result) continue;
-    if (existingCodes.has(candidate.input.code!.toLowerCase())) result.errors.push("DUPLICATE_CODE");
+    if (candidate.input.code && existingCodes.has(candidate.input.code.toLowerCase())) result.errors.push("DUPLICATE_CODE");
     if (existingNames.has(candidate.input.name!.toLowerCase())) result.errors.push("DUPLICATE_NAME");
     if (!result.errors.length) {
       validRows.push({
         row: candidate.row,
         input: candidate.input,
-        code: candidate.input.code!,
+        code: candidate.input.code ?? null,
         name: candidate.input.name!,
       });
     }
@@ -276,9 +288,9 @@ export async function importStakeholders(
 ): Promise<{ rows: StakeholderImportRowResult[]; created: number; skipped: number }> {
   const preview = await createPreview(await readRows(buffer, filename));
   await prisma.$transaction(async (transaction) => {
-    const codes = preview.validRows.map(({ code }) => code);
+    const codes = preview.validRows.map(({ code }) => code).filter((code): code is string => code !== null);
     const names = preview.validRows.map(({ name }) => name);
-    if (codes.length) {
+    if (names.length) {
       const conflicts = await transaction.stakeholder.findMany({
         where: {
           OR: [
@@ -338,9 +350,11 @@ export async function importStakeholders(
           (input.industrySubsectorCode && (!subsector || subsector.sectorId !== input.sectorId))) {
         throw new StakeholderImportError(409, "IMPORT_CONFLICT");
       }
+      const generatedId = row.code === null ? newInternalIdentity() : undefined;
       const stakeholder = await transaction.stakeholder.create({
         data: {
-          code: row.code,
+          ...(generatedId ? { id: generatedId } : {}),
+          code: row.code ?? generatedId!,
           name: row.name,
           status: input.status,
           legalName: input.legalName ?? null,
@@ -390,13 +404,13 @@ export async function importStakeholders(
 
 export async function createStakeholderImportTemplate(format: "csv" | "xlsx"): Promise<Buffer> {
   if (format === "csv") {
-    return Buffer.from(`${templateHeaders.join(",")}\r\n`, "utf8");
+    return Buffer.from(`${newTemplateHeaders.join(",")}\r\n`, "utf8");
   }
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Stakeholders");
-  worksheet.addRow([...templateHeaders]);
+  worksheet.addRow([...newTemplateHeaders]);
   // Excel templates use plain numeric year cells, not date pickers.
-  worksheet.getColumn(11).numFmt = "0";
-  worksheet.getColumn(12).numFmt = "0";
+  worksheet.getColumn(newTemplateHeaders.indexOf("submitted_at") + 1).numFmt = "0";
+  worksheet.getColumn(newTemplateHeaders.indexOf("implemented_at") + 1).numFmt = "0";
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

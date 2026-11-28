@@ -91,7 +91,7 @@ describe("Stakeholder submission and implementation date precision", () => {
     expect(importer).toContain('"submitted_at"');
     expect(importer).toContain('"implemented_at"');
     expect(importer).toContain("value >= 1000 && value <= 9999");
-    expect(importer).toContain('worksheet.getColumn(11).numFmt = "0"');
+    expect(importer).toContain('worksheet.getColumn(newTemplateHeaders.indexOf("submitted_at") + 1).numFmt = "0"');
     expect(importer).toContain("date.toISOString().slice(0, 10)");
     expect(ui).toContain("Kolom submitted_at dan implemented_at");
   });

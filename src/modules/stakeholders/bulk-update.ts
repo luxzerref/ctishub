@@ -16,6 +16,7 @@ import {
 
 export { BULK_UPDATE_MAX_BYTES } from "@/modules/stakeholders/bulk-update-contract";
 type Editable = BulkUpdateEditableColumn;
+const exportHeaders = bulkUpdateHeaders.filter(header => header !== "code");
 type PreparedRow = { id: string; version: number; input: StakeholderMutationInput };
 export type PreparedBulkUpdate = { preview: BulkUpdatePreview; updates: PreparedRow[] };
 
@@ -67,7 +68,7 @@ async function readUpdateSheet(bytes: Buffer, filename: string) {
     stringifyCell(header.getCell(i + 1).value, false).replace(/^\uFEFF/, "").toLowerCase());
   if (new Set(headers).size !== headers.length ||
       headers.some(h => !(bulkUpdateHeaders as readonly string[]).includes(h)) ||
-      !["stakeholder_id", "code", "version"].every(h => headers.includes(h))) {
+      !["stakeholder_id", "version"].every(h => headers.includes(h))) {
     throw new BulkUpdateError(400, "INVALID_HEADERS");
   }
   const rows: Array<{ row: number; values: Record<string, string> }> = [];
@@ -120,7 +121,7 @@ function exportValues(row: Profile): Record<Editable, string> {
 function listProfiles() {
   return prisma.stakeholder.findMany({
     where: { archivedAt: null },
-    orderBy: [{ code: "asc" }, { id: "asc" }],
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: BULK_UPDATE_MAX_ROWS,
     select: {
       id: true, code: true, version: true, name: true, legalName: true,
@@ -140,7 +141,7 @@ function listProfiles() {
 export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buffer> {
   const records = await prisma.stakeholder.findMany({
     where: { archivedAt: null },
-    orderBy: [{ code: "asc" }, { id: "asc" }],
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     skip: (page - 1) * BULK_UPDATE_MAX_ROWS,
     take: BULK_UPDATE_MAX_ROWS,
     select: {
@@ -159,9 +160,9 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "JUSTCTIS HUB";
   const sheet = workbook.addWorksheet("Update Stakeholder");
-  sheet.addRow([...bulkUpdateHeaders]);
+  sheet.addRow([...exportHeaders]);
   sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = { from: "A1", to: "U1" };
+  sheet.autoFilter = { from: "A1", to: "T1" };
   sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
   sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF283257" } };
   sheet.columns.forEach((column, index) => {
@@ -170,23 +171,23 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   });
   for (const record of records) {
     const values = exportValues(record);
-    const row = sheet.addRow([record.id, record.code, record.version,
+    const row = sheet.addRow([record.id, record.version,
       ...bulkUpdateHeaders.slice(3).map(key => values[key as Editable])]);
-    row.getCell(3).numFmt = "0";
-    row.getCell(16).dataValidation = {
+    row.getCell(exportHeaders.indexOf("version") + 1).numFmt = "0";
+    row.getCell(exportHeaders.indexOf("pembina_sektor") + 1).dataValidation = {
       type: "list", allowBlank: true,
       formulae: [`"${sectorSupervisorOptions.map(option => option.code).join(",")}"`],
     };
     // Excel lists all codes; the server validates the parent-label match at
     // preview time, including files edited by programs that ignore dropdowns.
-    row.getCell(21).dataValidation = {
+    row.getCell(exportHeaders.indexOf("labeling_ctis") + 1).dataValidation = {
       type: "list", allowBlank: true,
       formulae: [`"${ctisLabelOptions.map(option => option.code).join(",")}"`],
     };
   }
   const instruction = workbook.addWorksheet("Petunjuk");
   instruction.addRow(["UPDATE STAKEHOLDER SAJA — TIDAK MEMBUAT RECORD BARU"]);
-  instruction.addRow(["1. Edit sel pada sheet 'Update Stakeholder'. Jangan ubah stakeholder_id, code, version."]);
+  instruction.addRow(["1. Edit sel pada sheet 'Update Stakeholder'. Jangan ubah stakeholder_id dan version. Kolom code pada template lama bersifat kompatibilitas."]);
   instruction.addRow(["2. Kolom yang dibiarkan kosong TIDAK menghapus nilai lama."]);
   instruction.addRow(["3. Gunakan __CLEAR__ pada kolom opsional untuk menghapus isian."]);
   instruction.addRow(["4. Pembina Sektor: D34, D41, D42, D43, D44, atau INT (Internal Uker BSSN)."]);
@@ -265,7 +266,7 @@ export async function prepareStakeholderBulkUpdate(
     if (seen.has(id)) errors.push("ID_DUPLICATE");
     seen.add(id);
     if (!profile || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) errors.push("ID_NOT_FOUND");
-    if (profile && code !== profile.code) errors.push("CODE_MISMATCH");
+    if (profile && "code" in values && code !== profile.code) errors.push("CODE_MISMATCH");
     const version = Number(values.version);
     if (!Number.isSafeInteger(version) || version < 1 ||
         (profile && version !== profile.version)) errors.push("VERSION_CONFLICT");

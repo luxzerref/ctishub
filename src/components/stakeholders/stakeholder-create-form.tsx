@@ -39,7 +39,6 @@ export function StakeholderCreateForm({
     setError("");
     const form = new FormData(event.currentTarget);
     const payload = {
-      code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
       legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
@@ -63,10 +62,10 @@ export function StakeholderCreateForm({
       });
       if (!response.ok) {
         setError(response.status === 409
-          ? "Kode atau nama stakeholder sudah digunakan."
+          ? "Nama stakeholder sudah digunakan atau terjadi konflik data."
           : response.status === 403
             ? "Akun Anda belum memiliki akses untuk menambah stakeholder."
-            : "Stakeholder belum berhasil disimpan. Pastikan sektor, jenis organisasi dan kode terisi benar.");
+            : "Stakeholder belum berhasil disimpan. Pastikan sektor dan jenis organisasi terisi benar.");
         return;
       }
       // A 201 response means the record was saved even if JSON cannot be decoded.
@@ -90,11 +89,6 @@ export function StakeholderCreateForm({
       </div>
       <form className="form-grid stakeholder-mutation-form ctis-form-layout" onSubmit={submit}>
         <CtisFormSection title="Identitas Organisasi" description="Data dasar untuk direktori stakeholder." icon="building" />
-        <label className="field">
-          Kode internal
-          <input autoComplete="off" maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
-          <small className="stakeholder-internal-hint">Untuk identifikasi database, tidak tampil di tabel/profil.</small>
-        </label>
         <label className="field">
           Nama singkat / alias
           <input maxLength={160} name="name" placeholder="Mis. KEMENKEU" required />

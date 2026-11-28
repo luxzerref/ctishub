@@ -13,7 +13,7 @@ describe("Master Data row numbers", () => {
     expect(source).toContain('<td className="admin-row-number" data-label="No.">{index + 1}</td>');
     expect(source).toContain(
       source.includes("Master Data — Pilihan Formulir")
-        ? 'colSpan={category === "industry_subsector" ? 7 : 6}'
+        ? 'colSpan={category === "industry_subsector" ? 6 : 5}'
         : "colSpan={6}",
     );
   });

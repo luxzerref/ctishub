@@ -39,10 +39,6 @@ export function ReferenceManagement() {
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [originalCode, setOriginalCode] = useState("");
-  const [protectedCode, setProtectedCode] = useState(false);
-  const [originalUsageCount, setOriginalUsageCount] = useState(0);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [subsectorSectorId, setSubsectorSectorId] = useState("");
@@ -63,7 +59,6 @@ export function ReferenceManagement() {
     matchesFilter: (row, filter) => matchesAdminStatus(row.isActive, filter),
     sort, direction,
     comparators: {
-      code: (a, b) => compareAdminText(a.code, b.code),
       label: (a, b) => compareAdminText(a.label, b.label),
       status: (a, b) => Number(a.isActive) - Number(b.isActive),
     },
@@ -100,10 +95,6 @@ export function ReferenceManagement() {
   function reset() {
     setEditing(null);
     setCreating(false);
-    setCode("");
-    setOriginalCode("");
-    setProtectedCode(false);
-    setOriginalUsageCount(0);
     setLabel("");
     setDescription("");
     setSubsectorSectorId("");
@@ -112,10 +103,6 @@ export function ReferenceManagement() {
   function startEditing(row: ReferenceRow) {
     reset();
     setEditing(row.id);
-    setCode(row.code);
-    setOriginalCode(row.code);
-    setProtectedCode(row.isProtected);
-    setOriginalUsageCount(row.usageCount);
     setLabel(row.label);
     setDescription(row.description ?? "");
     setSubsectorSectorId(row.sectorId ?? "");
@@ -125,18 +112,6 @@ export function ReferenceManagement() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const renamed = Boolean(editing && code !== originalCode);
-    if (renamed) {
-      if (protectedCode) {
-        setError("Kode baku CTIS tidak boleh diubah. Nama dan deskripsinya tetap bisa diedit.");
-        return;
-      }
-      if (!window.confirm(
-        `Ubah kode teknis ${originalCode} menjadi ${code}?\n\n` +
-        `${originalUsageCount} data terkait akan diperbarui otomatis dalam satu transaksi.\n` +
-        "ID stakeholder, kegiatan, dan VM tetap sama; perubahan tercatat di Audit Log.",
-      )) return;
-    }
     setBusy(true);
     setError("");
     setFeedback("");
@@ -148,11 +123,10 @@ export function ReferenceManagement() {
       if (editing) {
         await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", {
           ...common,
-          ...(renamed ? { code, expected_code: originalCode, confirm_code_change: true } : {}),
         });
       } else {
         await apiRequest("/api/v1/admin/reference-options", "POST", {
-          ...common, code, category,
+          ...common, category,
         });
       }
       reset();
@@ -179,7 +153,7 @@ export function ReferenceManagement() {
   async function remove(row: ReferenceRow) {
     if (busy || row.usageCount > 0 || row.isProtected) return;
     if (!window.confirm(
-      `Hapus PERMANEN pilihan ${row.label} (${row.code}) dari kategori ini?\n\nTindakan tidak dapat dibatalkan. Data yang sudah menggunakan kode ini akan selalu dilindungi oleh server.`,
+      `Hapus PERMANEN pilihan ${row.label} dari kategori ini?\n\nTindakan tidak dapat dibatalkan. Data yang sudah menggunakan kode ini akan selalu dilindungi oleh server.`,
     )) return;
 
     setBusy(true); setError(""); setFeedback("");
@@ -196,7 +170,7 @@ export function ReferenceManagement() {
       setError(code === "REFERENCE_IN_USE"
         ? "Pilihan ini sudah digunakan dalam data operasional, sehingga tidak boleh dihapus. Gunakan Nonaktifkan."
         : code === "REFERENCE_DEFAULT_PROTECTED"
-          ? "Kode baku CTIS dilindungi dan tidak dapat dihapus."
+          ? "Pilihan baku CTIS dilindungi dan tidak dapat dihapus."
           : code);
     } finally {
       setBusy(false);
@@ -255,9 +229,9 @@ export function ReferenceManagement() {
           </select>
         </label>
         <div>
-          <p className="admin-hint">Kode teknis dapat diperbaiki melalui Edit. Jika sudah digunakan, sistem memperbarui data terkait secara aman. Nama adalah label yang tampil pada dropdown dan pilihan otomatis disusun A–Z.</p>
+          <p className="admin-hint">Nama pilihan ditampilkan pada formulir dan diurutkan A–Z. ID dibuat otomatis. Referensi impor lama masih dapat dilihat bila diperlukan.</p>
           {category === "ownership_type" ? (
-            <p className="admin-hint">OWN001–OWN009 adalah kategori baku yang dilindungi. Untuk tambahan kategori kepemilikan, gunakan kode OWN010 sampai OWN999. Pilihan tambahan dapat diedit dan hanya dapat dihapus jika belum digunakan.</p>
+            <p className="admin-hint">Kategori kepemilikan baku dilindungi. Pilihan tambahan dapat dibuat tanpa kode dan hanya dapat dihapus jika belum digunakan.</p>
           ) : null}
         </div>
       </div>
@@ -266,24 +240,8 @@ export function ReferenceManagement() {
       {creating || editing ? (
         <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void submit(event)}>
           <CtisFormSection title={editing ? "Edit pilihan formulir" : "Tambah pilihan formulir"}
-            description="Perubahan kode referensi mengikuti validasi dan perlindungan relasi yang berlaku."
+            description="Nama dan deskripsi dapat diubah tanpa mengganti identitas atau relasi data."
             icon="layers" />
-          <p className="admin-reference-field-guide">Contoh: Kode <code>GOVERNMENT</code> disimpan pada database, sedangkan Nama <strong>Instansi Pemerintah</strong> ditampilkan kepada pengguna. Pilihan otomatis diurutkan berdasarkan Nama (A–Z).</p>
-          <label className="field">
-            Kode teknis (tersimpan di data)
-            <input disabled={Boolean(editing) && protectedCode} maxLength={64} onChange={(event) =>
-              setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))}
-              placeholder={category === "ownership_type" ? "OWN010" : "CONTOH_KODE"}
-              pattern={category === "ownership_type" && creating ? "OWN(0[1-9][0-9]|[1-9][0-9]{2})" : undefined}
-              required value={code} />
-            {editing ? (
-              <small className="admin-code-edit-note">
-                {protectedCode
-                  ? "Kode baku CTIS dilindungi. Nama dan Deskripsi tetap dapat diubah."
-                  : `Perubahan kode akan memperbarui ${originalUsageCount} data terkait. Konfirmasi diperlukan sebelum menyimpan.`}
-              </small>
-            ) : null}
-          </label>
           <label className="field">
             Nama pilihan (ditampilkan ke pengguna)
             <input maxLength={160} onChange={(event) => setLabel(event.target.value)}
@@ -323,7 +281,6 @@ export function ReferenceManagement() {
           onSort={setSort}
           sorts={[
             { value: "label", label: "Nama" },
-            { value: "code", label: "Kode" },
             { value: "status", label: "Status" },
           ]}
           direction={direction}
@@ -337,7 +294,6 @@ export function ReferenceManagement() {
           <table className={`data-table admin-table ctis-mobile-card-table admin-table-reference${category === "industry_subsector" ? " admin-table-reference-subsector" : ""}`}>
             <thead><tr>
               <th className="admin-row-number" scope="col">No.</th>
-              <th scope="col">Kode</th>
               <th scope="col">Nama</th>
               {category === "industry_subsector" ? <th scope="col">Sektor</th> : null}
               <th scope="col">Digunakan</th>
@@ -348,10 +304,10 @@ export function ReferenceManagement() {
               {visibleRows.map((row, index) => (
                 <tr key={row.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
-                  <td data-label="Kode"><code>{row.code}</code></td>
                   <td data-label="Nama">
                     <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
+                    <details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{row.code}</code></details>
                   </td>
                   {category === "industry_subsector" ? (
                     <td data-label="Sektor">{row.sectorId && sectorById.has(row.sectorId)
@@ -369,11 +325,11 @@ export function ReferenceManagement() {
                       {row.isActive ? "Nonaktifkan" : "Aktifkan"}
                     </CtisButton>
                     <CtisButton intent="danger" icon="trash" className="admin-delete-button"
-                      aria-label={`Hapus pilihan ${row.code}`}
+                      aria-label={`Hapus pilihan ${row.label}`}
                       disabled={busy || row.usageCount > 0 || row.isProtected}
                       onClick={() => void remove(row)}
                       title={row.isProtected
-                        ? "Kode default sistem tidak dapat dihapus"
+                        ? "Pilihan baku sistem tidak dapat dihapus"
                         : row.usageCount > 0
                           ? "Pilihan sudah digunakan dalam data operasional. Nonaktifkan saja."
                           : "Hapus pilihan secara permanen"}>
@@ -382,12 +338,12 @@ export function ReferenceManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 7 : 6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
+              {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 6 : 5}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
         </CtisTableView>
       )}
-      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Kode baku SKT/ORG/OWN dilindungi; untuk pilihan yang digunakan, gunakan Nonaktifkan.</p>
+      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Pilihan baku dilindungi; untuk pilihan yang digunakan, gunakan Nonaktifkan.</p>
     </section>
   );
 }

@@ -42,9 +42,9 @@ describe("Stakeholder list query validation", () => {
     );
   });
 
-  it("defaults to stakeholder registration code ascending when no sort was provided", () => {
+  it("defaults to stakeholder name ascending when no sort was provided", () => {
     expect(parseStakeholderListQuery(new URLSearchParams())).toMatchObject({
-      sort: "code",
+      sort: "name",
       order: "asc",
     });
     expect(parseStakeholderListQuery(new URLSearchParams("sort=status&order=desc"))).toMatchObject({
@@ -58,7 +58,7 @@ describe("Stakeholder list query validation", () => {
       new URLSearchParams(`page=1&page_size=${pageSize}`),
     );
     expect(query.pageSize).toBe(pageSize);
-    expect(query.sort).toBe("code");
+    expect(query.sort).toBe("name");
     expect(query.order).toBe("asc");
   });
 

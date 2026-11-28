@@ -79,7 +79,7 @@ export function parseVmAssetMutation(value: unknown, partial = false): VmAssetIn
   for (const key of Object.keys(value)) {
     if (!allowedFields.has(key)) throw new VmAssetInputError("INVALID_FIELD", key);
   }
-  if (!partial && (!("asset_code" in value) || !("name" in value))) {
+  if (!partial && !("name" in value)) {
     throw new VmAssetInputError("REQUIRED_FIELD");
   }
   if (partial && Object.keys(value).length === 0) throw new VmAssetInputError("EMPTY_UPDATE");

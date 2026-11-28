@@ -241,7 +241,7 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
   const search = params.get("search") ?? "";
   if (search.length > 160) throw new StakeholderQueryError("search");
 
-  const sort = params.get("sort") ?? "code";
+  const sort = params.get("sort") ?? "name";
   if (!(stakeholderSortFields as readonly string[]).includes(sort)) throw new StakeholderQueryError("sort");
   const order = params.get("order") ?? "asc";
   if (order !== "asc" && order !== "desc") throw new StakeholderQueryError("order");

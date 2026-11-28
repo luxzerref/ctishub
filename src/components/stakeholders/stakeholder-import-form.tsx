@@ -38,7 +38,7 @@ function errorMessage(code: string): string {
     UNSUPPORTED_FILE: "Gunakan file CSV atau XLSX.",
     UNSUPPORTED_COLUMN: "Ada kolom yang tidak dikenali. Unduh template untuk melihat kolom yang didukung.",
     DUPLICATE_COLUMN: "Nama kolom tidak boleh berulang.",
-    REQUIRED_COLUMN_MISSING: "Kolom code, name, dan status wajib tersedia.",
+    REQUIRED_COLUMN_MISSING: "Kolom name dan status wajib tersedia.",
     FORMULAS_NOT_ALLOWED: "File tidak boleh berisi formula atau macro.",
     INVALID_CELL_VALUE: "Gunakan nilai teks, angka, atau tanggal biasa tanpa formula dan tautan tersemat.",
     EMPTY_FILE: "File tidak memiliki baris data.",
@@ -92,6 +92,7 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
         <div>
           <h2 id="stakeholder-import-title">Import stakeholder</h2>
           <p>CSV/XLSX, maksimum 500 baris dan 2 MB. Import ulang tidak menimpa data yang ada.</p>
+          <p>ID stakeholder dibuat otomatis. Template lama yang memiliki kolom code tetap dapat digunakan.</p>
           <p>Kolom submitted_at dan implemented_at opsional: boleh isi tahun (2023) atau tanggal lengkap (2023-09-27). Tahun dipakai untuk rekap; tanggal lengkap disimpan jika tersedia.</p>
           <p>Kolom pembina_sektor (D34, D41, D42, D43, D44, INT) dan labeling_ctis juga opsional.
             Kode Labeling CTIS harus sesuai Pembina Sektor; lihat pilihan valid pada profil stakeholder.</p>
@@ -136,12 +137,11 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
           </p>
           <div className="table-wrap">
             <table className="data-table">
-              <thead><tr><th scope="col">Baris</th><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Hasil validasi</th></tr></thead>
+              <thead><tr><th scope="col">Baris</th><th scope="col">Nama</th><th scope="col">Hasil validasi</th></tr></thead>
               <tbody>
                 {report.rows.map((row) => (
                   <tr key={row.row}>
                     <td>{row.row}</td>
-                    <td>{row.code ?? "—"}</td>
                     <td>{row.name ?? "—"}</td>
                     <td>{row.errors.length ? row.errors.map((code) => errorLabels[code] ?? "Data invalid").join(", ") : "Valid"}</td>
                   </tr>

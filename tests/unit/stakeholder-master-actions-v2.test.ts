@@ -30,7 +30,7 @@ describe("Master Data ownership extensions and visible actions", () => {
 
   it("lets users create ownership options and keeps core codes protected", () => {
     expect(ui).toContain('disabled={category === "organization_type"}');
-    expect(ui).toContain("OWN001–OWN009 adalah kategori baku yang dilindungi");
+    expect(ui).toContain("Kategori kepemilikan baku dilindungi");
     expect(backend).toContain('if (current.category === "ownership_type"');
   });
 
@@ -57,6 +57,6 @@ describe("Master Data ownership extensions and visible actions", () => {
     expect(css).toContain(".admin-console .admin-table-reference{min-width:920px;}");
     expect(css).toContain(".admin-console .admin-table-reference-subsector{min-width:1180px;}");
     expect(css).toContain("white-space:nowrap;overflow-wrap:normal;");
-    expect(css).toContain(".admin-console .admin-table-reference-subsector th:nth-child(7){width:22%;}");
+    expect(css).toContain(".admin-console .admin-table-reference-subsector th:nth-child(6){width:25%;}");
   });
 });

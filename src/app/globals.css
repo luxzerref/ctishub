@@ -1465,19 +1465,17 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
    Subsectors use a seventh column with additional horizontal scroll space. */
 .admin-console .admin-table-reference{min-width:920px;}
 .admin-console .admin-table-reference th:nth-child(1){width:6%;}
-.admin-console .admin-table-reference th:nth-child(2){width:16%;}
-.admin-console .admin-table-reference th:nth-child(3){width:25%;}
+.admin-console .admin-table-reference th:nth-child(2){width:35%;}
+.admin-console .admin-table-reference th:nth-child(3){width:14%;}
 .admin-console .admin-table-reference th:nth-child(4){width:13%;}
-.admin-console .admin-table-reference th:nth-child(5){width:12%;}
-.admin-console .admin-table-reference th:nth-child(6){width:28%;}
+.admin-console .admin-table-reference th:nth-child(5){width:32%;}
 .admin-console .admin-table-reference-subsector{min-width:1180px;}
 .admin-console .admin-table-reference-subsector th:nth-child(1){width:5%;}
-.admin-console .admin-table-reference-subsector th:nth-child(2){width:12%;}
-.admin-console .admin-table-reference-subsector th:nth-child(3){width:20%;}
-.admin-console .admin-table-reference-subsector th:nth-child(4){width:18%;}
-.admin-console .admin-table-reference-subsector th:nth-child(5){width:13%;}
-.admin-console .admin-table-reference-subsector th:nth-child(6){width:10%;}
-.admin-console .admin-table-reference-subsector th:nth-child(7){width:22%;}
+.admin-console .admin-table-reference-subsector th:nth-child(2){width:25%;}
+.admin-console .admin-table-reference-subsector th:nth-child(3){width:21%;}
+.admin-console .admin-table-reference-subsector th:nth-child(4){width:13%;}
+.admin-console .admin-table-reference-subsector th:nth-child(5){width:11%;}
+.admin-console .admin-table-reference-subsector th:nth-child(6){width:25%;}
 .admin-console .admin-table-reference td.admin-actions{
   white-space:nowrap;overflow-wrap:normal;
 }
@@ -4508,3 +4506,8 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
     transition:none;
   }
 }
+
+/* Legacy import aliases are available on demand. */
+.admin-legacy-reference{margin-top:6px;color:var(--secondary);font:11px/1.5 var(--sans);}
+.admin-legacy-reference summary{cursor:pointer;}
+.admin-legacy-reference code{display:block;margin-top:4px;white-space:normal;overflow-wrap:anywhere;}

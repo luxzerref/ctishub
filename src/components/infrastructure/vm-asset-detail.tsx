@@ -181,7 +181,7 @@ export function VmAssetDetail({
       <section className="panel vm-detail-panel">
         <div className="panel-head vm-detail-header">
           <div>
-            <span className="vm-detail-code">{asset.assetCode}</span>
+            {asset.assetCode !== asset.id ? <span className="vm-detail-code" title="Referensi inventaris lama">{asset.assetCode}</span> : null}
             <h2>{asset.name}</h2>
             <p>
               {asset.hostname ?? "Hostname belum dicatat"} ·{" "}

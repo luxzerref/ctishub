@@ -144,7 +144,6 @@ export function StakeholderEditForm({
     const submittedValue = String(form.get("submitted_at") ?? "").trim();
     const implementedValue = String(form.get("implemented_at") ?? "").trim();
     const payload = {
-      code: String(form.get("code") ?? ""),
       name: String(form.get("name") ?? ""),
       legal_name: String(form.get("legal_name") ?? "") || null,
       sector_id: String(form.get("sector_id") ?? "") || null,
@@ -174,7 +173,7 @@ export function StakeholderEditForm({
       });
       if (!response.ok) {
         setError(response.status === 409
-          ? "Kode atau nama stakeholder sudah digunakan."
+          ? "Nama stakeholder sudah digunakan atau terjadi konflik data."
           : response.status === 403
             ? "Akun Anda belum memiliki akses untuk mengubah stakeholder."
             : "Perubahan belum berhasil disimpan. Periksa isian dan coba lagi.");
@@ -240,10 +239,6 @@ export function StakeholderEditForm({
           {logoMessage ? <p className="stakeholder-logo-message" role="status">{logoMessage}</p> : null}
         </fieldset>
         <CtisFormSection title="Identitas Organisasi" description="Identitas dan informasi klasifikasi stakeholder." icon="building" />
-        <label className="field">Kode internal
-          <input defaultValue={stakeholder.stakeholder_code} maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
-          <small className="stakeholder-internal-hint">Tidak tampil di tabel/profil; edit hanya jika perlu.</small>
-        </label>
         <label className="field">Nama singkat / alias<input defaultValue={stakeholder.name} maxLength={160} name="name" required /></label>
         <label className="field">Nama lengkap / resmi
           <input defaultValue={stakeholder.legal_name ?? ""} maxLength={200} name="legal_name" placeholder="Mis. Kementerian Keuangan" />

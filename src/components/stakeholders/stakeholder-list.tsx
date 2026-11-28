@@ -111,8 +111,7 @@ export function StakeholderList({
   const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
   // Default to the registered stakeholder code order (e.g. SH0001, SH0002).
-  // The code is a sort key only: it is not shown as a table column.
-  const [sort, setSort] = useState<StakeholderSortField>("code");
+  const [sort, setSort] = useState<StakeholderSortField>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<StakeholderPageSize>(20);

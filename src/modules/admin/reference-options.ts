@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { newInternalIdentity } from "@/lib/internal-identity";
 
 import { prisma } from "@/lib/prisma";
 import {
@@ -41,10 +42,10 @@ function sortOrder(input: unknown): number {
 
 export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWrite {
   const category = parseReferenceCategory(data.category);
-  const code = requiredText(data.code, 64).toUpperCase();
-  if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
+  const code = data.code === undefined ? undefined : requiredText(data.code, 64).toUpperCase();
+  if (code !== undefined && !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
   // Nine baseline ownership codes remain reserved; extensions start at OWN010.
-  if (category === "ownership_type" && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(code)) {
+  if (category === "ownership_type" && code !== undefined && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(code)) {
     reject("INVALID_OWNERSHIP_CODE");
   }
   return {
@@ -291,9 +292,12 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
       select: { id: true },
     });
     if (duplicateLabel) reject("REFERENCE_ALREADY_EXISTS", 409);
+    const generatedId = input.code === undefined ? newInternalIdentity() : undefined;
+    const legacyCode = input.code ?? generatedId!;
     const record = await tx.referenceOption.create({
       data: {
-        category: input.category!, code: input.code!, label: input.label!,
+        ...(generatedId ? { id: generatedId } : {}),
+        category: input.category!, code: legacyCode, label: input.label!,
         description: input.description ?? null,
         sectorId: input.category === "industry_subsector" ? input.sector_id : null,
         sortOrder: input.sort_order ?? 0, isActive: input.is_active ?? true,
@@ -304,7 +308,7 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
       data: {
         actorId, action: "administration.reference.created",
         entityType: "reference_option", entityId: record.id,
-        details: { category: input.category, code: input.code, label: input.label },
+        details: { category: input.category, code: legacyCode, label: input.label },
       },
     });
     return record.id;

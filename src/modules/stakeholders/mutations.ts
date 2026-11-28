@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { newInternalIdentity } from "@/lib/internal-identity";
 
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
 import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
@@ -140,7 +141,7 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
   for (const key of Object.keys(value)) {
     if (!allowedFields.has(key)) throw new StakeholderMutationError(400, "INVALID_FIELD", key);
   }
-  if (!partial && (!("code" in value) || !("name" in value) || !("status" in value))) {
+  if (!partial && (!("name" in value) || !("status" in value))) {
     throw new StakeholderMutationError(400, "REQUIRED_FIELD");
   }
   if (partial && Object.keys(value).length === 0) {
@@ -379,7 +380,8 @@ export async function createStakeholder(
   integration?: IntegrationMutationContext,
   transaction?: Prisma.TransactionClient,
 ): Promise<string> {
-  const code = input.code;
+  const generatedId = input.code === undefined ? newInternalIdentity() : undefined;
+  const code = input.code ?? generatedId!;
   const name = input.name;
   const status = input.status;
   if (!code || !name || !status) {
@@ -403,6 +405,7 @@ export async function createStakeholder(
       await validateParent(transaction, input.parentStakeholderId);
       const stakeholder = await transaction.stakeholder.create({
         data: {
+          ...(generatedId ? { id: generatedId } : {}),
           code,
           name,
           status,

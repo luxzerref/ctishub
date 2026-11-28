@@ -110,7 +110,7 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
         </CtisActionLink>
       </div>
       <p className="stakeholder-readonly-note">
-        Jangan ubah <code>stakeholder_id</code>, <code>code</code> atau <code>version</code>.
+        Jangan ubah <code>stakeholder_id</code> atau <code>version</code>.
         Kosong berarti <strong>pertahankan data lama</strong>; tulis <code>{BULK_UPDATE_CLEAR}</code>
         untuk mengosongkan kolom opsional. Gunakan hanya kolom A–U (21 kolom);
         hapus kolom bantu setelah U sebelum unggah. File ekspor tidak mencakup NDA, IP whitelist, atau logo.
@@ -156,7 +156,6 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
             <table className="data-table">
               <thead><tr>
                 <th scope="col">Baris</th>
-                <th scope="col">Kode</th>
                 <th scope="col">Stakeholder</th>
                 <th scope="col">Perubahan</th>
                 <th scope="col">Validasi</th>
@@ -164,7 +163,6 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
               <tbody>{report.rows.map(row => (
                 <tr key={row.row}>
                   <td>{row.row}</td>
-                  <td>{row.code}</td>
                   <td>{row.name}</td>
                   <td>
                     {row.changes.length ? row.changes.map(change => (
