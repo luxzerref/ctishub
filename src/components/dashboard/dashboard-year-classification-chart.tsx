@@ -4,25 +4,19 @@ import { useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import {
-  buildDashboardYearComposition,
+  buildDashboardPeriodAchievement,
   type DashboardYearCompositionMode,
 } from "@/modules/dashboard/year-composition";
 import type { DashboardStakeholderSummary } from "@/modules/dashboard/summary";
-import { ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 
 const numberFormat = new Intl.NumberFormat("id-ID");
-// Fixed category colors: IIV follows the existing nine-sector chart palette.
-const iivColors = [
-  "#5384d1", "#dc9b36", "#9570d4", "#229f83", "#d46c91",
-  "#269dc0", "#84aa41", "#b96782", "#6b829a",
-];
-const labelColors = [
-  "#5384d1", "#6c77db", "#b46dcc", "#d46c91", "#b96782",
-  "#229f83", "#dc9b36", "#9570d4", "#269dc0", "#84aa41",
-  "#407eaa", "#d17d51", "#777d9a",
-];
-const unknownColor = "#94a3b8";
+type AchievementScope = "year" | "cumulative";
 
+/**
+ * Annual recap inspired by the reporting sheet: big "Capaian YYYY" KPI
+ * followed by descending horizontal category bars, not a stacked year chart.
+ * A second scope gives cumulative results through the selected year.
+ */
 export function DashboardYearClassificationChart({
   stakeholder, selectedStatuses, showUnassigned, showZero,
 }: {
@@ -31,113 +25,135 @@ export function DashboardYearClassificationChart({
   showUnassigned: boolean;
   showZero: boolean;
 }) {
-  const [mode, setMode] = useState<DashboardYearCompositionMode>("iiv");
+  const [mode, setMode] = useState<DashboardYearCompositionMode>("ctis");
+  const [scope, setScope] = useState<AchievementScope>("year");
+  const [requestedYear, setRequestedYear] = useState<number | null>(null);
 
-  const data = useMemo(() => buildDashboardYearComposition({
-    mode,
-    bySector: stakeholder.by_implementation_year_sector ?? [],
-    byLabel: stakeholder.by_implementation_year_ctis_label ?? [],
-    sectors: stakeholder.by_sector,
-    selectedStatuses, showUnassigned, showZero,
-  }), [mode, stakeholder, selectedStatuses, showUnassigned, showZero]);
+  const years = useMemo(
+    () => stakeholder.by_implementation_year
+      .map((row) => row.year)
+      .filter((year): year is number => year !== null)
+      .sort((left, right) => right - left),
+    [stakeholder.by_implementation_year],
+  );
+  // Retain a chosen year across status changes, but handle sector-filtered
+  // queries whose result does not contain that year any more.
+  const selectedYear = requestedYear !== null && years.includes(requestedYear)
+    ? requestedYear : years[0] ?? null;
+  const firstYear = years[years.length - 1] ?? null;
 
-  const maxCount = Math.max(1, ...data.years.map((year) => year.total));
-  const sectorColors = useMemo(() => new Map(
-    stakeholder.by_sector
-      .filter(({ sector_id }) => sector_id !== null)
-      .map(({ sector_id, sector_code }) => {
-        const index = Number(sector_code.replace(/^SKT/i, "")) - 1;
-        return [sector_id, iivColors[Number.isInteger(index) && index >= 0 && index < iivColors.length ? index : 8]] as const;
-      }),
-  ), [stakeholder.by_sector]);
+  const achievement = useMemo(() => {
+    if (selectedYear === null) return null;
+    return buildDashboardPeriodAchievement({
+      mode,
+      bySector: stakeholder.by_implementation_year_sector ?? [],
+      byLabel: stakeholder.by_implementation_year_ctis_label ?? [],
+      sectors: stakeholder.by_sector,
+      selectedStatuses, showUnassigned, showZero,
+      yearFrom: scope === "cumulative" ? firstYear ?? selectedYear : selectedYear,
+      yearTo: selectedYear,
+    });
+  }, [mode, stakeholder, selectedStatuses, showUnassigned, showZero, scope, firstYear, selectedYear]);
 
-  function colorFor(code: string | null) {
-    if (code === null) return unknownColor;
-    if (mode === "iiv") return sectorColors.get(code) ?? unknownColor;
-    const index = ctisLabelOptions.findIndex((option) => option.code === code);
-    return labelColors[index >= 0 ? index % labelColors.length : labelColors.length - 1];
-  }
+  const maxBar = Math.max(1, ...(achievement?.categories.map((row) => row.count) ?? []));
+  const missingYearCount = stakeholder.by_implementation_year
+    .find((row) => row.year === null)?.by_status
+    .filter(({ status }) => selectedStatuses.has(status))
+    .reduce((sum, row) => sum + row.count, 0) ?? 0;
+  const title = selectedYear === null
+    ? "CAPAIAN IMPLEMENTASI"
+    : scope === "cumulative"
+      ? `CAPAIAN S.D. ${selectedYear}`
+      : `CAPAIAN ${selectedYear}`;
 
   return (
-    <section aria-labelledby="dashboard-year-classification-title" className="panel dashboard-year-classification-panel">
-      <div className="panel-head dashboard-year-classification-heading">
-        <div className="panel-head-left">
-          <span className="panel-icon cyan"><Icon name="chart" /></span>
-          <div>
-            <h2 id="dashboard-year-classification-title">KOMPOSISI TAHUN MULAI IMPLEMENTASI</h2>
-            <p>Perbandingan jumlah stakeholder per tahun, dikelompokkan menurut sektor IIV atau Labeling CTIS.</p>
+    <section aria-labelledby="dashboard-year-classification-title"
+      className="panel dashboard-year-classification-panel">
+      <header className="dashboard-year-achievement-banner">
+        <div className="dashboard-year-achievement-title-row">
+          <div className="dashboard-year-achievement-title">
+            <span className="dashboard-year-achievement-kicker">REKAP IMPLEMENTASI CTIS</span>
+            <h2 id="dashboard-year-classification-title">{title}</h2>
+          </div>
+          <span aria-hidden="true" className="dashboard-year-achievement-decor">
+            <Icon name="chart" />
+          </span>
+        </div>
+        <div className="dashboard-year-achievement-controls">
+          <label>
+            Tahun capaian
+            <select aria-label="Pilih tahun capaian" disabled={!years.length}
+              value={selectedYear ?? ""}
+              onChange={(event) => setRequestedYear(Number(event.target.value))}>
+              {years.map((year) => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </select>
+          </label>
+          <div aria-label="Periode perhitungan capaian" className="dashboard-year-achievement-choice" role="group">
+            <button aria-pressed={scope === "year"} className={scope === "year" ? "selected" : ""}
+              onClick={() => setScope("year")} type="button">Tahun tersebut</button>
+            <button aria-pressed={scope === "cumulative"} className={scope === "cumulative" ? "selected" : ""}
+              onClick={() => setScope("cumulative")} type="button">Akumulatif s.d. tahun</button>
+          </div>
+          <div aria-label="Rincian capaian menurut" className="dashboard-year-achievement-choice" role="group">
+            <button aria-pressed={mode === "iiv"} className={mode === "iiv" ? "selected" : ""}
+              onClick={() => setMode("iiv")} type="button">Sektor IIV</button>
+            <button aria-pressed={mode === "ctis"} className={mode === "ctis" ? "selected" : ""}
+              onClick={() => setMode("ctis")} type="button">Labeling CTIS</button>
           </div>
         </div>
-        <div aria-label="Kelompok grafik tahun implementasi" className="dashboard-year-classification-switch" role="group">
-          <button aria-pressed={mode === "iiv"}
-            className={mode === "iiv" ? "selected" : ""}
-            onClick={() => setMode("iiv")} type="button">
-            Sektor IIV
-          </button>
-          <button aria-pressed={mode === "ctis"}
-            className={mode === "ctis" ? "selected" : ""}
-            onClick={() => setMode("ctis")} type="button">
-            Labeling CTIS
-          </button>
-        </div>
+      </header>
+
+      <div className="dashboard-year-achievement-kpi">
+        <span>Stakeholder</span>
+        <strong aria-label={`Total ${numberFormat.format(achievement?.total ?? 0)} stakeholder`}>
+          {numberFormat.format(achievement?.total ?? 0)}
+        </strong>
+        <small>{scope === "cumulative"
+          ? `Total sejak ${firstYear ?? "awal pencatatan"} sampai ${selectedYear ?? "—"}`
+          : `Mulai implementasi pada ${selectedYear ?? "tahun yang dipilih"}`}</small>
       </div>
 
-      {data.years.length ? (
-        <>
-          <div className="dashboard-year-classification-scroll">
-            <ul aria-label={mode === "iiv"
-              ? "Tahun implementasi menurut sektor IIV"
-              : "Tahun implementasi menurut Labeling CTIS"}
-              className="dashboard-year-classification-columns">
-              {data.years.map((year) => (
-                <li className="dashboard-year-classification-column" key={year.year}>
-                  <strong>{numberFormat.format(year.total)}</strong>
-                  <div className="dashboard-year-classification-rail">
-                    <div className="dashboard-year-classification-stack"
-                      style={{ height: `${(year.total / maxCount) * 100}%` }}>
-                      {year.segments.map((segment) => (
-                        <span
-                          aria-label={`${year.year}, ${segment.name}: ${numberFormat.format(segment.count)} stakeholder`}
-                          className="dashboard-year-classification-segment"
-                          key={segment.code ?? "unassigned"}
-                          role="img"
-                          style={{
-                            backgroundColor: colorFor(segment.code),
-                            height: `${(segment.count / year.total) * 100}%`,
-                          }}
-                          tabIndex={0}
-                          title={`${segment.name}: ${numberFormat.format(segment.count)} stakeholder (${year.year})`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <span className="dashboard-year-classification-year">{year.year}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <ul aria-label="Legenda kelompok" className="dashboard-year-classification-legend">
-            {data.categories.map((category) => (
+      <div className="dashboard-year-achievement-detail">
+        <div className="dashboard-year-achievement-detail-title">
+          <h3>Rincian {mode === "iiv" ? "Sektor IIV" : "Labeling CTIS"}</h3>
+          <span>Jumlah stakeholder</span>
+        </div>
+        {achievement?.categories.length ? (
+          <ul className="dashboard-year-achievement-bars">
+            {achievement.categories.map((category) => (
               <li key={category.code ?? "unassigned"}>
-                <i aria-hidden="true" style={{ backgroundColor: colorFor(category.code) }} />
-                <span>{category.name}</span>
+                <span className="dashboard-year-achievement-category">{category.name}</span>
+                <div className="dashboard-year-achievement-track"
+                  aria-label={`${category.name}: ${numberFormat.format(category.count)} stakeholder`}
+                  role="img">
+                  <i style={{ width: `${(category.count / maxBar) * 100}%` }} />
+                </div>
                 <strong>{numberFormat.format(category.count)}</strong>
               </li>
             ))}
           </ul>
-        </>
-      ) : (
-        <p className="empty-state">Belum ada tahun mulai implementasi untuk status dan kategori yang dipilih.</p>
-      )}
+        ) : (
+          <p className="empty-state">
+            {selectedYear === null
+              ? "Belum ada stakeholder dengan tahun mulai implementasi."
+              : "Belum ada data capaian untuk tahun, status, atau kategori yang dipilih."}
+          </p>
+        )}
+      </div>
+
       <p className="dashboard-data-chart-caption">
-        <strong>{numberFormat.format(data.countedInYears)} stakeholder</strong> dalam batang tahun yang ditampilkan.
-        {showUnassigned
-          ? ` ${numberFormat.format(data.missingYearCount)} stakeholder tanpa tahun implementasi dicatat terpisah.`
-          : " Aktifkan “Tampilkan belum ditetapkan” untuk melihat jumlah stakeholder tanpa tahun."}
-        {!showUnassigned
-          ? " Kategori tanpa sektor IIV/Labeling CTIS tidak ditampilkan."
+        {scope === "cumulative"
+          ? "Capaian akumulatif berdasarkan tahun mulai implementasi, bukan tahun pengajuan."
+          : "Capaian stakeholder yang mulai implementasi tepat pada tahun terpilih."}
+        {" "}Mengikuti filter sektor IIV dan status pada dashboard.
+        {!showUnassigned && (achievement?.unclassifiedCount ?? 0) > 0
+          ? ` ${numberFormat.format(achievement?.unclassifiedCount ?? 0)} stakeholder tanpa ${mode === "iiv" ? "Sektor IIV" : "Labeling CTIS"} tetap termasuk total namun tidak ditampilkan pada batang.`
           : ""}
-        {" "}Grafik mengikuti filter sektor dan status dashboard.
+        {missingYearCount > 0
+          ? ` ${numberFormat.format(missingYearCount)} stakeholder tanpa tahun mulai implementasi tidak termasuk dalam capaian tahun.`
+          : ""}
       </p>
     </section>
   );
