@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
@@ -250,40 +251,31 @@ export function StakeholderList({
       {canCreate || canImport || canBulkUpdate ? (
         <div className="stakeholder-create-action">
           {canCreate ? (
-            <button
+            <CtisButton intent={createOpen ? "neutral" : "save"}
+              icon={createOpen ? "arrow-left" : "plus"}
               aria-expanded={createOpen}
-              className="action-button"
               onClick={() => {
                 setCreatedStakeholder(null);
                 setCreateOpen((current) => !current);
-              }}
-              type="button"
-            >
-              <Icon name={createOpen ? "arrow-left" : "plus"} />
+              }}>
               {createOpen ? "Tutup form" : "Tambah Stakeholder"}
-            </button>
+            </CtisButton>
           ) : null}
           {canImport ? (
-            <button
+            <CtisButton intent={importOpen ? "neutral" : "import"}
+              icon={importOpen ? "arrow-left" : "upload"}
               aria-expanded={importOpen}
-              className="action-button secondary"
-              onClick={() => setImportOpen((current) => !current)}
-              type="button"
-            >
-              <Icon name={importOpen ? "arrow-left" : "upload"} />
+              onClick={() => setImportOpen((current) => !current)}>
               {importOpen ? "Tutup import" : "Import CSV/XLSX"}
-            </button>
+            </CtisButton>
           ) : null}
           {canBulkUpdate ? (
-            <button
+            <CtisButton intent={bulkOpen ? "neutral" : "edit"}
+              icon={bulkOpen ? "arrow-left" : "file"}
               aria-expanded={bulkOpen}
-              className="action-button secondary"
-              onClick={() => setBulkOpen((value) => !value)}
-              type="button"
-            >
-              <Icon name={bulkOpen ? "arrow-left" : "file"} />
+              onClick={() => setBulkOpen((value) => !value)}>
               {bulkOpen ? "Tutup Update Massal" : "Update Massal XLSX"}
-            </button>
+            </CtisButton>
           ) : null}
         </div>
       ) : null}
