@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { documentDetailHref } from "@/modules/documents/detail-links";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
@@ -212,16 +213,15 @@ export function DocumentFileManager({
               onChange={event => setSort(event.target.value as "name" | "recent")}>
               <option value="name">Nama A–Z</option><option value="recent">Terbaru</option>
             </select>
-            <button type="button" className="action-button secondary"
+            <CtisButton intent="view" icon="refresh-cw"
               onClick={() => setRefresh(value => value + 1)}>
-              <Icon name="refresh-cw" />Muat ulang
-            </button>
+              Muat ulang
+            </CtisButton>
             {canSync && indexInfo ? (
-              <button type="button" className="action-button secondary documents-sync-button"
-                onClick={() => void syncFolder()} disabled={syncing}>
-                <Icon name="refresh-cw" />
+              <CtisButton intent="import" icon="refresh-cw" className="documents-sync-button"
+                onClick={() => void syncFolder()} busy={syncing}>
                 {syncing ? "Menyinkronkan..." : "Sinkronkan Nextcloud"}
-              </button>
+              </CtisButton>
             ) : null}
           </div>
           <DocumentUploader key={selected} folderKey={selected}
@@ -268,7 +268,7 @@ export function DocumentFileManager({
                       </span>
                     ) : "—"}</td> : null}
                     <td data-label="Aksi">{file.kind === "file" ? (
-                      <Link className="action-button secondary documents-view-button"
+                      <Link className="action-button secondary ctis-action ctis-action--view documents-view-button"
                         href={documentDetailHref(selected, file.name)}>
                         <Icon name="eye" />Lihat
                       </Link>
