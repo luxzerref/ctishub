@@ -159,3 +159,78 @@ export function buildDashboardYearComposition({
     countedInYears: years.reduce((sum, column) => sum + column.total, 0),
   };
 }
+
+
+/**
+ * Cumulative achievement for an inclusive implementation-year period.
+ *
+ * A screenshot-style recap is NOT a stack of individual annual bars: first
+ * restrict the cohort to the chosen year range, then sum stakeholder counts by
+ * either their actual sector IIV or independently saved CTIS label.
+ * The KPI includes valid dates whose category is blank, even if the chart
+ * visibility toggle hides that uncategorized bar.
+ */
+export type DashboardPeriodAchievement = {
+  total: number;
+  categories: DashboardYearCompositionCategory[];
+  unclassifiedCount: number;
+  withoutYearCount: number;
+};
+
+export function buildDashboardPeriodAchievement({
+  mode, bySector, byLabel, sectors, selectedStatuses, showUnassigned, showZero,
+  yearFrom, yearTo,
+}: {
+  mode: DashboardYearCompositionMode;
+  bySector: readonly DashboardYearCategoryStatusRow[];
+  byLabel: readonly DashboardYearCategoryStatusRow[];
+  sectors: readonly { sector_id: string | null; sector_name: string }[];
+  selectedStatuses: ReadonlySet<string>;
+  showUnassigned: boolean;
+  showZero: boolean;
+  yearFrom: number;
+  yearTo: number;
+}): DashboardPeriodAchievement {
+  const rows = mode === "iiv" ? bySector : byLabel;
+  const labels = new Map<string, string>(
+    mode === "iiv"
+      ? sectors.filter((s) => s.sector_id !== null)
+        .map((s): [string, string] => [s.sector_id!, s.sector_name])
+      : ctisLabelOptions.map((s): [string, string] => [s.code, s.name]),
+  );
+  const counts = new Map<string | null, number>();
+  let total = 0;
+  let withoutYearCount = 0;
+
+  for (const row of rows) {
+    if (!selectedStatuses.has(row.status)) continue;
+    if (row.year === null) {
+      withoutYearCount += row.count;
+      continue;
+    }
+    if (row.year < yearFrom || row.year > yearTo) continue;
+    total += row.count;
+    counts.set(row.category_code, (counts.get(row.category_code) ?? 0) + row.count);
+    // Unknown stored codes must not be dropped from the distribution.
+    if (row.category_code !== null && !labels.has(row.category_code)) {
+      labels.set(row.category_code, row.category_code);
+    }
+  }
+
+  const categories: DashboardYearCompositionCategory[] = [
+    ...[...labels].map(([code, name]) => ({
+      code, name, count: counts.get(code) ?? 0,
+    })),
+    ...(showUnassigned ? [{
+      code: null, name: "Belum ditetapkan", count: counts.get(null) ?? 0,
+    }] : []),
+  ].filter((row) => showZero || row.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "id-ID"));
+
+  return {
+    total,
+    categories,
+    unclassifiedCount: counts.get(null) ?? 0,
+    withoutYearCount,
+  };
+}
