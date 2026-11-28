@@ -93,7 +93,7 @@ export function buildDashboardYearComposition({
   showZero: boolean;
 }): DashboardYearComposition {
   const entries = mode === "iiv" ? bySector : byLabel;
-  const categoryNames = new Map<string, string>(
+  const categoryNames = new Map<string | null, string>(
     mode === "iiv"
       ? sectors.filter((sector) => sector.sector_id !== null)
         .map((sector) => [sector.sector_id!, sector.sector_name])
@@ -134,7 +134,7 @@ export function buildDashboardYearComposition({
   }
   if (showUnassigned) {
     knownCodes.push(null);
-    categoryNames.set(null as unknown as string, "Belum ditetapkan");
+    categoryNames.set(null, "Belum ditetapkan");
   }
 
   const categories = knownCodes.map((code) => ({
