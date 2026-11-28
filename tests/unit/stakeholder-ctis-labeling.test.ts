@@ -23,15 +23,21 @@ describe("Labeling CTIS as a child of Pembina Sektor", () => {
     expect(ctisLabelsForSupervisor("INT").map(row => row.name)).toEqual(["Internal Uker BSSN"]);
   });
 
-  it("keeps international and other separate from a fabricated directorate", () => {
-    expect(ctisLabelsForSupervisor(null).map(row => row.name))
-      .toEqual(["Internasional", "Lainnya"]);
-    expect(ctisLabelsForSupervisor("").map(row => row.name))
-      .toEqual(["Internasional", "Lainnya"]);
+  it("allows every known label without Pembina while assigned Pembina remains restrictive", () => {
+    expect(ctisLabelsForSupervisor(null).map(row => row.code))
+      .toEqual(ctisLabelOptions.map(row => row.code));
+    expect(ctisLabelsForSupervisor("").map(row => row.code))
+      .toEqual(ctisLabelOptions.map(row => row.code));
+    for (const option of ctisLabelOptions) {
+      expect(ctisLabelAllowedForSupervisor(option.code, null)).toBe(true);
+      expect(ctisLabelAllowedForSupervisor(option.code, "")).toBe(true);
+    }
     expect(ctisLabelAllowedForSupervisor("INTERNASIONAL", null)).toBe(true);
     expect(ctisLabelAllowedForSupervisor("LAINNYA", null)).toBe(true);
     expect(ctisLabelAllowedForSupervisor("LAINNYA", "D34")).toBe(false);
-    expect(ctisLabelAllowedForSupervisor("KESEHATAN", null)).toBe(false);
+    expect(ctisLabelAllowedForSupervisor("KESEHATAN", null)).toBe(true);
+    expect(ctisLabelAllowedForSupervisor("PENDIDIKAN", "D41")).toBe(false);
+    expect(ctisLabelAllowedForSupervisor("INVALID_LABEL", null)).toBe(false);
   });
 
   it("accepts only known labels and the correct parent", () => {
@@ -60,6 +66,18 @@ describe("Labeling CTIS as a child of Pembina Sektor", () => {
     }, true)).toEqual({
       sectorSupervisorCode: null,
       ctisLabelCode: "INTERNASIONAL",
+    });
+    expect(parseStakeholderMutation({
+      pembina_sektor: null, labeling_ctis: "PENDIDIKAN",
+    }, true)).toEqual({
+      sectorSupervisorCode: null,
+      ctisLabelCode: "PENDIDIKAN",
+    });
+    expect(parseStakeholderMutation({
+      pembina_sektor: "", labeling_ctis: "KL_PUSAT",
+    }, true)).toEqual({
+      sectorSupervisorCode: null,
+      ctisLabelCode: "KL_PUSAT",
     });
     expect(parseStakeholderMutation({ labeling_ctis: null }, true))
       .toEqual({ ctisLabelCode: null });
