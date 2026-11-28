@@ -238,18 +238,18 @@ export function SectorManagement() {
       ) : null}
       {loading ? <p>Memuat sektor...</p> : (
         <div className="table-wrap admin-table-wrap">
-          <table className="data-table admin-table admin-table-sector">
+          <table className="data-table admin-table admin-table-sector ctis-mobile-card-table">
             <thead><tr><th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
               {visibleSectors.map((sector, index) => (
                 <tr key={sector.id}>
-                  <td className="admin-row-number">{index + 1}</td>
-                  <td><code>{sector.code}</code></td>
-                  <td><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small></td>
-                  <td>{sector._count.stakeholders} stakeholder</td>
-                  <td><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
-                  <td className="admin-actions">
+                  <td className="admin-row-number" data-label="No.">{index + 1}</td>
+                  <td data-label="Kode"><code>{sector.code}</code></td>
+                  <td data-label="Sektor"><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small></td>
+                  <td data-label="Digunakan">{sector._count.stakeholders} stakeholder</td>
+                  <td data-label="Status"><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
+                  <td className="admin-actions" data-label="Tindakan">
                     <CtisButton intent="edit" icon="pencil" disabled={saving} onClick={() => edit(sector)}>Edit</CtisButton>
                     <CtisButton intent={sector.isActive ? "archive" : "save"}
                       icon={sector.isActive ? "lock" : "check-circle"}
