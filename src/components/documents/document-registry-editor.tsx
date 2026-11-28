@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import type {
   DocumentActivityLink, DocumentManagedFile, DocumentStakeholderLink,
 } from "@/modules/documents/registry-types";
@@ -103,11 +104,11 @@ export function DocumentRegistryEditor({
           <strong>{record ? "Edit metadata dan relasi" : "Registrasi file Nextcloud"}</strong>
           <p>{file.name} · {record ? "Revisi metadata " + record.revision : "Belum diregistrasi"}</p>
         </div>
-        <button className="action-button secondary" type="button" onClick={onClose} disabled={saving}>
+        <CtisButton intent="neutral" icon="arrow-left" onClick={onClose} disabled={saving}>
           Tutup
-        </button>
+        </CtisButton>
       </div>
-      <form className="documents-registry-form" onSubmit={event => void submit(event)}>
+      <form className="documents-registry-form ctis-document-form" onSubmit={event => void submit(event)}>
         <div className="documents-registry-fields">
           <label className="field">Judul Dokumen
             <input value={title} onChange={event => setTitle(event.target.value)}
@@ -191,12 +192,12 @@ export function DocumentRegistryEditor({
           File asli tetap berada di Nextcloud; tidak ada pemindahan atau penghapusan.
         </p>
         <div className="documents-registry-actions">
-          <button type="button" className="action-button secondary" onClick={onClose} disabled={saving}>
+          <CtisButton intent="neutral" icon="arrow-left" onClick={onClose} disabled={saving}>
             Batal
-          </button>
-          <button type="submit" className="action-button" disabled={saving}>
-            <Icon name="check-circle" />{saving ? "Menyimpan..." : "Simpan Metadata"}
-          </button>
+          </CtisButton>
+          <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
+            {saving ? "Menyimpan..." : "Simpan Metadata"}
+          </CtisButton>
         </div>
       </form>
     </section>
