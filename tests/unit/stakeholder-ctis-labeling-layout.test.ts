@@ -15,6 +15,13 @@ describe("Labeling CTIS end-to-end wiring", () => {
     expect(sql).toContain("'INTERNASIONAL','LAINNYA'");
     // Prevent SQL CHECK UNKNOWN from allowing mismatched parent NULL.
     expect(sql).toContain("IS TRUE");
+    const forward = read("prisma/migrations/20261128010000_ctis_label_without_supervisor/migration.sql");
+    expect(forward).toContain('"sector_supervisor_code" IS NULL');
+    expect(forward).toContain('"ctis_label_code" IN (');
+    expect(forward).toContain('DROP CONSTRAINT "stakeholders_ctis_label_supervisor_check"');
+    expect(forward).toContain("IS TRUE");
+    expect(forward).not.toMatch(/\bUPDATE\s+"stakeholders"/i);
+    expect(forward).not.toMatch(/\bDELETE\s+FROM\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bUPDATE\s+"stakeholders"/i);
     expect(sql).not.toMatch(/\bDELETE\s+FROM\s+"stakeholders"/i);
   });
@@ -27,7 +34,8 @@ describe("Labeling CTIS end-to-end wiring", () => {
     const list = read("src/components/stakeholders/stakeholder-list.tsx");
     expect(fields).toContain('name="labeling_ctis"');
     expect(fields).toContain("ctisLabelsForSupervisor(supervisor)");
-    expect(fields).toContain('setCtisLabel("")');
+    expect(fields).toContain("ctisLabelAllowedForSupervisor(current, nextSupervisor)");
+    expect(fields).toContain("Pembina belum ditetapkan: semua Labeling CTIS dapat dipilih.");
     expect(create).toContain('labeling_ctis: String(form.get("labeling_ctis")');
     expect(edit).toContain('initialLabel={stakeholder.labeling_ctis}');
     expect(detail).toContain("<dt>Labeling CTIS</dt>");
@@ -56,6 +64,7 @@ describe("Labeling CTIS end-to-end wiring", () => {
     const script = read("src/scripts/qa-sector-supervisor-migrate.ts");
     expect(script).toContain("20261127060000_stakeholder_ctis_labeling");
     expect(script).toContain("20261127053000_stakeholder_supervisor_internal_uker");
+    expect(script).toContain("20261128010000_ctis_label_without_supervisor");
     expect(script).toContain("pending.join(\"|\") !== expectedPending.join(\"|\")");
     expect(script).toContain('basename(process.cwd()) !== "ctishub-masterdata-qa"');
     expect(script).toContain("ctis_management_qa");
