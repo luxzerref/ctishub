@@ -185,10 +185,11 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
     stakeholder?.by_ctis_label ?? [], selectedStatusSet, visibility,
     (row) => row.label_code === null,
   ), [stakeholder, selectedStatusSet, visibility]);
+  // The no-date bucket is not a calendar year. Keep it outside the year bars.
   const implementationYearRows = useMemo(() => selectedDashboardBreakdownRows(
-    stakeholder?.by_implementation_year ?? [], selectedStatusSet, visibility,
-    (row) => row.year === null,
-  ), [stakeholder, selectedStatusSet, visibility]);
+    stakeholder?.by_implementation_year ?? [], selectedStatusSet,
+    { showZero, showUnassigned: false }, (row) => row.year === null,
+  ), [stakeholder, selectedStatusSet, showZero]);
   const ctisLabelMaximum = Math.max(1, ...ctisLabelRows.map((row) => row.selectedCount));
   const implementationYearMaximum = Math.max(1, ...implementationYearRows.map((row) => row.selectedCount));
   const yearUnassignedCount = stakeholder?.by_implementation_year
@@ -462,8 +463,10 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                     <p className="empty-state">Belum ada data tahun mulai implementasi untuk filter ini.</p>
                   )}
                   <p className="dashboard-data-chart-caption">
-                    {numberFormat.format(yearUnassignedCount)} stakeholder pada status terpilih belum memiliki tahun mulai implementasi.
-                    Nilai kosong tidak diberi tahun buatan.
+                    {showUnassigned
+                      ? `${numberFormat.format(yearUnassignedCount)} stakeholder pada status terpilih belum memiliki tahun mulai implementasi.`
+                      : "Aktifkan 'Tampilkan belum ditetapkan' untuk melihat jumlah stakeholder tanpa tahun mulai implementasi."}
+                    {" "}Nilai kosong tidak diberi tahun buatan.
                   </p>
                 </section>
               </section>
