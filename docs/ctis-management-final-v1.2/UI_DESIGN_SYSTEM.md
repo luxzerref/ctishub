@@ -167,3 +167,65 @@ Untuk fitur berikutnya, wajib cek: izin akses tetap sama, angka berasal
 dari API, identitas kategori konsisten, empty state jelas, tema
 light/dark, tampilan 390px/1024px/desktop, tab/keyboard focus, dan
 kontras teks dapat dibaca.
+
+## 11. JUSTCTIS UI Design System V2 — tema form, tombol dan aksen menu (2026-11)
+
+Mode **Light / Dark** serta enam pilihan **warna menu** (Sage, Sky, Lavender,
+Rose, Peach, Mint) adalah pengaturan yang **sudah ada**, bukan tema kedua.
+Pilihan tetap disimpan di browser melalui `justctis.theme` dan
+`justctis.accent`, lalu diterapkan pada atribut `data-theme` dan
+`data-accent` di elemen `html`.
+
+### Aturan warna yang tidak boleh tertukar
+
+- **Aksen pengguna (`--menu-accent`, `--menu-tint`):** navigasi/sidebar
+  aktif, fokus keyboard, border input terpilih, pemisah seksi form,
+  serta pratinjau pengaturan di topbar. Berubah sesuai keenam pilihan.
+- **Warna semantik aksi (independen dari aksen menu):**
+  Simpan/Tambah = mint, Lihat/Pratinjau/Unduh = sky,
+  Edit/Update Massal (buka form) = lavender,
+  Import = cyan lembut, Arsip = peach, Hapus = rose,
+  Batal/Tutup = slate netral.
+- **Jangan pernah mengubah tombol Hapus menjadi warna menu pengguna.**
+  Pengguna memilih warna menu bukan memilih fungsi atau tingkat risiko.
+- **Warna kategori grafik:** tetap mengacu pada token sembilan sektor
+  yang sudah disepakati (lihat §10), tidak otomatis ikut warna menu.
+- Semua warna tindakan memiliki variabel khusus untuk tema terang dan gelap,
+  dengan teks, border, dan hover yang disetel ulang supaya tetap terbaca.
+
+### Komponen bersama
+
+Gunakan `src/components/ui/ctis-actions.tsx`:
+- `CtisButton`: `intent` = `save | view | edit | import | archive | danger | neutral`,
+  `icon`, `busy`, dan seluruh atribut tombol native. Default
+  `type="button"`; pilih `type="submit"` secara eksplisit untuk form.
+  `busy` menonaktifkan tombol agar tidak double submit.
+- `CtisActionLink`: untuk tautan unduh API CSV/XLSX agar fitur
+  unduh tetap native dan tidak terhalang navigasi client-side.
+- `CtisFormSection`: judul seksi berikon dengan border aksen pengguna,
+  tanpa mengubah `name` input ataupun `FormData`.
+
+CSS-nya menggunakan variabel `--ctis-save-*`, `--ctis-edit-*`,
+`--ctis-danger-*`, dan seterusnya pada
+`src/app/globals.css`, blok
+**JUSTCTIS UI Design System V2 — theme-aware form & action primitives**.
+
+**Penerapan awal lintas modul:** tambah/edit Stakeholder, Import CSV/XLSX,
+Update Massal XLSX, tambah/edit VM, tambah/edit Kegiatan, dan konfirmasi
+tautkan ulang dokumen Nextcloud. Hanya presentasi yang berubah; permission,
+validasi, nama field, transaksi data, dan fungsi hapus/arsip tidak berubah.
+Form lain dapat dimigrasi bertahap menggunakan komponen yang sama, bukan
+melalui override warna global yang berisiko.
+
+### Acceptance untuk setiap modul
+
+1. Uji Light + Dark untuk semua enam pilihan aksen: teks dan border jelas.
+2. Menu, fokus tombol, dan input mengikuti warna aksen; Save/Delete
+   mempertahankan warna fungsi masing-masing.
+3. Label, input, error, loading/saving, fokus keyboard dan disabled state
+   terlihat jelas pada desktop 1440px dan mobile 390px.
+4. Pengaturan tetap bertahan setelah refresh halaman; tidak memindahkan
+   preference ke database, tidak membuat pengaturan per modul yang berbeda.
+5. Tidak ada perubahan endpoint, payload, atau akses pengguna karena UI.
+6. Ikon selalu ditemani teks untuk tindakan berisiko; pencapaian WCAG
+   tidak boleh diasumsikan tanpa pengujian visual/kontras pada browser nyata.
