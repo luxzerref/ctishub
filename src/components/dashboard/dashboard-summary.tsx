@@ -184,7 +184,9 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
   const ctisLabelRows = useMemo(() => selectedDashboardBreakdownRows(
     stakeholder?.by_ctis_label ?? [], selectedStatusSet, visibility,
     (row) => row.label_code === null,
-  ), [stakeholder, selectedStatusSet, visibility]);
+  ).sort((left, right) => right.selectedCount - left.selectedCount ||
+    left.label_name.localeCompare(right.label_name, "id-ID")),
+  [stakeholder, selectedStatusSet, visibility]);
   // The no-date bucket is not a calendar year. Keep it outside the year bars.
   const implementationYearRows = useMemo(() => selectedDashboardBreakdownRows(
     stakeholder?.by_implementation_year ?? [], selectedStatusSet,
