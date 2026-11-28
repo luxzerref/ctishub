@@ -16,6 +16,8 @@ export type IconName =
   | "heart-pulse"
   | "landmark"
   | "monitor"
+  | "moon"
+  | "sun"
   | "refresh-cw"
   | "star"
   | "train"
@@ -58,6 +60,8 @@ const paths: Record<IconName, string> = {
   "heart-pulse": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 22l9.6-9.6a5.5 5.5 0 0 0-.8-7.8ZM3 12h5l2-3 3 6 2-3h6",
   landmark: "M3 10h18M5 10v9m5-9v9m4-9v9m5-9v9M2 21h20M12 2l10 6H2z",
   monitor: "M3 4h18v13H3zM8 21h8m-4-4v4",
+  moon: "M20.5 14.5A8.8 8.8 0 0 1 9.5 3.5 9 9 0 1 0 20.5 14.5Z",
+  sun: "M12 3V1m0 22v-2M4.2 4.2 2.8 2.8m18.4 18.4-1.4-1.4M3 12H1m22 0h-2M4.2 19.8l-1.4 1.4M21.2 2.8l-1.4 1.4M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z",
   "refresh-cw": "M20 11a8 8 0 0 0-14.6-4.5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14.6 4.5L21 15m0 5v-5h-5",
   star: "m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1z",
   train: "M5 16V6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Zm0-5h14M8 7h8M8 22l2-3m6 0 2 3M9 15h.01M15 15h.01",
