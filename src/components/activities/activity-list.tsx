@@ -192,7 +192,7 @@ export function ActivityList({
     <>
       {canCreate ? (
         <div className="activity-create-action">
-          <Link className="action-button" href="/activities/new">+ Tambah Kegiatan</Link>
+          <Link className="action-button ctis-action ctis-action--save" href="/activities/new">+ Tambah Kegiatan</Link>
         </div>
       ) : null}
       {result ? (
