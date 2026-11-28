@@ -332,7 +332,7 @@ export function ReferenceManagement() {
       ) : null}
       {loading ? <p>Memuat pilihan...</p> : (
         <div className="table-wrap admin-table-wrap">
-          <table className={`data-table admin-table admin-table-reference${category === "industry_subsector" ? " admin-table-reference-subsector" : ""}`}>
+          <table className={`data-table admin-table ctis-mobile-card-table admin-table-reference${category === "industry_subsector" ? " admin-table-reference-subsector" : ""}`}>
             <thead><tr>
               <th className="admin-row-number" scope="col">No.</th>
               <th scope="col">Kode</th>
@@ -345,20 +345,20 @@ export function ReferenceManagement() {
             <tbody>
               {visibleRows.map((row, index) => (
                 <tr key={row.id}>
-                  <td className="admin-row-number">{index + 1}</td>
-                  <td><code>{row.code}</code></td>
-                  <td>
+                  <td className="admin-row-number" data-label="No.">{index + 1}</td>
+                  <td data-label="Kode"><code>{row.code}</code></td>
+                  <td data-label="Nama">
                     <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                   </td>
                   {category === "industry_subsector" ? (
-                    <td>{row.sectorId && sectorById.has(row.sectorId)
+                    <td data-label="Sektor">{row.sectorId && sectorById.has(row.sectorId)
                       ? <SectorBadge sector={sectorById.get(row.sectorId)} />
                       : "—"}</td>
                   ) : null}
-                  <td>{row.usageCount} data</td>
-                  <td><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
-                  <td className="admin-actions">
+                  <td data-label="Digunakan">{row.usageCount} data</td>
+                  <td data-label="Status"><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
+                  <td className="admin-actions" data-label="Tindakan">
                     <CtisButton intent="edit" icon="pencil" disabled={busy}
                       onClick={() => startEditing(row)}>Edit</CtisButton>
                     <CtisButton intent={row.isActive ? "archive" : "save"}
