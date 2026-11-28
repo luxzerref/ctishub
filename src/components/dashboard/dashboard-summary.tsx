@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { SectionHero } from "@/components/layout/section-hero";
 import { DashboardYearClassificationChart } from "@/components/dashboard/dashboard-year-classification-chart";
-import { getSectorTone, type SectorTone } from "@/components/stakeholders/sector-badge";
+import { DashboardPastelBar, DashboardPastelPanelHeading } from "@/components/dashboard/dashboard-pastel-components";
+import { dashboardCtisVisual, dashboardSectorIcons, dashboardYearTone } from "@/components/dashboard/dashboard-category-visual";
+import { getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
   visibleDashboardSectors,
   visibleDashboardSectorOptions,
@@ -47,11 +49,6 @@ const monitoringPanels: Array<{ status: StakeholderStatus; title: string; tone: 
 const statusIcons: Record<StakeholderStatus, IconName> = {
   active: "check-circle", in_progress: "refresh-cw", queued: "layers",
   interested: "star", expired: "clock",
-};
-const sectorIcons: Record<SectorTone, IconName> = {
-  government: "building", energy: "zap", transport: "train",
-  finance: "landmark", health: "heart-pulse", ict: "monitor",
-  food: "wheat", defense: "shield", neutral: "ellipsis",
 };
 const monitoringCountLabels: Record<StakeholderStatus, string> = {
   active: "Stakeholder Aktif", in_progress: "Stakeholder Proses",
@@ -384,7 +381,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                             >
                               <span className="dashboard-sector-name">
                                 <span className="dashboard-sector-glyph">
-                                  <Icon name={sectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} />
+                                  <Icon name={dashboardSectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} />
                                 </span>
                                 <span className="dashboard-sector-label">{sector.sector_name}</span>
                               </span>
@@ -404,28 +401,24 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
               </section>
 
               <section aria-label="Distribusi Labeling CTIS dan tahun mulai implementasi" className="dashboard-new-chart-grid">
-                <section aria-labelledby="dashboard-ctis-label-chart-title" className="panel dashboard-data-chart-panel">
-                  <div className="panel-head">
-                    <div className="panel-head-left">
-                      <span className="panel-icon cyan"><Icon name="layers" /></span>
-                      <div>
-                        <h2 id="dashboard-ctis-label-chart-title">STAKEHOLDER BERDASARKAN LABELING CTIS</h2>
-                        <p>Jumlah stakeholder per label sesuai sektor dan status yang dipilih.</p>
-                      </div>
-                    </div>
-                  </div>
+                <section aria-labelledby="dashboard-ctis-label-chart-title"
+                  className="panel dashboard-data-chart-panel dashboard-pastel-panel dashboard-sector-tone-transport">
+                  <DashboardPastelPanelHeading
+                    id="dashboard-ctis-label-chart-title"
+                    icon="layers"
+                    title="STAKEHOLDER BERDASARKAN LABELING CTIS"
+                    description="Jumlah stakeholder per label sesuai sektor dan status yang dipilih."
+                  />
                   {ctisLabelRows.length ? (
-                    <ul className="dashboard-ctis-label-bars">
+                    <ul className="dashboard-ctis-label-bars dashboard-pastel-bars">
                       {ctisLabelRows.map((row) => (
-                        <li key={row.label_code ?? "unassigned"}>
-                          <span className="dashboard-ctis-label-name">{row.label_name}</span>
-                          <span className="dashboard-ctis-label-track"
-                            role="img"
-                            aria-label={`${row.label_name}: ${numberFormat.format(row.selectedCount)} stakeholder`}>
-                            <i style={{ width: `${(row.selectedCount / ctisLabelMaximum) * 100}%` }} />
-                          </span>
-                          <strong>{numberFormat.format(row.selectedCount)}</strong>
-                        </li>
+                        <DashboardPastelBar
+                          key={row.label_code ?? "unassigned"}
+                          name={row.label_name}
+                          count={row.selectedCount}
+                          maximum={ctisLabelMaximum}
+                          visual={dashboardCtisVisual(row.label_code)}
+                        />
                       ))}
                     </ul>
                   ) : (
@@ -433,24 +426,22 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                   )}
                   <p className="dashboard-data-chart-caption">
                     Label belum diisi tetap dihitung dalam total. Aktifkan “Tampilkan belum ditetapkan” untuk melihatnya.
-                  </p>
-                </section>
+                  </p>                </section>
 
-                <section aria-labelledby="dashboard-implementation-year-chart-title" className="panel dashboard-data-chart-panel">
-                  <div className="panel-head">
-                    <div className="panel-head-left">
-                      <span className="panel-icon amber"><Icon name="chart" /></span>
-                      <div>
-                        <h2 id="dashboard-implementation-year-chart-title">TAHUN MULAI IMPLEMENTASI</h2>
-                        <p>Rekap tahunan dari input tahun saja maupun tanggal lengkap.</p>
-                      </div>
-                    </div>
-                  </div>
+                <section aria-labelledby="dashboard-implementation-year-chart-title"
+                  className="panel dashboard-data-chart-panel dashboard-pastel-panel dashboard-sector-tone-energy">
+                  <DashboardPastelPanelHeading
+                    id="dashboard-implementation-year-chart-title"
+                    icon="clock"
+                    title="TAHUN MULAI IMPLEMENTASI"
+                    description="Rekap tahunan dari input tahun saja maupun tanggal lengkap."
+                  />
                   {implementationYearRows.length ? (
                     <div className="dashboard-implementation-years-scroll">
                       <ul className="dashboard-implementation-year-bars">
                         {implementationYearRows.map((row) => (
-                          <li key={row.year ?? "no-year"}>
+                          <li key={row.year ?? "no-year"}
+                            className={`dashboard-sector-tone-${row.year === null ? "neutral" : dashboardYearTone(row.year)}`}>
                             <strong>{numberFormat.format(row.selectedCount)}</strong>
                             <div className="dashboard-implementation-year-track"
                               role="img"
@@ -512,7 +503,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                                 href={stakeholderHref({ sectorId: sector.sector_id, status })}
                               >
                                 <span className="dashboard-monitor-sector-name">
-                                  <span className="dashboard-sector-glyph"><Icon name={sectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} /></span>
+                                  <span className="dashboard-sector-glyph"><Icon name={dashboardSectorIcons[getSectorTone(sector.sector_code, sector.sector_name)]} /></span>
                                   <span className="dashboard-monitor-sector-label">{sector.sector_name}</span>
                                 </span>
                                 <i aria-hidden="true"><b style={{ width: `${(sectorCount / maximum) * 100}%` }} /></i>
