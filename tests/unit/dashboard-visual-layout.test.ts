@@ -56,6 +56,12 @@ describe("Dashboard visual V3", () => {
     expect(dashboard).toContain("row.label_code === null");
     expect(dashboard).toContain("row.year === null");
     expect(dashboard).toContain("selectedStatusSet");
+    // A NULL date is tracked separately, not presented as a calendar year.
+    expect(dashboard).toContain("{ showZero, showUnassigned: false }");
+    expect(dashboard).toContain("yearUnassignedCount");
+    expect(dashboard).toContain("Nilai kosong tidak diberi tahun buatan.");
+    // The progress page should have one chart pair, not duplicates.
+    expect(dashboard.match(/className="dashboard-new-chart-grid"/g)).toHaveLength(1);
     expect(dashboard).toContain("DASHBOARD PROGRESS IMPLEMENTASI");
     expect(source).toContain('by: ["ctisLabelCode", "status"]');
     expect(source).toContain('by: ["implementedAt", "status"]');
