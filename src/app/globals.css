@@ -3897,3 +3897,180 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
     transition:none;
   }
 }
+
+
+/* JUSTCTIS UI Design System V2.1: system mode, eight accents and density.
+   Append-only extension; semantic action colors and domain status colors remain independent. */
+:root[data-accent="teal"]{
+  --menu-accent:#91d2d4;--menu-tint:rgba(110,204,205,.16);
+}
+:root[data-theme="light"][data-accent="teal"]{
+  --menu-accent:#237f88;--menu-tint:rgba(61,169,176,.12);
+}
+:root[data-accent="indigo"]{
+  --menu-accent:#a3b2ee;--menu-tint:rgba(152,174,230,.16);
+}
+:root[data-theme="light"][data-accent="indigo"]{
+  --menu-accent:#5267ad;--menu-tint:rgba(104,128,205,.12);
+}
+
+/* Compact appearance controls, accessible pressed states and color swatches. */
+:root[data-theme] .theme-settings-panel{
+  width:min(348px,calc(100vw - 24px));
+  max-height:min(82vh,675px);
+  gap:12px;padding:16px;
+}
+:root[data-theme] .theme-settings-panel .theme-mode-group{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  background:var(--panel2);border:1px solid var(--edge);
+}
+:root[data-theme] .theme-settings-panel .theme-mode-button{
+  display:flex;flex-direction:column;justify-content:center;gap:4px;
+  min-height:51px;border-radius:8px;padding:6px 5px;
+}
+:root[data-theme] .theme-settings-panel .theme-mode-button .ui-icon{
+  width:18px;height:18px;flex-shrink:0;
+}
+:root[data-theme] .theme-settings-panel .theme-mode-button span{
+  font:650 11px/1.2 var(--sans);
+}
+.theme-settings-help{
+  color:var(--secondary);font:500 11px/1.4 var(--sans);
+}
+.theme-accent-options{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+:root[data-theme] .theme-accent-choice{
+  display:flex;min-width:0;min-height:61px;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;
+  border:1px solid var(--line);border-radius:9px;
+  background:var(--panel2);color:var(--secondary);
+  cursor:pointer;padding:6px 3px;
+}
+:root[data-theme] .theme-accent-choice[aria-pressed="true"]{
+  border-color:var(--menu-accent);
+  background:var(--menu-tint);
+  box-shadow:inset 0 0 0 1px var(--menu-accent);
+}
+:root[data-theme] .theme-accent-choice:hover{
+  border-color:var(--menu-accent);
+}
+.theme-accent-dot{
+  display:block;width:22px;height:22px;border-radius:50%;
+  border:2px solid color-mix(in srgb,#FFFFFF 75%,transparent);
+  box-shadow:0 1px 4px color-mix(in srgb,#111C40 23%,transparent);
+}
+.theme-accent-dot--sage{background:#558f68;}
+.theme-accent-dot--sky{background:#458bc9;}
+.theme-accent-dot--lavender{background:#a185d4;}
+.theme-accent-dot--rose{background:#cf86a5;}
+.theme-accent-dot--peach{background:#df9d6a;}
+.theme-accent-dot--mint{background:#56a998;}
+.theme-accent-dot--teal{background:#329ba4;}
+.theme-accent-dot--indigo{background:#687dc5;}
+.theme-accent-choice-label{
+  display:block;max-width:100%;
+  color:var(--secondary);font:600 9px/1.3 var(--sans);
+  text-align:center;overflow-wrap:anywhere;
+}
+.theme-density-group{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;padding:4px;border:1px solid var(--edge);
+  border-radius:9px;background:var(--panel2);
+}
+:root[data-theme] .theme-density-button{
+  min-width:0;min-height:35px;cursor:pointer;
+  padding:7px 4px;border:1px solid transparent;border-radius:7px;
+  background:transparent;color:var(--secondary);
+  font:650 11px/1.25 var(--sans);
+}
+:root[data-theme] .theme-density-button[aria-pressed="true"]{
+  border-color:var(--menu-accent);
+  background:var(--menu-tint);color:var(--ink);
+}
+:root[data-theme] .theme-settings-reset{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;min-height:37px;padding:9px 12px;
+  background:var(--panel2);color:var(--secondary);
+  border:1px solid var(--edge);border-radius:8px;
+  font:650 11px/1.25 var(--sans);cursor:pointer;
+}
+:root[data-theme] .theme-settings-reset:hover{
+  color:var(--ink);background:var(--menu-tint);border-color:var(--menu-accent);
+}
+.theme-settings-reset .ui-icon{width:15px;height:15px;}
+:root[data-theme] .theme-settings-panel :is(button,select):focus-visible{
+  outline:2px solid var(--menu-accent);outline-offset:2px;
+}
+@media(max-width:400px){
+  :root[data-theme] .theme-settings-panel{width:min(330px,calc(100vw - 16px));padding:12px;}
+  .theme-accent-options{gap:5px;}
+}
+
+/* Density changes spacing, not meaning, contrast, identity or data.
+   Deliberately scoped to the app-shell: login/standalone documents are untouched. */
+:root[data-density="compact"]{
+  --ctis-density-control:37px;
+  --ctis-density-button:38px;
+  --ctis-density-row-block:8px;
+  --ctis-density-head-block:11px;
+  --ctis-density-nav:40px;
+  --ctis-density-gap:9px;
+}
+:root[data-density="normal"],:root:not([data-density]){
+  --ctis-density-control:42px;
+  --ctis-density-button:42px;
+  --ctis-density-row-block:12px;
+  --ctis-density-head-block:16px;
+  --ctis-density-nav:45px;
+  --ctis-density-gap:14px;
+}
+:root[data-density="comfortable"]{
+  --ctis-density-control:49px;
+  --ctis-density-button:49px;
+  --ctis-density-row-block:17px;
+  --ctis-density-head-block:21px;
+  --ctis-density-nav:53px;
+  --ctis-density-gap:20px;
+}
+:root[data-theme][data-density] .app-shell :is(.data-table,.admin-table) :is(th,td){
+  padding-block:var(--ctis-density-row-block);
+}
+:root[data-theme][data-density] .app-shell :is(.ctis-form-panel,.admin-panel) > .panel-head{
+  padding-block:var(--ctis-density-head-block);
+}
+:root[data-theme][data-density] .app-shell .ctis-form-section{
+  margin-block:calc(var(--ctis-density-gap) / 4);
+}
+:root[data-theme][data-density] .app-shell .ctis-form-panel :is(.field input:not([type="checkbox"]):not([type="radio"]),.field select),
+:root[data-theme][data-density] .app-shell .admin-edit-form :is(input:not([type="checkbox"]):not([type="radio"]),select){
+  min-height:var(--ctis-density-control);
+}
+:root[data-theme][data-density] .app-shell .action-button.ctis-action{
+  min-height:var(--ctis-density-button);
+}
+:root[data-theme][data-density] .app-shell .sidebar-nav .nav-item{
+  min-height:var(--ctis-density-nav);
+}
+:root[data-theme][data-density] .app-shell :is(.ctis-form-layout,.admin-edit-form){
+  row-gap:var(--ctis-density-gap);
+}
+:root[data-theme][data-density] .app-shell .stakeholder-pagination{
+  padding-block:var(--ctis-density-row-block);
+}
+@media(max-width:640px){
+  :root[data-theme][data-density] .app-shell .action-button.ctis-action{
+    min-height:max(44px,var(--ctis-density-button));
+  }
+  :root[data-theme][data-density] .app-shell .sidebar-nav .nav-item{
+    min-height:max(44px,var(--ctis-density-nav));
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme] .theme-accent-choice,
+  :root[data-theme] .theme-density-button,
+  :root[data-theme] .theme-mode-button{
+    transition:none;
+  }
+}
