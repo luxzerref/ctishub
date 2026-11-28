@@ -250,23 +250,21 @@ export function SectorManagement() {
                   <td>{sector._count.stakeholders} stakeholder</td>
                   <td><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions">
-                    <button className="action-button secondary" disabled={saving} onClick={() => edit(sector)} type="button">Edit</button>
-                    <button className="action-button secondary" disabled={saving} onClick={() => void toggle(sector)} type="button">
+                    <CtisButton intent="edit" icon="pencil" disabled={saving} onClick={() => edit(sector)}>Edit</CtisButton>
+                    <CtisButton intent={sector.isActive ? "archive" : "save"}
+                      icon={sector.isActive ? "lock" : "check-circle"}
+                      disabled={saving} onClick={() => void toggle(sector)}>
                       {sector.isActive ? "Nonaktifkan" : "Aktifkan"}
-                    </button>
-                    <button
+                    </CtisButton>
+                    <CtisButton intent="danger" icon="trash" className="admin-delete-button"
                       aria-label={`Hapus sektor ${sector.code}`}
-                      className="action-button admin-delete-button"
                       disabled={saving || sector._count.stakeholders > 0}
                       onClick={() => void remove(sector)}
                       title={sector._count.stakeholders > 0
                         ? "Tidak dapat dihapus karena sudah digunakan stakeholder"
-                        : "Hapus sektor secara permanen"}
-                      type="button"
-                    >
-                      <Icon name="trash" />
-                      <span>Hapus</span>
-                    </button>
+                        : "Hapus sektor secara permanen"}>
+                      Hapus
+                    </CtisButton>
                   </td>
                 </tr>
               ))}
