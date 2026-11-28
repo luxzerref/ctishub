@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 import { Icon } from "@/components/ui/icon";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge } from "@/components/stakeholders/sector-badge";
 
 import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
@@ -177,15 +178,21 @@ export function SectorManagement() {
           <h2 id="sector-management-title">Master Data — Sektor</h2>
           <p>Kelola kategori sektor dan perbaiki kode teknis dengan aman. Relasi stakeholder menggunakan ID sektor sehingga tidak terputus saat kode berubah.</p>
         </div>
-        <button className="action-button" onClick={() => {
-          if (creating) resetForm();
-          else { resetForm(); setCreating(true); }
-        }} type="button">{creating ? "Batal" : "+ Tambah Sektor"}</button>
+        <CtisButton intent={creating ? "neutral" : "save"} icon={creating ? "arrow-left" : "plus"}
+          onClick={() => {
+            if (creating) resetForm();
+            else { resetForm(); setCreating(true); }
+          }}>
+          {creating ? "Batal" : "Tambah Sektor"}
+        </CtisButton>
       </div>
       {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
       {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
       {(creating || editing) ? (
-        <form className="form-grid admin-edit-form" onSubmit={(event) => void save(event)}>
+        <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void save(event)}>
+          <CtisFormSection title={editing ? "Edit sektor IIV" : "Tambah sektor IIV"}
+            description="Kode sektor dan relasi stakeholder tetap divalidasi oleh sistem."
+            icon="layers" />
           <label className="field">Kode sektor
             <input maxLength={64} onChange={(event) =>
               setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))} required value={code}
@@ -200,10 +207,10 @@ export function SectorManagement() {
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)} value={description} />
           </label>
           <div className="form-actions">
-            <button className="action-button secondary" onClick={resetForm} type="button">Batal</button>
-            <button className="action-button" disabled={saving} type="submit">
+            <CtisButton intent="neutral" icon="arrow-left" onClick={resetForm}>Batal</CtisButton>
+            <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
               {saving ? "Menyimpan..." : "Simpan sektor"}
-            </button>
+            </CtisButton>
           </div>
         </form>
       ) : null}
