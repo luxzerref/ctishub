@@ -62,7 +62,7 @@ describe("JUSTCTIS UI Design System V2: theme and menu accent", () => {
       expect(layout).toContain(`"${accent}"`);
     }
     expect(theme).toContain('aria-label="Pratinjau tema dan warna aksen"');
-    expect(theme).toContain("warna Simpan"); // warning about case below
+    expect(theme).toContain("Warna Simpan");
     expect(layout).toContain('dataset.theme=t==="dark"?"dark":"light"');
   });
 
