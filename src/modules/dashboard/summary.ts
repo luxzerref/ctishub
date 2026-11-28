@@ -2,6 +2,10 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { activityStatuses } from "@/modules/activities/contract";
+import {
+  groupDashboardCtisLabels, groupDashboardImplementationYears,
+  type DashboardCtisLabelCount, type DashboardImplementationYearCount,
+} from "@/modules/dashboard/implementation-series";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 
 export type DashboardFilters = {
@@ -34,6 +38,8 @@ export type DashboardStakeholderSummary = {
     status: string;
     count: number;
   }>;
+  by_ctis_label: DashboardCtisLabelCount[];
+  by_implementation_year: DashboardImplementationYearCount[];
   data_updated_at: string | null;
   workflow_progress: DashboardWorkflowSummary[];
 };
@@ -158,7 +164,11 @@ export async function getDashboardSummary(
   client: PrismaClient = prisma,
 ): Promise<DashboardSummary> {
   const where = buildStakeholderWhere(filters);
-  const [total, sectorGroups, statusGroups, sectorStatusGroups, stakeholderAggregate, sectors, definitions] = await client.$transaction([
+  const [
+    total, sectorGroups, statusGroups, sectorStatusGroups,
+    labelStatusGroups, implementationDateStatusGroups,
+    stakeholderAggregate, sectors, definitions,
+  ] = await client.$transaction([
     client.stakeholder.count({ where }),
     client.stakeholder.groupBy({
       by: ["sectorId"],
@@ -175,6 +185,20 @@ export async function getDashboardSummary(
     client.stakeholder.groupBy({
       by: ["sectorId", "status"],
       orderBy: [{ sectorId: "asc" }, { status: "asc" }],
+      where,
+      _count: { _all: true },
+    }),
+    client.stakeholder.groupBy({
+      by: ["ctisLabelCode", "status"],
+      orderBy: [{ ctisLabelCode: "asc" }, { status: "asc" }],
+      where,
+      _count: { _all: true },
+    }),
+    // An exact date and a year-only entry both belong to the same calendar
+    // year. Grouped DB results avoid transferring individual stakeholders.
+    client.stakeholder.groupBy({
+      by: ["implementedAt", "status"],
+      orderBy: [{ implementedAt: "asc" }, { status: "asc" }],
       where,
       _count: { _all: true },
     }),
@@ -252,10 +276,22 @@ export async function getDashboardSummary(
       count: readAggregateCount(_count),
     };
   });
+  const byCtisLabel = groupDashboardCtisLabels(
+    labelStatusGroups.map(({ ctisLabelCode, status, _count }) => ({
+      ctisLabelCode, status, count: readAggregateCount(_count),
+    })),
+  );
+  const byImplementationYear = groupDashboardImplementationYears(
+    implementationDateStatusGroups.map(({ implementedAt, status, _count }) => ({
+      implementedAt, status, count: readAggregateCount(_count),
+    })),
+  );
   if (
     sumCounts(bySector) !== total ||
     sumCounts(statusGroups.map(({ _count }) => ({ count: readAggregateCount(_count) }))) !== total ||
-    sumCounts(bySectorStatus) !== total
+    sumCounts(bySectorStatus) !== total ||
+    sumCounts(byCtisLabel) !== total ||
+    sumCounts(byImplementationYear) !== total
   ) {
     throw new Error("Dashboard Stakeholder aggregates do not reconcile to the total.");
   }
@@ -313,6 +349,8 @@ export async function getDashboardSummary(
         { sector_id: null, sector_name: "Belum ditetapkan" },
       ],
       by_sector_status: bySectorStatus,
+      by_ctis_label: byCtisLabel,
+      by_implementation_year: byImplementationYear,
       data_updated_at: stakeholderAggregate._max.updatedAt?.toISOString() ?? null,
       workflow_progress: workflowProgress,
     },
@@ -320,7 +358,6 @@ export async function getDashboardSummary(
     vm_inventory: null,
     recent_activity: null,
     unavailable_metrics: [
-      "Tahun implementasi",
       "NDA",
       "IP & whitelist",
       "CSIRT",
