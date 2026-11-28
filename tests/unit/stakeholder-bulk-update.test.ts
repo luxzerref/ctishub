@@ -112,8 +112,22 @@ describe("Update-only Stakeholder XLSX", () => {
     });
   });
 
-  it("blocks mismatched labels before any batch update is prepared", async () => {
-    const wrong = await prepare(await workbookWithChange(21, "PENDIDIKAN"));
+  it("accepts a CTIS label with no Pembina and does not force a directorate", async () => {
+    const independent = await prepare(await workbookWithChange(21, "PENDIDIKAN"));
+    expect(independent.preview).toMatchObject({ invalid: 0, changed: 1 });
+    expect(independent.updates[0].input).toMatchObject({ ctisLabelCode: "PENDIDIKAN" });
+    expect(independent.updates[0].input.sectorSupervisorCode).toBeUndefined();
+
+    const oldProfile = { ...record, sectorSupervisorCode: "D34", ctisLabelCode: "PEMDA" };
+    const noPembina = await prepare(await workbookWithChange(16, "__CLEAR__", oldProfile), oldProfile);
+    expect(noPembina.preview).toMatchObject({ invalid: 0, changed: 1 });
+    expect(noPembina.updates[0].input.sectorSupervisorCode).toBeNull();
+    expect(noPembina.updates[0].input.ctisLabelCode).toBeUndefined();
+  });
+
+  it("blocks mismatched labels only when Pembina Sektor is assigned", async () => {
+    const financeProfile = { ...record, sectorSupervisorCode: "D41" };
+    const wrong = await prepare(await workbookWithChange(21, "PENDIDIKAN", financeProfile), financeProfile);
     expect(wrong.preview).toMatchObject({ invalid: 1, changed: 0 });
     expect(wrong.preview.rows[0].errors).toContain("LABEL_SUPERVISOR_MISMATCH");
     expect(wrong.updates).toHaveLength(0);
