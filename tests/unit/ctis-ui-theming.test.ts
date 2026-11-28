@@ -52,18 +52,23 @@ describe("JUSTCTIS UI Design System V2: theme and menu accent", () => {
     expect(section).toContain("Identitas Organisasi");
   });
 
-  it("keeps the existing six saved accent choices and both appearance modes", () => {
+  it("preserves old appearance keys while adding system, density and eight menu accents", () => {
     const theme = read("src/components/theme/theme-controls.tsx");
+    const preferences = read("src/components/theme/appearance-preferences.ts");
     const layout = read("src/app/layout.tsx");
-    expect(theme).toContain('const THEME_KEY = "justctis.theme"');
-    expect(theme).toContain('const ACCENT_KEY = "justctis.accent"');
-    for (const accent of ["sage", "sky", "lavender", "rose", "peach", "mint"]) {
-      expect(theme).toContain(`value: "${accent}"`);
+    expect(preferences).toContain('THEME_KEY = "justctis.theme"');
+    expect(preferences).toContain('ACCENT_KEY = "justctis.accent"');
+    expect(preferences).toContain('DENSITY_KEY = "justctis.density"');
+    for (const accent of ["sage", "sky", "lavender", "rose", "peach", "mint", "teal", "indigo"]) {
+      expect(preferences).toContain(`value: "${accent}"`);
       expect(layout).toContain(`"${accent}"`);
     }
+    expect(preferences).toContain('"light" | "dark" | "system"');
     expect(theme).toContain('aria-label="Pratinjau tema dan warna aksen"');
     expect(theme).toContain("Warna Simpan");
-    expect(layout).toContain('dataset.theme=t==="dark"?"dark":"light"');
+    expect(theme).toContain('aria-label="Kepadatan tampilan"');
+    expect(layout).toContain('d.dataset.theme=t==="system"');
+    expect(layout).toContain("d.dataset.density=n");
   });
 
   it("colors form focus by menu accent but preserves danger/save semantics", () => {
@@ -104,5 +109,20 @@ describe("JUSTCTIS UI Design System V2: theme and menu accent", () => {
     }
     expect(read("src/components/documents/document-relink-panel.tsx"))
       .toContain('<CtisButton intent="save"');
+    for (const path of [
+      "src/components/admin/sector-management.tsx",
+      "src/components/admin/reference-management.tsx",
+    ]) {
+      expect(read(path)).toContain("<CtisFormSection");
+      expect(read(path)).toContain('<CtisButton intent="save"');
+      expect(read(path)).toContain('<CtisButton intent="neutral"');
+    }
+    for (const path of [
+      "src/components/documents/document-uploader.tsx",
+      "src/components/documents/document-registry-editor.tsx",
+    ]) {
+      expect(read(path)).toContain('<CtisButton intent="save"');
+      expect(read(path)).toContain("ctis-document-form");
+    }
   });
 });
