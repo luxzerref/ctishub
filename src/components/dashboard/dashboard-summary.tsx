@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon, type IconName } from "@/components/ui/icon";
+import { DashboardImplementationCharts } from "@/components/dashboard/implementation-charts";
 import { SectionHero } from "@/components/layout/section-hero";
 import { getSectorTone, type SectorTone } from "@/components/stakeholders/sector-badge";
 import {
@@ -467,6 +468,14 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                   </p>
                 </section>
               </section>
+
+              <DashboardImplementationCharts
+                labels={stakeholder.by_ctis_label}
+                years={stakeholder.by_implementation_year}
+                selectedStatuses={selectedStatusSet}
+                showZero={showZero}
+                showUnassigned={showUnassigned}
+              />
 
               {visibleMonitoringPanels.length ? (
               <section aria-label="Monitoring implementasi berdasarkan status" className="dashboard-monitoring">
