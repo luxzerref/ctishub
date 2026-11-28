@@ -15,7 +15,13 @@ describe("Dashboard visual V3", () => {
   });
 
   it("reuses the nine sector tones and labels in both charts", () => {
-    expect(dashboard).toContain("const sectorIcons: Record<SectorTone, IconName>");
+    const categoryTheme = readFileSync(new URL(
+      "../../src/components/dashboard/dashboard-category-visual.ts",
+      import.meta.url,
+    ), "utf8");
+    expect(dashboard).toContain("dashboardSectorIcons[getSectorTone(");
+    expect(categoryTheme).toContain("dashboardSectorIcons: Record<SectorTone, IconName>");
+    expect(categoryTheme).toContain("dashboardCtisCategoryVisual");
     expect(dashboard).toContain("dashboard-monitor-sector-name");
     expect(dashboard).toContain("dashboard-sector-glyph");
     expect(dashboard).toContain("getSectorTone(sector.sector_code, sector.sector_name)");
@@ -86,7 +92,8 @@ describe("Dashboard visual V3", () => {
     expect(chart).toContain("Stakeholder");
     expect(chart).toContain("dashboard-year-achievement-kpi");
     expect(chart).toContain("dashboard-year-achievement-bars");
-    expect(chart).toContain("dashboard-year-achievement-track");
+    expect(chart).toContain("<DashboardPastelBar");
+    expect(styles).toContain(".dashboard-pastel-bar-track");
     expect(chart).toContain("Pilih tahun capaian");
     expect(chart).toContain("Tahun tersebut");
     expect(chart).toContain("Akumulatif s.d. tahun");
@@ -107,6 +114,39 @@ describe("Dashboard visual V3", () => {
     expect(styles).toContain(".dashboard-year-achievement-kpi");
     expect(styles).toContain(".dashboard-year-achievement-bars");
     expect(styles).toContain("@media(max-width:700px)");
+  });
+
+  it("shares pastel icons, colors, typography and row components across new charts", () => {
+    const palette = readFileSync(new URL(
+      "../../src/components/dashboard/dashboard-category-visual.ts",
+      import.meta.url,
+    ), "utf8");
+    const primitives = readFileSync(new URL(
+      "../../src/components/dashboard/dashboard-pastel-components.tsx",
+      import.meta.url,
+    ), "utf8");
+    const annual = readFileSync(new URL(
+      "../../src/components/dashboard/dashboard-year-classification-chart.tsx",
+      import.meta.url,
+    ), "utf8");
+    expect(dashboard).toContain("<DashboardPastelPanelHeading");
+    expect(dashboard).toContain("<DashboardPastelBar");
+    expect(annual).toContain("<DashboardPastelBar");
+    expect(annual).toContain("dashboardSectorVisual(");
+    expect(annual).toContain("dashboardCtisVisual(");
+    expect(palette).toContain("dashboardYearTone");
+    expect(palette).toContain("graduation-cap");
+    expect(palette).toContain("factory");
+    expect(palette).toContain("globe");
+    expect(primitives).toContain("dashboard-pastel-bar-row");
+    expect(primitives).toContain("dashboard-pastel-bar-icon");
+    expect(primitives).toContain("dashboard-pastel-panel-head");
+    expect(styles).toContain("Dashboard pastel visual language V5");
+    expect(styles).toContain("var(--dashboard-sector-color");
+    expect(styles).toContain("var(--tech)");
+    expect(styles).toContain("var(--sans)");
+    expect(styles).toContain("prefers-reduced-motion");
+    expect(styles).toContain('data-theme="dark"');
   });
 
   it("separates progress and internal metrics without changing permissions", () => {
