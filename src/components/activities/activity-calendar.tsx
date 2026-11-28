@@ -190,7 +190,10 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
           <EmptyState description="Belum ada kegiatan pada rentang tanggal dan filter ini." title="Agenda kosong" />
         ) : null}
         {!loading && !error ? (
-          <div aria-label={`Kalender ${heading}`} className={`activity-calendar-grid activity-calendar-${view}`}>
+          <div className="activity-calendar-scroll" role="region" tabIndex={0}
+            aria-label={`Tabel kalender ${heading}, geser horizontal untuk melihat hari lain`}>
+            <p className="activity-calendar-scroll-hint">Geser ke samping untuk melihat hari lainnya.</p>
+            <div aria-label={`Kalender ${heading}`} className={`activity-calendar-grid activity-calendar-${view}`}>
             {weekDays.map((day) => <div className="activity-calendar-weekday" key={day}>{day}</div>)}
             {visibleDates.map((date) => {
               const dayEvents = activities.filter((activity) => eventCoversDate(activity, date));
@@ -224,6 +227,7 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
                 </section>
               );
             })}
+            </div>
           </div>
         ) : null}
       </section>
