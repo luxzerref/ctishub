@@ -12,6 +12,7 @@ import {
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { jakartaDateTimeToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 
 type StakeholderOption = ActivityStakeholderDto;
 
@@ -167,14 +168,15 @@ export function ActivityForm({
   }
 
   return (
-    <section aria-labelledby="activity-form-title" className="panel activity-form-panel">
+    <section aria-labelledby="activity-form-title" className="panel activity-form-panel ctis-form-panel">
       <div className="panel-head">
         <div>
           <h2 id="activity-form-title">{activity ? "Edit kegiatan" : "Tambah kegiatan"}</h2>
           <p>Waktu disimpan sebagai UTC dan ditampilkan dalam WIB (Asia/Jakarta).</p>
         </div>
       </div>
-      <form className="form-grid activity-form" onSubmit={submit}>
+      <form className="form-grid activity-form ctis-form-layout" onSubmit={submit}>
+        <CtisFormSection title="Informasi Kegiatan" description="Identitas kegiatan, jadwal, dan penanggung jawab." icon="activity" />
         <label className="field activity-form-wide">
           Nama Kegiatan
           <input autoComplete="off" maxLength={200} onChange={(event) => setTitle(event.target.value)} required value={title} />
@@ -280,10 +282,13 @@ export function ActivityForm({
         </label>
         {error ? <p className="form-error activity-form-wide" role="alert">{error}</p> : null}
         <div className="form-actions activity-form-wide">
-          <button className="action-button secondary" disabled={saving} onClick={() => onCancel ? onCancel() : router.push("/activities")} type="button">Batal</button>
-          <button className="action-button" disabled={saving} type="submit">
+          <CtisButton intent="neutral" disabled={saving}
+            onClick={() => onCancel ? onCancel() : router.push("/activities")}>
+            Batal
+          </CtisButton>
+          <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
             {saving ? "Menyimpan…" : activity ? "Simpan perubahan" : "Simpan kegiatan"}
-          </button>
+          </CtisButton>
         </div>
       </form>
     </section>
