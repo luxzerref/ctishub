@@ -13,8 +13,10 @@ describe("Stakeholder directory polish without fabricated data", () => {
     expect(list).toContain("{canImport ? (");
     expect(list).toContain("{canBulkUpdate ? (");
     expect(list).toContain("{bulkOpen && canBulkUpdate ? (");
-    expect(list).toContain('<Icon name={createOpen ? "arrow-left" : "plus"} />');
-    expect(list).toContain('<Icon name={importOpen ? "arrow-left" : "upload"} />');
+    expect(list).toContain('icon={createOpen ? "arrow-left" : "plus"}');
+    expect(list).toContain('icon={importOpen ? "arrow-left" : "upload"}');
+    expect(list).toContain('<CtisButton intent={createOpen ? "neutral" : "save"}');
+    expect(list).toContain('<CtisButton intent={importOpen ? "neutral" : "import"}');
     expect(icons).toContain('plus: "M12 5v14M5 12h14"');
     expect(icons).toContain('upload: "M12 16V3');
   });
