@@ -194,8 +194,8 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow(["6. Unggah → Pratinjau → Konfirmasi update; cek konflik versi."]);
   instruction.addRow(["7. Jika data sudah berubah sejak diekspor, unduh file baru."]);
   instruction.addRow(["8. Labeling CTIS turunan Pembina Sektor. Pilih kode label di kolom labeling_ctis."]);
-  instruction.addRow(["9. Label INTERNASIONAL atau LAINNYA hanya jika Pembina Sektor kosong."]);
-  instruction.addRow(["10. Mengganti Pembina wajib menyesuaikan Labeling CTIS; gunakan __CLEAR__ jika perlu."]);
+  instruction.addRow(["9. Pembina Sektor boleh kosong meski Labeling CTIS diisi (label apa pun)."]);
+  instruction.addRow(["10. Jika Pembina Sektor diisi, label harus sesuai D34/D41/D42/D43/D44/INT."]);
   instruction.addRow([]);
   instruction.addRow(["PEMBINA", "NAMA PEMBINA"]);
   for (const choice of sectorSupervisorOptions) {
@@ -204,7 +204,8 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow([]);
   instruction.addRow(["KODE LABEL", "LABELING CTIS", "PEMBINA"]);
   for (const label of ctisLabelOptions) {
-    instruction.addRow([label.code, label.name, label.supervisor ?? "(tanpa Pembina)"]);
+    instruction.addRow([label.code, label.name,
+      label.supervisor ? label.supervisor + " (atau kosong)" : "Pembina harus kosong"]);
   }
   instruction.getColumn(1).width = 72;
   instruction.getColumn(2).width = 100;
