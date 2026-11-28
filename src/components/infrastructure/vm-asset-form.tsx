@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import type { VmAssetDto } from "@/components/infrastructure/vm-asset-types";
 import { ReferenceSelect } from "@/components/ui/reference-select";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 
 export function VmAssetForm({
   asset,
@@ -88,14 +89,15 @@ export function VmAssetForm({
   }
 
   return (
-    <section aria-labelledby="vm-asset-form-title" className="panel vm-asset-form-panel">
+    <section aria-labelledby="vm-asset-form-title" className="panel vm-asset-form-panel ctis-form-panel">
       <div className="panel-head">
         <div>
           <h2 id="vm-asset-form-title">{asset ? "Edit VM" : "Data VM"}</h2>
           <p>Isi hanya kode inventaris dan nama VM; detail teknis dapat ditambahkan nanti.</p>
         </div>
       </div>
-      <form className="form-grid vm-asset-form" onSubmit={submit}>
+      <form className="form-grid vm-asset-form ctis-form-layout" onSubmit={submit}>
+        <CtisFormSection title="Identitas dan Status VM" description="Detail utama inventaris infrastruktur." icon="monitor" />
         <p className="vm-form-wide">Kolom wajib: Kode Inventaris dan Nama VM. Status default Running.</p>
         <label className="field">
           Kode Inventaris
@@ -229,18 +231,13 @@ export function VmAssetForm({
         ) : null}
         <div className="form-actions vm-form-wide">
           {onCancel ? (
-            <button
-              className="action-button secondary"
-              disabled={saving}
-              onClick={onCancel}
-              type="button"
-            >
+            <CtisButton intent="neutral" disabled={saving} onClick={onCancel}>
               Batal
-            </button>
+            </CtisButton>
           ) : null}
-          <button className="action-button" disabled={saving} type="submit">
+          <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
             {saving ? "Menyimpan…" : asset ? "Simpan perubahan" : "Simpan VM"}
-          </button>
+          </CtisButton>
         </div>
       </form>
     </section>
