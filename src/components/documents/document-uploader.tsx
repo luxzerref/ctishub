@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
-import { Icon } from "@/components/ui/icon";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import { MAX_DOCUMENT_UPLOAD_BYTES } from "@/modules/documents/upload-validation";
 
 export type DocumentUploadScopes = {
@@ -77,15 +77,16 @@ export function DocumentUploader({
   return (
     <div className="documents-upload-area">
       <div className="documents-upload-trigger">
-        <button className="action-button" disabled={uploading} type="button" onClick={() => {
-          setOpen(current => !current);
-          setError("");
-          setSuccess("");
-        }}>
-          <Icon name="upload" />{open ? "Tutup Upload" : "Unggah Dokumen"}
-        </button>
+        <CtisButton intent={open ? "neutral" : "import"} icon={open ? "arrow-left" : "upload"}
+          disabled={uploading} onClick={() => {
+            setOpen(current => !current);
+            setError("");
+            setSuccess("");
+          }}>
+          {open ? "Tutup Upload" : "Unggah Dokumen"}
+        </CtisButton>
       </div>
-      {open ? <form className="documents-upload-form" onSubmit={event => void submit(event)}>
+      {open ? <form className="documents-upload-form ctis-document-form" onSubmit={event => void submit(event)}>
         <strong>Tujuan: {folderLabel}</strong>
         <p>File disimpan satu kali di folder Nextcloud yang sedang dipilih, tanpa menimpa nama yang sama.</p>
         <label className="field">
@@ -101,9 +102,9 @@ export function DocumentUploader({
         </p>
         {error ? <p className="documents-error" role="alert">{error}</p> : null}
         <div className="documents-upload-actions">
-          <button className="action-button" type="submit" disabled={uploading || !selectedFile}>
-            <Icon name="upload" />{uploading ? "Mengunggah..." : "Simpan ke Nextcloud"}
-          </button>
+          <CtisButton intent="save" icon="upload" type="submit" busy={uploading} disabled={!selectedFile}>
+            {uploading ? "Mengunggah..." : "Simpan ke Nextcloud"}
+          </CtisButton>
         </div>
       </form> : null}
       {!open && success ? <p className="documents-success" role="status">{success}</p> : null}
