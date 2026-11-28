@@ -211,7 +211,7 @@ export function StakeholderList({
     setIndustrySubsector("");
     setNdaStatus("");
     setIncludeArchived(false);
-    setSort("code");
+    setSort("name");
     setOrder("asc");
     setPage(1);
   };

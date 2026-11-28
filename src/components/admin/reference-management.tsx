@@ -229,7 +229,7 @@ export function ReferenceManagement() {
           </select>
         </label>
         <div>
-          <p className="admin-hint">Nama pilihan ditampilkan pada formulir dan diurutkan A–Z. ID dibuat otomatis. Referensi impor lama masih dapat dilihat bila diperlukan.</p>
+          <p className="admin-hint">Pilihan pada formulir otomatis diurutkan berdasarkan Nama (A–Z). ID dibuat otomatis. Referensi impor lama masih dapat dilihat bila diperlukan.</p>
           {category === "ownership_type" ? (
             <p className="admin-hint">Kategori kepemilikan baku dilindungi. Pilihan tambahan dapat dibuat tanpa kode dan hanya dapat dihapus jika belum digunakan.</p>
           ) : null}

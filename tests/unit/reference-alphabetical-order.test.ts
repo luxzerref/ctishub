@@ -73,6 +73,8 @@ describe("automatic A-Z reference choice ordering", () => {
     expect(source).toContain("<AdminTableToolbar");
     expect(source).toContain('onClick={() => void remove(row)}');
     expect(source).toContain("Nama (A–Z)");
-    expect(source).toContain('colSpan={category === "industry_subsector" ? 7 : 6}');
+    expect(source).not.toContain('<th scope="col">Kode</th>');
+    expect(source).not.toContain('required value={code}');
+    expect(source).toContain('colSpan={category === "industry_subsector" ? 6 : 5}');
   });
 });

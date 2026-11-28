@@ -30,7 +30,7 @@ describe("Stakeholder-friendly UI display", () => {
       .toBe("Jenis organisasi tidak dapat dimuat");
   });
 
-  it("hides codes from list and profile while preserving form code fields and audit-safe archive semantics", () => {
+  it("hides internal codes from list, profile and forms while preserving audit-safe archive semantics", () => {
     const list = readFileSync(resolve("src/components/stakeholders/stakeholder-list.tsx"), "utf8");
     const detail = readFileSync(resolve("src/components/stakeholders/stakeholder-detail.tsx"), "utf8");
     const create = readFileSync(resolve("src/components/stakeholders/stakeholder-create-form.tsx"), "utf8");
@@ -50,7 +50,10 @@ describe("Stakeholder-friendly UI display", () => {
       expect(source).toContain('name="legal_name"');
       expect(source).toContain('legal_name: String(form.get("legal_name") ?? "") || null');
       expect(source).toContain("Nama singkat / alias");
-      expect(source).toContain("Kode internal");
+      expect(source).not.toContain("Kode internal");
+      expect(source).not.toContain('name="code"');
+      expect(source).not.toContain('form.get("code")');
+      expect(source).toContain('name="name"');
     }
     expect(list).toContain('<Icon name="eye" />');
     expect(list).toContain('<Icon name="trash" />');

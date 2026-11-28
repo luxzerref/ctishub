@@ -55,7 +55,9 @@ describe("Labeling CTIS end-to-end wiring", () => {
     expect(readDto).toContain("labeling_ctis: record.ctisLabelCode ?? null");
     expect(importer).toContain("ctisLabelCode: input.ctisLabelCode ?? null");
     expect(contract).toContain('"labeling_ctis"');
-    expect(bulk).toContain('row.getCell(21).dataValidation');
+    expect(bulk).toContain('row.getCell(exportHeaders.indexOf("labeling_ctis") + 1).dataValidation');
+    expect(bulk).toContain('row.getCell(exportHeaders.indexOf("pembina_sektor") + 1).dataValidation');
+    expect(bulk).toContain('const exportHeaders = bulkUpdateHeaders.filter(header => header !== "code")');
     expect(bulk).toContain("LABEL_SUPERVISOR_MISMATCH");
     expect(bulk).toContain("ctisLabelAllowedForSupervisor");
   });

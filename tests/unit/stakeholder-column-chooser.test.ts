@@ -22,10 +22,11 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Tampilkan semua");
   });
 
-  it("uses a compact default and sorts by registration code without exposing it", () => {
+  it("uses a compact default and sorts by stakeholder name without exposing codes", () => {
     expect(source).toContain('"sector", "organization", "implemented", "status"');
-    expect(source).toContain('useState<StakeholderSortField>("code")');
-    expect(source).toContain('setSort("code")');
+    expect(source).toContain('useState<StakeholderSortField>("name")');
+    expect(source).toContain('setSort("name")');
+    expect(source).not.toContain('setSort("code")');
     expect(source).toContain('setOrder("asc")');
     expect(source).toContain("new Set(defaultVisibleColumns)");
     expect(source).toContain("new Set(selectableColumns.map(({ id }) => id))");
@@ -47,7 +48,7 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Math.ceil(result.meta.total / pageSize)");
     expect(source).toContain("{(page - 1) * pageSize + index + 1}");
     expect(source).toContain("Math.min(page * pageSize, result.meta.total)");
-    expect(source).toContain('useState<StakeholderSortField>("code")');
+    expect(source).toContain('useState<StakeholderSortField>("name")');
   });
 
   it("does not use hidden columns for authorization or change the server query", () => {
