@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { Icon } from "@/components/ui/icon";
+import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
 import { ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 import { BULK_UPDATE_CLEAR, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_MAX_ROWS, type BulkUpdatePreview } from "@/modules/stakeholders/bulk-update-contract";
@@ -88,7 +88,7 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
   }
 
   return (
-    <section className="panel stakeholder-import-panel" aria-labelledby="stakeholder-bulk-title">
+    <section className="panel stakeholder-import-panel ctis-form-panel" aria-labelledby="stakeholder-bulk-title">
       <div className="panel-head">
         <div>
           <h2 id="stakeholder-bulk-title">Update Massal Stakeholder (XLSX)</h2>
@@ -104,10 +104,10 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
             value={batch}
             onChange={event => setBatch(Math.min(100, Math.max(1, Number(event.target.value) || 1)))} />
         </label>
-        <a className="action-button secondary"
+        <CtisActionLink intent="view" icon="download"
           href={`/api/v1/stakeholders/bulk-update?page=${batch}`}>
-          <Icon name="download" />Unduh XLSX Stakeholder
-        </a>
+          Unduh XLSX Stakeholder
+        </CtisActionLink>
       </div>
       <p className="stakeholder-readonly-note">
         Jangan ubah <code>stakeholder_id</code>, <code>code</code> atau <code>version</code>.
@@ -134,14 +134,15 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
           }} />
       </label>
       <div className="form-actions">
-        <button type="button" className="action-button secondary" disabled={!file || busy !== null}
-          onClick={() => void submit(true)}>
-          <Icon name="search" />{busy === "preview" ? "Memeriksa..." : "Pratinjau Update"}
-        </button>
-        <button type="button" className="action-button" disabled={!file || !preview || !!preview.invalid || !preview.changed || busy !== null}
+        <CtisButton intent="view" icon="search" busy={busy === "preview"}
+          disabled={!file || busy !== null} onClick={() => void submit(true)}>
+          {busy === "preview" ? "Memeriksa..." : "Pratinjau Update"}
+        </CtisButton>
+        <CtisButton intent="save" icon="check-circle" busy={busy === "apply"}
+          disabled={!file || !preview || !!preview.invalid || !preview.changed || busy !== null}
           onClick={() => void submit(false)}>
-          <Icon name="check-circle" />{busy === "apply" ? "Memperbarui..." : `Update ${preview?.changed ?? 0} Stakeholder`}
-        </button>
+          {busy === "apply" ? "Memperbarui..." : `Update ${preview?.changed ?? 0} Stakeholder`}
+        </CtisButton>
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {report ? (
