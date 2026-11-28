@@ -26,6 +26,14 @@ const byDateStatus = [
   { implementedAt: new Date("2023-10-06T00:00:00.000Z"), status: "active", _count: { _all: 1 } },
   { implementedAt: null, status: "queued", _count: { _all: 1 } },
 ];
+const byDateSectorLabelStatus = [
+  { implementedAt: new Date("2023-01-01T00:00:00.000Z"), sectorId: "sector-qa",
+    ctisLabelCode: "KL_PUSAT", status: "active", _count: { _all: 1 } },
+  { implementedAt: new Date("2023-10-06T00:00:00.000Z"), sectorId: "sector-qa",
+    ctisLabelCode: "TIK", status: "active", _count: { _all: 1 } },
+  { implementedAt: null, sectorId: "sector-qa", ctisLabelCode: null,
+    status: "queued", _count: { _all: 1 } },
+];
 
 function mockDashboardClient() {
   const groupByCalls: Array<{ by: string[]; where: Record<string, unknown> }> = [];
@@ -40,6 +48,7 @@ function mockDashboardClient() {
           case "sectorId,status": return bySectorStatus;
           case "ctisLabelCode,status": return byLabelStatus;
           case "implementedAt,status": return byDateStatus;
+          case "implementedAt,sectorId,ctisLabelCode,status": return byDateSectorLabelStatus;
           default: throw new Error("Unexpected groupBy " + arg.by.join(","));
         }
       },
@@ -74,8 +83,19 @@ describe("Dashboard live chart aggregates", () => {
       { year: null, count: 1, by_status: [{ status: "queued", count: 1 }] },
     ]);
     expect(stakeholders?.by_implementation_year.reduce((sum, row) => sum + row.count, 0)).toBe(3);
+    expect(stakeholders?.by_implementation_year_sector).toEqual([
+      { year: 2023, category_code: "sector-qa", status: "active", count: 2 },
+      { year: null, category_code: "sector-qa", status: "queued", count: 1 },
+    ]);
+    expect(stakeholders?.by_implementation_year_ctis_label).toEqual([
+      { year: 2023, category_code: "KL_PUSAT", status: "active", count: 1 },
+      { year: 2023, category_code: "TIK", status: "active", count: 1 },
+      { year: null, category_code: null, status: "queued", count: 1 },
+    ]);
+    expect(stakeholders?.by_implementation_year_sector.reduce((sum, row) => sum + row.count, 0)).toBe(3);
+    expect(stakeholders?.by_implementation_year_ctis_label.reduce((sum, row) => sum + row.count, 0)).toBe(3);
     expect(result.unavailable_metrics).not.toContain("Tahun implementasi");
-    expect(groupByCalls).toHaveLength(5);
+    expect(groupByCalls).toHaveLength(6);
     for (const call of groupByCalls) {
       expect(call.where).toMatchObject({ archivedAt: null, sectorId: "sector-qa" });
     }
