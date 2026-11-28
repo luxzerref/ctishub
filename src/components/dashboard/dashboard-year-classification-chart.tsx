@@ -123,7 +123,7 @@ export function DashboardYearClassificationChart({
           <span>Jumlah stakeholder</span>
         </div>
         {achievement?.categories.length ? (
-          <ul className="dashboard-year-achievement-bars">
+          <ul className="dashboard-year-achievement-bars dashboard-pastel-bars">
             {achievement.categories.map((category) => (
               <DashboardPastelBar
                 key={category.code ?? "unassigned"}
