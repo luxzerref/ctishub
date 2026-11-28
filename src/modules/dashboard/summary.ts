@@ -7,6 +7,9 @@ import {
   type DashboardCtisLabelCount, type DashboardImplementationYearCount,
 } from "@/modules/dashboard/implementation-series";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
+import {
+  groupDashboardYearClassifications, type DashboardYearCategoryStatusRow,
+} from "@/modules/dashboard/year-composition";
 
 export type DashboardFilters = {
   sectorId: string | null;
@@ -40,6 +43,8 @@ export type DashboardStakeholderSummary = {
   }>;
   by_ctis_label: DashboardCtisLabelCount[];
   by_implementation_year: DashboardImplementationYearCount[];
+  by_implementation_year_sector: DashboardYearCategoryStatusRow[];
+  by_implementation_year_ctis_label: DashboardYearCategoryStatusRow[];
   data_updated_at: string | null;
   workflow_progress: DashboardWorkflowSummary[];
 };
@@ -166,7 +171,7 @@ export async function getDashboardSummary(
   const where = buildStakeholderWhere(filters);
   const [
     total, sectorGroups, statusGroups, sectorStatusGroups,
-    labelStatusGroups, implementationDateStatusGroups,
+    labelStatusGroups, implementationDateStatusGroups, yearClassificationGroups,
     stakeholderAggregate, sectors, definitions,
   ] = await client.$transaction([
     client.stakeholder.count({ where }),
@@ -199,6 +204,17 @@ export async function getDashboardSummary(
     client.stakeholder.groupBy({
       by: ["implementedAt", "status"],
       orderBy: [{ implementedAt: "asc" }, { status: "asc" }],
+      where,
+      _count: { _all: true },
+    }),
+    // One grouped read supplies the sector-IIV and CTIS-label composition
+    // of every implementation year without exposing stakeholder records.
+    client.stakeholder.groupBy({
+      by: ["implementedAt", "sectorId", "ctisLabelCode", "status"],
+      orderBy: [
+        { implementedAt: "asc" }, { sectorId: "asc" },
+        { ctisLabelCode: "asc" }, { status: "asc" },
+      ],
       where,
       _count: { _all: true },
     }),
@@ -286,12 +302,19 @@ export async function getDashboardSummary(
       implementedAt, status, count: readAggregateCount(_count),
     })),
   );
+  const yearClassifications = groupDashboardYearClassifications(
+    yearClassificationGroups.map(({ implementedAt, sectorId, ctisLabelCode, status, _count }) => ({
+      implementedAt, sectorId, ctisLabelCode, status, count: readAggregateCount(_count),
+    })),
+  );
   if (
     sumCounts(bySector) !== total ||
     sumCounts(statusGroups.map(({ _count }) => ({ count: readAggregateCount(_count) }))) !== total ||
     sumCounts(bySectorStatus) !== total ||
     sumCounts(byCtisLabel) !== total ||
-    sumCounts(byImplementationYear) !== total
+    sumCounts(byImplementationYear) !== total ||
+    sumCounts(yearClassifications.by_sector) !== total ||
+    sumCounts(yearClassifications.by_ctis_label) !== total
   ) {
     throw new Error("Dashboard Stakeholder aggregates do not reconcile to the total.");
   }
@@ -351,6 +374,8 @@ export async function getDashboardSummary(
       by_sector_status: bySectorStatus,
       by_ctis_label: byCtisLabel,
       by_implementation_year: byImplementationYear,
+      by_implementation_year_sector: yearClassifications.by_sector,
+      by_implementation_year_ctis_label: yearClassifications.by_ctis_label,
       data_updated_at: stakeholderAggregate._max.updatedAt?.toISOString() ?? null,
       workflow_progress: workflowProgress,
     },
