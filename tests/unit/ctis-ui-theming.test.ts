@@ -10,27 +10,27 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("JUSTCTIS UI Design System V2: theme and menu accent", () => {
   it("uses semantic buttons with icons and safe default type in both themes", () => {
     const save = renderToStaticMarkup(createElement(CtisButton,
-      { intent: "save", icon: "check-circle", type: "submit" }, "Simpan"));
+      { intent: "save", icon: "check-circle", type: "submit", children: "Simpan" }));
     expect(save).toContain('type="submit"');
     expect(save).toContain("ctis-action--save");
     expect(save).toContain("ctis-action");
     expect(save).toContain("Simpan");
     expect(save).toContain('class="ui-icon"');
 
-    const neutral = renderToStaticMarkup(createElement(CtisButton, {}, "Batal"));
+    const neutral = renderToStaticMarkup(createElement(CtisButton, { children: "Batal" }));
     expect(neutral).toContain("ctis-action--neutral");
     expect(neutral).toContain('type="button"');
 
     const deleting = renderToStaticMarkup(createElement(CtisButton, {
-      intent: "danger", icon: "trash", disabled: true,
-    }, "Hapus"));
+      intent: "danger", icon: "trash", disabled: true, children: "Hapus",
+    }));
     expect(deleting).toContain("ctis-action--danger");
     expect(deleting).toContain("disabled");
   });
 
   it("exposes loading state without triggering a second submit", () => {
     const busy = renderToStaticMarkup(createElement(CtisButton,
-      { busy: true, type: "submit", intent: "save" }, "Menyimpan…"));
+      { busy: true, type: "submit", intent: "save", children: "Menyimpan…" }));
     expect(busy).toContain('aria-busy="true"');
     expect(busy).toContain("disabled");
     expect(busy).toContain("ctis-action-spinner");
@@ -40,7 +40,7 @@ describe("JUSTCTIS UI Design System V2: theme and menu accent", () => {
   it("retains native download links and consistent form section labels", () => {
     const link = renderToStaticMarkup(createElement(CtisActionLink,
       { href: "/api/v1/stakeholders/import/template?format=xlsx",
-        intent: "view", icon: "download" }, "Unduh XLSX"));
+        intent: "view", icon: "download", children: "Unduh XLSX" }));
     expect(link).toContain("ctis-action--view");
     expect(link).toContain('href="/api/v1/stakeholders/import/template?format=xlsx"');
     expect(link).toContain("Unduh XLSX");
