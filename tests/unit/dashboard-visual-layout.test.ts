@@ -56,7 +56,7 @@ describe("Dashboard visual V3", () => {
     expect(dashboard).toContain("row.label_code === null");
     expect(dashboard).toContain("row.year === null");
     expect(dashboard).toContain("selectedStatusSet");
-    expect(dashboard).toContain("Dashboard Progress");
+    expect(dashboard).toContain("DASHBOARD PROGRESS IMPLEMENTASI");
     expect(source).toContain('by: ["ctisLabelCode", "status"]');
     expect(source).toContain('by: ["implementedAt", "status"]');
     expect(source).toContain("sumCounts(byCtisLabel) !== total");
