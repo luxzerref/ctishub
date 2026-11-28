@@ -89,6 +89,15 @@ export function ThemeSettingsPanel({
           </select>
         </label>
       </div>
+      <div className="theme-settings-preview" aria-label="Pratinjau tema dan warna aksen">
+        <span aria-hidden="true"><Icon name="check-circle" /></span>
+        <div>
+          <strong>{mode === "light" ? "Mode Terang" : "Mode Gelap"} · {
+            accentOptions.find((option) => option.value === accent)?.label ?? "Sage"
+          }</strong>
+          <small>Warna aksen berlaku pada menu dan fokus form. Warna Simpan, Edit, dan Hapus tetap sesuai fungsinya.</small>
+        </div>
+      </div>
       <p className="theme-settings-note">Pilihan disimpan pada browser ini.</p>
     </section>
   );
