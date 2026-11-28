@@ -8,6 +8,7 @@ import { stakeholderStatuses } from "@/modules/stakeholders/contract";
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
 import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { stakeholderDateInput } from "@/modules/stakeholders/year";
 import {
@@ -188,9 +189,9 @@ export function StakeholderEditForm({
   }
 
   return (
-    <section aria-labelledby="stakeholder-edit-title" className="panel stakeholder-create-panel">
+    <section aria-labelledby="stakeholder-edit-title" className="panel stakeholder-create-panel ctis-form-panel">
       <div className="panel-head"><div><h2 id="stakeholder-edit-title">Edit stakeholder</h2><p>Perubahan dicatat pada riwayat aktivitas dan audit.</p></div></div>
-      <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
+      <form className="form-grid stakeholder-mutation-form ctis-form-layout" onSubmit={submit}>
         <fieldset className="stakeholder-logo-editor">
           <legend>Logo instansi</legend>
           <div className="stakeholder-logo-editor-preview">
@@ -238,6 +239,7 @@ export function StakeholderEditForm({
           {logoError ? <p className="form-error" role="alert">{logoError}</p> : null}
           {logoMessage ? <p className="stakeholder-logo-message" role="status">{logoMessage}</p> : null}
         </fieldset>
+        <CtisFormSection title="Identitas Organisasi" description="Identitas dan informasi klasifikasi stakeholder." icon="building" />
         <label className="field">Kode internal
           <input defaultValue={stakeholder.stakeholder_code} maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
           <small className="stakeholder-internal-hint">Tidak tampil di tabel/profil; edit hanya jika perlu.</small>
@@ -266,6 +268,7 @@ export function StakeholderEditForm({
             currentValue={stakeholder.stakeholder_type}
             name="stakeholder_type" optional={false} />
         </label>
+        <CtisFormSection title="Klasifikasi dan Pembinaan" description="Kelola jenis, pembina, dan labeling organisasi." icon="layers" />
         <StakeholderProfileFields key={stakeholder.id} sectorId={selectedSectorId}
           initialSectorId={currentSectorId}
           initialOwnership={stakeholder.ownership_type}
@@ -274,6 +277,7 @@ export function StakeholderEditForm({
           initialLabel={stakeholder.labeling_ctis}
           initialParent={stakeholder.parent_stakeholder}
           stakeholderId={stakeholder.id} />
+        <CtisFormSection title="Progres Implementasi" description="Status dan tahun mulai implementasi." icon="chart" />
         <label className="field">PIC<input defaultValue={stakeholder.pic_name ?? ""} maxLength={160} name="pic_name" /></label>
         <label className="field">
           Status
@@ -292,8 +296,11 @@ export function StakeholderEditForm({
         <label className="field">Keterangan<textarea defaultValue={stakeholder.description ?? ""} maxLength={4000} name="notes" /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
-          <button className="action-button secondary" disabled={saving || logoSaving} onClick={onCancel} type="button">Batal</button>
-          <button className="action-button" disabled={saving || logoSaving || sectorsLoading || sectorLoadError} type="submit">{saving ? "Menyimpan…" : "Simpan perubahan"}</button>
+          <CtisButton intent="neutral" disabled={saving || logoSaving} onClick={onCancel}>Batal</CtisButton>
+          <CtisButton intent="save" icon="check-circle" busy={saving}
+            disabled={logoSaving || sectorsLoading || sectorLoadError} type="submit">
+            {saving ? "Menyimpan…" : "Simpan perubahan"}
+          </CtisButton>
         </div>
       </form>
     </section>
