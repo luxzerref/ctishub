@@ -69,6 +69,9 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(manager).toContain('aria-label="Pilih folder dokumen"');
     expect(manager).toContain("<optgroup");
     expect(manager).toContain("setSelected(event.target.value)");
+    expect(manager).toContain('<CtisButton intent="view"');
+    expect(manager).toContain('<CtisButton intent="import"');
+    expect(manager).toContain("ctis-action--view documents-view-button");
     expect(css).toContain(".documents-mobile-folder-select{display:none;");
     expect(css).toContain(".documents-tree{display:none;");
   });
@@ -80,6 +83,7 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(calendar).toContain("Geser ke samping untuk melihat hari lainnya.");
     expect(calendar).toContain('setView("month")');
     expect(calendar).toContain('setView("week")');
+    expect(calendar).toContain('<CtisButton intent="view" icon="clock"');
     expect(calendar).toContain("eventCoversDate(activity, date)");
     expect(css).toContain(".activity-calendar-scroll");
     expect(css).toContain("overflow-x:auto");
