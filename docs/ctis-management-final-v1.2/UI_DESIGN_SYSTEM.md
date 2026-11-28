@@ -281,3 +281,52 @@ Sebagai pedoman, saat menambah modul:
    dan seluruh atribut `name`, `required`, serta logika pengiriman.
 4. Uji hasilnya dengan `npm run typecheck && npm test && npm run build`
    sebelum restart QA, lalu lakukan pemeriksaan visual langsung.
+
+
+## 13. Perbaikan Light Mode dan mobile lintas modul — UI V2.2 (2026-11)
+
+**Baseline kualitas:** Mode Terang bukan sekadar mengganti background halaman.
+Seluruh form, kartu informasi, label, pesan kesalahan, dan tombol harus
+memakai token tema; komponen gelap warisan tidak boleh menyisipkan
+`rgba(10,13,32,...)` atau teks hampir putih ke panel terang.
+
+### Bug yang diperbaiki dari screenshot QA
+
+- Profil Stakeholder, tab **NDA & Persetujuan**: form
+  `stakeholder-related-form ctis-inline-form` dan record card memakai
+  `--panel`, `--panel2`, `--edge`, `--ink`, `--secondary`,
+  `--menu-accent`, serta `CtisButton` intent save. Nama field,
+  tanggal, catatan, dan `FormData` tidak berubah.
+- Master Data Sektor/Pilihan Formulir: tombol inline tidak lagi memakai
+  hijau sebagai warna baku semua tindakan. Gunakan `CtisButton`
+  intent edit/archive/save/danger dengan teks dan ikon; tombol Hapus
+  yang disabled tetap terlihat sebagai **aksi destruktif tidak tersedia**.
+- Pada viewport utama <=1100px, tabel daftar Stakeholder, Dokumen dan
+  Master Data menjadi kartu `ctis-mobile-card-table` dengan
+  `data-label` yang sesuai kolom. Informasi dan tindakan yang sebelumnya
+  terpotong oleh lebar tabel tetap dapat dibaca tanpa menggulir seluruh
+  halaman secara horizontal. Tampilan desktop besar tetap tabel.
+- Pusat Dokumen: navigasi pohon folder desktop tetap dipertahankan;
+  pada ruang terbatas gunakan `documents-mobile-folder-select`
+  dengan pilihan berkelompok tanpa mengubah kunci folder/backend.
+- Kalender: scroll horizontal hanya di `activity-calendar-scroll`
+  dengan petunjuk terlihat; grid 7 hari dan tombol Bulan/Minggu tetap
+  berfungsi, tanpa memotong header atau mengubah data kegiatan.
+- Warna teks pada hover folder, pesan error dokumen, dan event kalender
+  kembali memakai token kontras Light/Dark.
+
+### Aturan komponen baru
+
+1. Hindari CSS warna hardcoded dark-only di komponen yang tampil
+   pada mode terang. Definisikan warna teks, permukaan, hover, border
+   dan fokus dengan token kedua tema.
+2. Komponen dengan tabel padat harus punya strategi mobile, baik kartu
+   berlabel maupun scroll **di dalam panel** dengan affordance yang jelas;
+   jangan memperlebar `body` untuk menampung tabel.
+3. Pada mobile, tindakan berisiko tetap menampilkan teks, ikon, dan
+   status disabled; jangan hanya mengandalkan warna.
+4. Jangan mengubah nilai data, hak akses, unggah/arsip, atau perilaku
+   kalender demi menyelesaikan layout.
+5. Jalankan tes regresi `ui-light-mobile-regressions`, typecheck,
+   seluruh tes unit, build, dan QA visual di browser nyata pada
+   lebar 390/768/980/1100/1440 piksel serta Light/Dark.
