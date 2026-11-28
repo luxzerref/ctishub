@@ -169,6 +169,19 @@ export function DocumentFileManager({
         </span>
       </div>
       <div className="documents-layout">
+        <label className="documents-mobile-folder-select">
+          <span>Pilih folder dokumen</span>
+          <select aria-label="Pilih folder dokumen" value={selected}
+            onChange={(event) => { setSelected(event.target.value); setSearch(""); }}>
+            {documentGroups.map((group) => (
+              <optgroup key={group.key} label={group.label}>
+                {group.folders.map((item) => (
+                  <option key={item.key} value={item.key}>{item.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         <nav className="documents-tree" aria-label="Jenis dokumen">
           <div className="documents-tree-title">FOLDER DOKUMEN</div>
           {documentGroups.map(group => (
