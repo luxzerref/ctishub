@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { ReferenceSelect } from "@/components/ui/reference-select";
 import { StakeholderProfileFields } from "@/components/stakeholders/stakeholder-profile-fields";
 import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
+import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { readCreatedStakeholderId, type CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 
 import type { StakeholderStatusFilter } from "@/modules/stakeholders/read";
@@ -83,11 +84,12 @@ export function StakeholderCreateForm({
   }
 
   return (
-    <section aria-labelledby="stakeholder-create-title" className="panel stakeholder-create-panel">
+    <section aria-labelledby="stakeholder-create-title" className="panel stakeholder-create-panel ctis-form-panel">
       <div className="panel-head">
         <div><h2 id="stakeholder-create-title">Tambah stakeholder</h2><p>Isian divalidasi dan dicatat di riwayat.</p></div>
       </div>
-      <form className="form-grid stakeholder-mutation-form" onSubmit={submit}>
+      <form className="form-grid stakeholder-mutation-form ctis-form-layout" onSubmit={submit}>
+        <CtisFormSection title="Identitas Organisasi" description="Data dasar untuk direktori stakeholder." icon="building" />
         <label className="field">
           Kode internal
           <input autoComplete="off" maxLength={64} name="code" pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,63}" required />
@@ -112,7 +114,9 @@ export function StakeholderCreateForm({
           Jenis Organisasi
           <ReferenceSelect category="organization_type" name="stakeholder_type" optional={false} placeholder="Pilih jenis organisasi" />
         </label>
+        <CtisFormSection title="Klasifikasi dan Pembinaan" description="Pembina Sektor dan Labeling CTIS boleh ditetapkan secara bertahap." icon="layers" />
         <StakeholderProfileFields sectorId={selectedSector} />
+        <CtisFormSection title="Progres Implementasi" description="Status dan tanggal untuk pemantauan tahunan." icon="chart" />
         <label className="field">
           PIC
           <input maxLength={160} name="pic_name" />
@@ -128,8 +132,10 @@ export function StakeholderCreateForm({
         <p className="stakeholder-readonly-note">Isi tahun saja (2023) untuk rekap tahunan, atau pilih tanggal lengkap bila diketahui. Keduanya opsional.</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="form-actions">
-          <button className="action-button secondary" disabled={saving} onClick={onCancel} type="button">Batal</button>
-          <button className="action-button" disabled={saving} type="submit">{saving ? "Menyimpan…" : "Simpan stakeholder"}</button>
+          <CtisButton intent="neutral" disabled={saving} onClick={onCancel}>Batal</CtisButton>
+          <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
+            {saving ? "Menyimpan…" : "Simpan stakeholder"}
+          </CtisButton>
         </div>
       </form>
     </section>
