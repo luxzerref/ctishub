@@ -13,6 +13,7 @@ import {
   visibleDashboardStatusItems,
   selectedDashboardStatusCount,
 } from "@/modules/dashboard/presentation";
+import { selectedDashboardBreakdownRows } from "@/modules/dashboard/implementation-series";
 import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboard/summary";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
@@ -180,6 +181,20 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
   const visibleMonitoringPanels = visibleDashboardStatusItems(monitoringPanels, selectedStatusSet, statusCounts, showZero);
   const selectedStatusCount = selectedDashboardStatusCount(statusCounts, selectedStatuses);
   const sectorMaximum = Math.max(1, ...visibleSectors.map(({ count }) => count));
+  const ctisLabelRows = useMemo(() => selectedDashboardBreakdownRows(
+    stakeholder?.by_ctis_label ?? [], selectedStatusSet, visibility,
+    (row) => row.label_code === null,
+  ), [stakeholder, selectedStatusSet, visibility]);
+  const implementationYearRows = useMemo(() => selectedDashboardBreakdownRows(
+    stakeholder?.by_implementation_year ?? [], selectedStatusSet, visibility,
+    (row) => row.year === null,
+  ), [stakeholder, selectedStatusSet, visibility]);
+  const ctisLabelMaximum = Math.max(1, ...ctisLabelRows.map((row) => row.selectedCount));
+  const implementationYearMaximum = Math.max(1, ...implementationYearRows.map((row) => row.selectedCount));
+  const yearUnassignedCount = stakeholder?.by_implementation_year
+    .find((row) => row.year === null)?.by_status
+    .filter((item) => selectedStatusSet.has(item.status))
+    .reduce((sum, item) => sum + item.count, 0) ?? 0;
   const vmStatuses = summary?.vm_inventory?.by_status.filter(({ count }) => showZero || count > 0) ?? [];
   const vmEnvironments = summary?.vm_inventory?.by_environment.filter(({ environment, count }) =>
     (showZero || count > 0) && (showUnassigned || Boolean(environment?.trim())),
@@ -381,6 +396,75 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                   ) : (
                     <p className="empty-state">Tidak ada sektor dengan data untuk filter dan opsi tampilan ini.</p>
                   )}
+                </section>
+              </section>
+
+              <section aria-label="Distribusi Labeling CTIS dan tahun mulai implementasi" className="dashboard-new-chart-grid">
+                <section aria-labelledby="dashboard-ctis-label-chart-title" className="panel dashboard-data-chart-panel">
+                  <div className="panel-head">
+                    <div className="panel-head-left">
+                      <span className="panel-icon cyan"><Icon name="layers" /></span>
+                      <div>
+                        <h2 id="dashboard-ctis-label-chart-title">STAKEHOLDER BERDASARKAN LABELING CTIS</h2>
+                        <p>Jumlah stakeholder per label sesuai sektor dan status yang dipilih.</p>
+                      </div>
+                    </div>
+                  </div>
+                  {ctisLabelRows.length ? (
+                    <ul className="dashboard-ctis-label-bars">
+                      {ctisLabelRows.map((row) => (
+                        <li key={row.label_code ?? "unassigned"}>
+                          <span className="dashboard-ctis-label-name">{row.label_name}</span>
+                          <span className="dashboard-ctis-label-track"
+                            role="img"
+                            aria-label={`${row.label_name}: ${numberFormat.format(row.selectedCount)} stakeholder`}>
+                            <i style={{ width: `${(row.selectedCount / ctisLabelMaximum) * 100}%` }} />
+                          </span>
+                          <strong>{numberFormat.format(row.selectedCount)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="empty-state">Tidak ada Labeling CTIS untuk kombinasi filter ini.</p>
+                  )}
+                  <p className="dashboard-data-chart-caption">
+                    Label belum diisi tetap dihitung dalam total. Aktifkan “Tampilkan belum ditetapkan” untuk melihatnya.
+                  </p>
+                </section>
+
+                <section aria-labelledby="dashboard-implementation-year-chart-title" className="panel dashboard-data-chart-panel">
+                  <div className="panel-head">
+                    <div className="panel-head-left">
+                      <span className="panel-icon amber"><Icon name="chart" /></span>
+                      <div>
+                        <h2 id="dashboard-implementation-year-chart-title">TAHUN MULAI IMPLEMENTASI</h2>
+                        <p>Rekap tahunan dari input tahun saja maupun tanggal lengkap.</p>
+                      </div>
+                    </div>
+                  </div>
+                  {implementationYearRows.length ? (
+                    <div className="dashboard-implementation-years-scroll">
+                      <ul className="dashboard-implementation-year-bars">
+                        {implementationYearRows.map((row) => (
+                          <li key={row.year ?? "no-year"}>
+                            <strong>{numberFormat.format(row.selectedCount)}</strong>
+                            <div className="dashboard-implementation-year-track"
+                              role="img"
+                              aria-label={`${row.year ?? "Belum diisi"}: ${numberFormat.format(row.selectedCount)} stakeholder`}>
+                              <i style={{ height: `${(row.selectedCount / implementationYearMaximum) * 100}%` }} />
+                            </div>
+                            <span>{row.year ?? "Belum diisi"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="empty-state">Belum ada data tahun mulai implementasi untuk filter ini.</p>
+                  )}
+                  <p className="dashboard-data-chart-caption">
+                    {numberFormat.format(yearUnassignedCount)} stakeholder pada status terpilih belum memiliki tahun mulai implementasi.
+                    Nilai kosong tidak diberi tahun buatan.
+                  </p>
                 </section>
               </section>
 
