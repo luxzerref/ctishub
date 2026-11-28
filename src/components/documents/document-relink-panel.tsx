@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
 import type { RelinkCandidate, RelinkSearchResult } from "@/modules/documents/relink";
 
@@ -91,7 +92,7 @@ export function DocumentRelinkPanel({
           <strong><Icon name="refresh-cw" />Perbaiki Tautan File</strong>
           <p>Mencocokkan ID file Nextcloud, bukan kemiripan nama. File dan relasi tidak dipindah atau dihapus.</p>
         </div>
-        <button className="action-button secondary" type="button" disabled={saving} onClick={onClose}>Tutup</button>
+        <CtisButton intent="neutral" disabled={saving} onClick={onClose}>Tutup</CtisButton>
       </div>
       <div className="documents-relink-compare">
         <div>
@@ -139,14 +140,14 @@ export function DocumentRelinkPanel({
       {error ? <p className="documents-error" role="alert">{error}</p> : null}
       <div className="documents-relink-actions">
         <small>Riwayat dokumen, versi, dan relasi stakeholder/kegiatan tetap utuh.</small>
-        <button type="button" className="action-button" disabled={saving || !verified ||
-          selected === null || !result?.candidates[selected]}
+        <CtisButton intent="save" icon="check-circle" busy={saving}
+          disabled={!verified || selected === null || !result?.candidates[selected]}
           onClick={() => {
             const candidate = selected === null ? null : result?.candidates[selected];
             if (candidate) void save(candidate);
           }}>
-          <Icon name="check-circle" />{saving ? "Memperbarui..." : "Tautkan Ulang"}
-        </button>
+          {saving ? "Memperbarui..." : "Tautkan Ulang"}
+        </CtisButton>
       </div>
     </section>
   );
