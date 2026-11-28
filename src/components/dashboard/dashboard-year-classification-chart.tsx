@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { DashboardPastelBar } from "@/components/dashboard/dashboard-pastel-components";
+import { dashboardCtisVisual, dashboardSectorVisual } from "@/components/dashboard/dashboard-category-visual";
 import {
   buildDashboardPeriodAchievement,
   type DashboardYearCompositionMode,
@@ -68,7 +70,7 @@ export function DashboardYearClassificationChart({
 
   return (
     <section aria-labelledby="dashboard-year-classification-title"
-      className="panel dashboard-year-classification-panel">
+      className="panel dashboard-year-classification-panel dashboard-pastel-panel dashboard-sector-tone-government">
       <header className="dashboard-year-achievement-banner">
         <div className="dashboard-year-achievement-title-row">
           <div className="dashboard-year-achievement-title">
@@ -76,7 +78,7 @@ export function DashboardYearClassificationChart({
             <h2 id="dashboard-year-classification-title">{title}</h2>
           </div>
           <span aria-hidden="true" className="dashboard-year-achievement-decor">
-            <Icon name="chart" />
+            <Icon name="target" />
           </span>
         </div>
         <div className="dashboard-year-achievement-controls">
@@ -123,15 +125,18 @@ export function DashboardYearClassificationChart({
         {achievement?.categories.length ? (
           <ul className="dashboard-year-achievement-bars">
             {achievement.categories.map((category) => (
-              <li key={category.code ?? "unassigned"}>
-                <span className="dashboard-year-achievement-category">{category.name}</span>
-                <div className="dashboard-year-achievement-track"
-                  aria-label={`${category.name}: ${numberFormat.format(category.count)} stakeholder`}
-                  role="img">
-                  <i style={{ width: `${(category.count / maxBar) * 100}%` }} />
-                </div>
-                <strong>{numberFormat.format(category.count)}</strong>
-              </li>
+              <DashboardPastelBar
+                key={category.code ?? "unassigned"}
+                name={category.name}
+                count={category.count}
+                maximum={maxBar}
+                visual={mode === "iiv"
+                  ? dashboardSectorVisual(
+                    stakeholder.by_sector.find((sector) => sector.sector_id === category.code)?.sector_code,
+                    category.name,
+                  )
+                  : dashboardCtisVisual(category.code)}
+              />
             ))}
           </ul>
         ) : (
