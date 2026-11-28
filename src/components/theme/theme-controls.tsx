@@ -89,7 +89,7 @@ export function ThemeSettingsPanel({
           </select>
         </label>
       </div>
-      <div className="theme-settings-preview" aria-label="Pratinjau tema dan warna aksen">
+      <div className="theme-settings-preview" role="group" aria-label="Pratinjau tema dan warna aksen">
         <span aria-hidden="true"><Icon name="check-circle" /></span>
         <div>
           <strong>{mode === "light" ? "Mode Terang" : "Mode Gelap"} · {
