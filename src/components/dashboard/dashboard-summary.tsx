@@ -176,7 +176,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
     ]) ?? []),
     [stakeholder],
   );
-  const selectedStatusSet = useMemo(() => new Set(selectedStatuses), [selectedStatuses]);
+  const selectedStatusSet = useMemo(() => new Set<string>(selectedStatuses), [selectedStatuses]);
   const visibleStatusCards = visibleDashboardStatusItems(statusCards, selectedStatusSet, statusCounts, showZero);
   const visibleMonitoringPanels = visibleDashboardStatusItems(monitoringPanels, selectedStatusSet, statusCounts, showZero);
   const selectedStatusCount = selectedDashboardStatusCount(statusCounts, selectedStatuses);
