@@ -170,17 +170,19 @@ kontras teks dapat dibaca.
 
 ## 11. JUSTCTIS UI Design System V2 — tema form, tombol dan aksen menu (2026-11)
 
-Mode **Light / Dark** serta enam pilihan **warna menu** (Sage, Sky, Lavender,
-Rose, Peach, Mint) adalah pengaturan yang **sudah ada**, bukan tema kedua.
-Pilihan tetap disimpan di browser melalui `justctis.theme` dan
-`justctis.accent`, lalu diterapkan pada atribut `data-theme` dan
-`data-accent` di elemen `html`.
+Mode **Light / Dark / Sistem** serta delapan pilihan **warna menu**
+(Sage, Sky, Lavender, Rose, Peach, Mint, Teal, Indigo) adalah satu sistem
+tema yang sama, bukan tema kedua. Preferensi browser menggunakan
+`justctis.theme`, `justctis.accent`, dan `justctis.density`.
+Skrip pra-hidrasi menerapkan `data-theme` yang sudah ter-resolve,
+`data-theme-preference`, `data-accent`, dan `data-density` ke
+`html` agar tidak ada kilatan tema yang salah saat memuat halaman.
 
 ### Aturan warna yang tidak boleh tertukar
 
 - **Aksen pengguna (`--menu-accent`, `--menu-tint`):** navigasi/sidebar
   aktif, fokus keyboard, border input terpilih, pemisah seksi form,
-  serta pratinjau pengaturan di topbar. Berubah sesuai keenam pilihan.
+  serta pratinjau pengaturan di topbar. Berubah sesuai kedelapan pilihan.
 - **Warna semantik aksi (independen dari aksen menu):**
   Simpan/Tambah = mint, Lihat/Pratinjau/Unduh = sky,
   Edit/Update Massal (buka form) = lavender,
@@ -219,7 +221,7 @@ melalui override warna global yang berisiko.
 
 ### Acceptance untuk setiap modul
 
-1. Uji Light + Dark untuk semua enam pilihan aksen: teks dan border jelas.
+1. Uji Light, Dark, dan Sistem untuk semua delapan pilihan aksen: teks dan border jelas.
 2. Menu, fokus tombol, dan input mengikuti warna aksen; Save/Delete
    mempertahankan warna fungsi masing-masing.
 3. Label, input, error, loading/saving, fokus keyboard dan disabled state
@@ -229,3 +231,53 @@ melalui override warna global yang berisiko.
 5. Tidak ada perubahan endpoint, payload, atau akses pengguna karena UI.
 6. Ikon selalu ditemani teks untuk tindakan berisiko; pencapaian WCAG
    tidak boleh diasumsikan tanpa pengujian visual/kontras pada browser nyata.
+
+## 12. UI V2.1 — pengaturan sistem, kepadatan, dan rollout lintas modul (2026-11)
+
+### Pengaturan yang tersedia
+
+Menu roda gigi pada topbar sekarang memuat:
+- **Mode Terang/Gelap/Sistem:** pada Sistem, `prefers-color-scheme`
+  perangkat menentukan mode efektif, dan perubahan OS saat aplikasi
+  terbuka ikut diperbarui tanpa reload.
+- **Delapan aksen pastel:** Sage, Sky, Lavender, Rose, Peach, Mint, Teal,
+  Indigo. Ini mengubah menu aktif dan fokus, **bukan** status stakeholder
+  atau warna berbahaya/aman dari suatu tindakan.
+- **Kepadatan Ringkas/Normal/Lapang:** mengubah tinggi input, baris tabel,
+  sidebar, form, dan tombol utama dalam workspace. Mobile tetap menjaga
+  tinggi sentuh yang layak; grafik dan data tidak dihitung ulang.
+- **Reset tampilan:** menghapus ketiga nilai penyimpanan tampilan dan
+  kembali ke bawaan Light/Sage/Normal. Tidak menghapus data akun.
+
+### Arsitektur implementasi
+
+`src/components/theme/appearance-preferences.ts` adalah kontrak tunggal
+untuk mode, aksen, kepadatan, validasi, dan nilai bawaan. Komponen
+`ThemeControls` menerapkan atribut `data-theme`, `data-accent`,
+`data-theme-preference`, dan `data-density`. Skrip awal pada
+`src/app/layout.tsx` membaca *key* yang sama sebelum browser merender
+halaman supaya warna tidak berkedip saat refresh. Listener
+`prefers-color-scheme` dan `storage` menjaga pilihan sistem serta
+tab browser lain tetap selaras.
+
+**Penyimpanan masih per browser, bukan sinkron lintas perangkat/akun.**
+Penyimpanan server per akun memerlukan desain penyimpanan/otorisasi dan
+migrasi tersendiri; tidak ditambahkan diam-diam ke database operasional.
+
+### Cakupan rollout lanjutan
+
+Komponen `CtisButton` dan `CtisFormSection` sekarang juga digunakan
+untuk form **Master Data Sektor**, **Pilihan Formulir**, **Upload Dokumen**,
+dan **Edit Metadata Nextcloud**. Handler POST/PATCH, audit, WebDAV,
+validasi, dan izin akses tidak berubah. CSS `UI V2.1` memberi fokus
+aksen dan border pastel tanpa mewarnai ulang notifikasi/status domain.
+
+Sebagai pedoman, saat menambah modul:
+1. Gunakan komponen semantik dan warna tindakan yang stabil; jangan
+   mengandalkan warna menu untuk menyampaikan status.
+2. Periksa responsivitas pada ukuran 390/768/1024/1440px, label panjang,
+   mode gelap, fokus keyboard, dan browser dengan preferensi reduce motion.
+3. Jaga kontrol format/form native (`type=submit`, file picker, date picker)
+   dan seluruh atribut `name`, `required`, serta logika pengiriman.
+4. Uji hasilnya dengan `npm run typecheck && npm test && npm run build`
+   sebelum restart QA, lalu lakukan pemeriksaan visual langsung.
