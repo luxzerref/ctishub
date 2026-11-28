@@ -73,7 +73,7 @@ describe("Dashboard visual V3", () => {
     expect(styles).toContain("@media(max-width:1050px)");
   });
 
-  it("adds exactly one selectable year-by-sector/label stacked chart in Progress only", () => {
+  it("matches the Capaian YYYY reference: large annual total and ranked horizontal breakdown", () => {
     const chart = readFileSync(new URL(
       "../../src/components/dashboard/dashboard-year-classification-chart.tsx",
       import.meta.url,
@@ -81,7 +81,15 @@ describe("Dashboard visual V3", () => {
     const summary = readFileSync(new URL("../../src/modules/dashboard/summary.ts", import.meta.url), "utf8");
     expect(dashboard).toContain("<DashboardYearClassificationChart");
     expect(dashboard.match(/<DashboardYearClassificationChart/g)).toHaveLength(1);
-    expect(chart).toContain("KOMPOSISI TAHUN MULAI IMPLEMENTASI");
+    expect(chart).toContain('scope === "cumulative"');
+    expect(chart).toContain("CAPAIAN");
+    expect(chart).toContain("Stakeholder");
+    expect(chart).toContain("dashboard-year-achievement-kpi");
+    expect(chart).toContain("dashboard-year-achievement-bars");
+    expect(chart).toContain("dashboard-year-achievement-track");
+    expect(chart).toContain("Pilih tahun capaian");
+    expect(chart).toContain("Tahun tersebut");
+    expect(chart).toContain("Akumulatif s.d. tahun");
     expect(chart).toContain("Sektor IIV");
     expect(chart).toContain("Labeling CTIS");
     expect(chart).toContain('aria-pressed={mode === "iiv"}');
@@ -91,13 +99,14 @@ describe("Dashboard visual V3", () => {
     expect(chart).toContain("selectedStatuses");
     expect(chart).toContain("showUnassigned");
     expect(chart).toContain("showZero");
-    expect(chart).toContain("dashboard-year-classification-legend");
+    expect(chart).not.toContain("dashboard-year-classification-stack");
     expect(summary).toContain('by: ["implementedAt", "sectorId", "ctisLabelCode", "status"]');
     expect(summary).toContain("sumCounts(yearClassifications.by_sector) !== total");
     expect(summary).toContain("sumCounts(yearClassifications.by_ctis_label) !== total");
-    expect(styles).toContain(".dashboard-year-classification-panel");
-    expect(styles).toContain(".dashboard-year-classification-columns");
-    expect(styles).toContain("@media(max-width:640px)");
+    expect(styles).toContain(".dashboard-year-achievement-banner");
+    expect(styles).toContain(".dashboard-year-achievement-kpi");
+    expect(styles).toContain(".dashboard-year-achievement-bars");
+    expect(styles).toContain("@media(max-width:700px)");
   });
 
   it("separates progress and internal metrics without changing permissions", () => {
