@@ -7,6 +7,7 @@ import { useReferenceOptions } from "@/components/ui/reference-select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
+import { CtisButton } from "@/components/ui/ctis-actions";
 import {
   activityStatusLabels,
   activityStatuses,
@@ -177,7 +178,7 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
             <button aria-label="Periode sebelumnya" className="tiny-button" onClick={() => navigate(-1)} type="button">‹</button>
             <h2 id="activity-calendar-title">{heading}</h2>
             <button aria-label="Periode berikutnya" className="tiny-button" onClick={() => navigate(1)} type="button">›</button>
-            <button className="action-button secondary" onClick={() => setSelectedDate(getJakartaToday())} type="button">Hari Ini</button>
+            <CtisButton intent="view" icon="clock" onClick={() => setSelectedDate(getJakartaToday())}>Hari Ini</CtisButton>
           </div>
           <div aria-label="Tampilan kalender" className="activity-calendar-view-switch">
             <button aria-pressed={view === "month"} className={view === "month" ? "active" : ""} onClick={() => setView("month")} type="button">Bulan</button>
