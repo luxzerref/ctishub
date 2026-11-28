@@ -4074,3 +4074,56 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
     transition:none;
   }
 }
+
+
+/* UI V2.1: extend semantic pastel form controls to Master Data and Nextcloud. */
+:root[data-theme] .app-shell .admin-edit-form.ctis-form-layout{
+  border-color:var(--edge);
+  border-top:3px solid var(--menu-accent);
+  background:color-mix(in srgb,var(--menu-accent) 4%,var(--panel2));
+}
+:root[data-theme] .app-shell .admin-edit-form.ctis-form-layout .ctis-form-section{
+  margin:0;grid-column:1/-1;
+}
+:root[data-theme] .app-shell .admin-edit-form.ctis-form-layout .form-actions{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;
+  gap:9px;padding-top:13px;border-top:1px solid var(--line);
+}
+:root[data-theme] .app-shell .ctis-document-form{
+  border-top:3px solid var(--menu-accent);
+  background:color-mix(in srgb,var(--menu-accent) 4%,var(--panel));
+}
+:root[data-theme] .app-shell .ctis-document-form .field{
+  color:var(--secondary);font:650 12px/1.4 var(--sans);
+}
+:root[data-theme] .app-shell .ctis-document-form .field :is(input,select,textarea){
+  border:1px solid var(--edge);border-radius:8px;
+  background:var(--panel2);color:var(--ink);
+}
+:root[data-theme] .app-shell .ctis-document-form .field :is(input,select,textarea):focus-visible{
+  outline:2px solid var(--menu-accent);outline-offset:2px;
+  box-shadow:0 0 0 3px var(--menu-tint);
+}
+:root[data-theme] .app-shell .documents-registry-panel>.documents-registry-heading{
+  background:linear-gradient(100deg,var(--menu-tint),var(--panel));
+  border-bottom:1px solid var(--line);
+}
+:root[data-theme] .app-shell .ctis-document-form input[type="file"]::file-selector-button{
+  background:var(--menu-tint);color:var(--ink);
+  border:1px solid var(--edge);border-radius:7px;
+  padding:8px 12px;margin-right:9px;font:600 11px var(--sans);
+}
+:root[data-theme] .app-shell .ctis-document-form :is(.documents-upload-actions,.documents-registry-actions){
+  display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;
+}
+:root[data-theme][data-density] .app-shell .ctis-document-form .field :is(input:not([type="checkbox"]):not([type="radio"]),select){
+  min-height:var(--ctis-density-control);
+}
+:root[data-theme][data-density] .app-shell .ctis-document-form{
+  row-gap:var(--ctis-density-gap);
+}
+@media(max-width:640px){
+  :root[data-theme] .app-shell .ctis-document-form :is(.documents-upload-actions,.documents-registry-actions)>*{
+    flex:1 1 auto;
+  }
+}
