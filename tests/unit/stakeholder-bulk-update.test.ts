@@ -125,6 +125,14 @@ describe("Update-only Stakeholder XLSX", () => {
     expect(changedSupervisor.updates).toHaveLength(0);
   });
 
+  it("rejects extra Excel helper columns outside A–U instead of silently ignoring edits", async () => {
+    const bytes = await workbookWithChange(22, "Sektor Keuangan");
+    await expect(prepareStakeholderBulkUpdate(bytes, "ctis-update.xlsx")).rejects.toMatchObject({
+      status: 400,
+      code: "EXTRA_XLSX_COLUMNS",
+    });
+  });
+
   it("rejects unknown directorates, stale versions and codes that do not match IDs", async () => {
     const invalid = await prepare(await workbookWithChange(16, "D99"));
     expect(invalid.preview).toMatchObject({ invalid: 1, changed: 0 });
