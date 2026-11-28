@@ -1,5 +1,7 @@
 "use client";
 
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -66,6 +68,7 @@ export function DocumentFileManager({
 }) {
   const searchParams = useSearchParams();
   const requestedFolder = searchParams.get("folder") ?? "nda-pks";
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [selected, setSelected] = useState(resolveDocumentFolder(requestedFolder)?.key ?? "nda-pks");
   const [files, setFiles] = useState<ListedFile[]>([]);
   const [metadataEnabled, setMetadataEnabled] = useState(false);
@@ -243,7 +246,7 @@ export function DocumentFileManager({
           {syncError ? <p className="documents-error" role="alert">{syncError}</p> : null}
           {syncFeedback ? <p className="documents-success" role="status">{syncFeedback}</p> : null}
           {error ? <p className="documents-error" role="alert">{error}</p> : null}
-          <div className="table-wrap ctis-mobile-table-wrap">
+          <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}>
             <table className="data-table documents-table ctis-mobile-card-table">
               <thead><tr>
                 <th>Nama File</th><th>Jenis</th><th>Ukuran</th><th>Diubah</th>
@@ -285,7 +288,7 @@ export function DocumentFileManager({
                   </td></tr> : null}
               </tbody>
             </table>
-          </div>
+          </CtisTableView>
           <footer className="documents-footer">
             <span>{visible.length} file/folder</span>
             <span>{error ? "Status metadata belum dapat diperiksa karena pembacaan Nextcloud gagal"

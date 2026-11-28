@@ -1,5 +1,7 @@
 "use client";
 
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
+
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { CtisButton } from "@/components/ui/ctis-actions";
@@ -94,6 +96,7 @@ export function StakeholderList({
   initialSectorId?: string;
   initialStatus?: StakeholderStatusFilter | "";
 }) {
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [result, setResult] = useState<StakeholderListResult | null>(null);
   const [sectors, setSectors] = useState<SectorResponse["data"]>([]);
   const [searchInput, setSearchInput] = useState("");
@@ -526,7 +529,19 @@ export function StakeholderList({
               </select>
             </label>
           </div>
-          <div className="table-wrap ctis-mobile-table-wrap">
+          <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}
+            cardControls={
+              <div className="ctis-table-view-sort" role="group" aria-label="Urutkan stakeholder">
+                <button type="button" aria-pressed={sort === "name"} onClick={() => setSortField("name")}>
+                  Nama{sort === "name" ? (order === "asc" ? " ↑" : " ↓") : ""}
+                </button>
+                {visibleColumns.has("status") ? (
+                  <button type="button" aria-pressed={sort === "status"} onClick={() => setSortField("status")}>
+                    Status{sort === "status" ? (order === "asc" ? " ↑" : " ↓") : ""}
+                  </button>
+                ) : null}
+              </div>
+            }>
             <table className="data-table stakeholder-table ctis-mobile-card-table">
               <thead>
                 <tr>
@@ -610,7 +625,7 @@ export function StakeholderList({
                 ))}
               </tbody>
             </table>
-          </div>
+          </CtisTableView>
           <nav aria-label="Halaman daftar stakeholder" className="stakeholder-pagination">
             <span>Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, result.meta.total)} dari {result.meta.total} data · Halaman {page} dari {totalPages}</span>
             <div className="stakeholder-pagination-controls">

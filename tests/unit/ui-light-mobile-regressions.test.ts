@@ -44,7 +44,7 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(css).toContain("color:var(--ctis-danger-fg)");
   });
 
-  it("shows readable labeled cards instead of clipped stakeholder and document tables", () => {
+  it("preserves labeled cards as an optional view of stakeholder and document tables", () => {
     const stakeholder = read("src/components/stakeholders/stakeholder-list.tsx");
     const documents = read("src/components/documents/document-file-manager.tsx");
     for (const source of [stakeholder, documents]) {
@@ -61,6 +61,35 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(css).toContain(".ctis-mobile-card-table tbody tr>td[data-label]::before");
     expect(css).toContain("content:attr(data-label)");
     expect(css).toContain("min-width:0");
+  });
+
+  it("defaults to the original table and lets all converted lists select cards without duplicating rows", () => {
+    const view = read("src/components/ui/ctis-table-view.tsx");
+    expect(view).toContain('aria-pressed={view === "table"}');
+    expect(view).toContain('aria-pressed={view === "card"}');
+    expect(view).toContain('onViewChange("table")');
+    expect(view).toContain('onViewChange("card")');
+    expect(view).toContain("data-table-view={view}");
+    expect(view).toContain("{children}");
+    for (const path of [
+      "src/components/stakeholders/stakeholder-list.tsx",
+      "src/components/documents/document-file-manager.tsx",
+      "src/components/admin/sector-management.tsx",
+      "src/components/admin/reference-management.tsx",
+    ]) {
+      const source = read(path);
+      expect(source).toContain('useState<CtisTableViewMode>("table")');
+      expect(source).toContain("view={tableView} onViewChange={setTableView}");
+      expect(source).toContain("</CtisTableView>");
+      expect(source.match(/<table\b/g)).toHaveLength(1);
+    }
+    expect(css).toContain('.table-wrap[data-table-view="table"]{');
+    expect(css).toContain("overflow-x:auto;overscroll-behavior-inline:contain");
+    expect(css).toContain('[data-table-view="card"] .ctis-mobile-card-table thead{display:none;}');
+    const cardSelectors = css.split("\n").filter(line => line.includes(".ctis-mobile-card-table"));
+    expect(cardSelectors.length).toBeGreaterThan(0);
+    expect(cardSelectors.every(line => line.includes('[data-table-view="card"]'))).toBe(true);
+    expect(read("src/components/stakeholders/stakeholder-list.tsx")).toContain('aria-label="Urutkan stakeholder"');
   });
 
   it("replaces cramped document tree with accessible folder selection at narrow widths", () => {

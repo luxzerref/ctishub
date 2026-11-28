@@ -1,5 +1,7 @@
 "use client";
 
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
+
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
@@ -30,6 +32,7 @@ function referenceBadgeTone(category: ReferenceCategory, sector: { code: string;
 }
 
 export function ReferenceManagement() {
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [category, setCategory] = useState<ReferenceCategory>("organization_type");
   const [rows, setRows] = useState<ReferenceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -330,7 +333,7 @@ export function ReferenceManagement() {
         />
       ) : null}
       {loading ? <p>Memuat pilihan...</p> : (
-        <div className="table-wrap admin-table-wrap">
+        <CtisTableView className="table-wrap admin-table-wrap" view={tableView} onViewChange={setTableView}>
           <table className={`data-table admin-table ctis-mobile-card-table admin-table-reference${category === "industry_subsector" ? " admin-table-reference-subsector" : ""}`}>
             <thead><tr>
               <th className="admin-row-number" scope="col">No.</th>
@@ -382,7 +385,7 @@ export function ReferenceManagement() {
               {!visibleRows.length ? <tr><td className="admin-empty-state" colSpan={category === "industry_subsector" ? 7 : 6}>{rows.length ? "Tidak ada pilihan sesuai pencarian atau filter." : "Belum ada pilihan pada kategori ini."}</td></tr> : null}
             </tbody>
           </table>
-        </div>
+        </CtisTableView>
       )}
       <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Kode baku SKT/ORG/OWN dilindungi; untuk pilihan yang digunakan, gunakan Nonaktifkan.</p>
     </section>

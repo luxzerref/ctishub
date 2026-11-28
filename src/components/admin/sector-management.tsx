@@ -1,5 +1,7 @@
 "use client";
 
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
+
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
@@ -34,6 +36,7 @@ async function apiRequest<T>(url: string, method = "GET", body?: unknown): Promi
 }
 
 export function SectorManagement() {
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -236,7 +239,7 @@ export function SectorManagement() {
         />
       ) : null}
       {loading ? <p>Memuat sektor...</p> : (
-        <div className="table-wrap admin-table-wrap">
+        <CtisTableView className="table-wrap admin-table-wrap" view={tableView} onViewChange={setTableView}>
           <table className="data-table admin-table admin-table-sector ctis-mobile-card-table">
             <thead><tr><th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
@@ -270,7 +273,7 @@ export function SectorManagement() {
               {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={6}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
             </tbody>
           </table>
-        </div>
+        </CtisTableView>
       )}
       <p className="admin-hint">Sektor yang sudah digunakan stakeholder hanya dapat dinonaktifkan. Hapus permanen tersedia untuk sektor tanpa relasi dan tercatat di Audit Log.</p>
     </section>
