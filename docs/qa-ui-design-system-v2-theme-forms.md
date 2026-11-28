@@ -93,3 +93,74 @@ Jika salah satu pemeriksaan gagal, hentikan dan jangan restart.
    Pengujian WCAG formal belum dilakukan.
 9. Pengaturan tetap lokal di browser ini. Uji dalam dua tab (storage
    event), tetapi jangan menganggapnya sudah sinkron lintas perangkat.
+
+
+## Koreksi UI V2.2 — audit screenshot Light Mode & mobile (28 Nov 2026)
+
+Rilis ini memperbaiki *regresi visual*, bukan schema atau perhitungan bisnis.
+
+- **Profil Stakeholder → NDA & Persetujuan:** form metadata
+  `stakeholder-related-form` dulu memakai latar dark-only `rgba(...)`,
+  judul berwarna lavender muda, dan tombol Simpan gaya lama.
+  Diubah ke panel pastel dengan token `--panel`, `--ink`,
+  `--secondary`, `--edge`, `--menu-accent`, input/form responsif,
+  dan `CtisButton` semantik. Kartu riwayat NDA juga memakai token Light/Dark.
+  Ini berlaku pula untuk form relasi lain yang memakai `MutationForm`
+  tanpa mengubah `FormData` dan endpoint.
+- **Master Data → Sektor / Pilihan Formulir:** Edit = lavender,
+  Aktifkan = mint, Nonaktifkan = peach, Hapus = rose (termasuk keadaan
+  disabled) tanpa memakai aksen menu sebagai warna aksi. Panel form
+  dan metadata tetap sama.
+- **Pusat Dokumen:** pada layar sempit, daftar folder vertikal diganti
+  dengan pilihan folder `select` ber-`optgroup` yang mengirim nilai
+  `folder.key` sama. Tabel file memakai kartu berlabel agar nama/aksi
+  tidak terpotong, tanpa menghilangkan status atau tautan Lihat.
+- **Daftar Stakeholder dan tabel Master Data:** saat viewport
+  maksimal 1100px, baris menjadi kartu dengan label nama field,
+  sementara mode desktop tetap tabel. Semua kolom yang ditampilkan
+  tetap ada, tombol aksi bisa diakses tanpa scroll horizontal,
+  dan urutan/pagination/filter tetap mengikuti kode lama.
+- **Kalender:** grid tujuh kolom berada dalam daerah scroll horizontal
+  terfokus dan memperlihatkan petunjuk menggeser hari. Judul
+  bulan/minggu dan tombol navigasi tetap; tidak mengubah penyimpanan kegiatan.
+- **Light Mode umum:** pesan error dokumen, event kalender dan
+  hover folder telah memakai token teks/background per tema sehingga
+  tidak muncul teks hampir putih di atas panel pucat.
+
+### QA minimum sebelum restart
+
+```bash
+cd ~/ctishub-masterdata-qa
+git status --short
+git pull --ff-only origin feat/stakeholder-profile-v2
+npm run typecheck && npm test && npm run build
+systemctl --user restart ctis-masterdata-qa
+```
+
+Jika salah satu perintah pemeriksaan gagal, **jangan restart**.
+Tidak ada migrasi database. Perubahan belum dapat dianggap lulus
+QA sampai pemeriksaan dilakukan di VM dan diverifikasi lewat browser.
+
+### Checklist visual tambahan
+
+1. Aktifkan Light Mode dan cek pada HP + desktop:
+   **Profil Stakeholder → NDA & Persetujuan**. Form dan kartu NDA
+   berlatar terang, label hitam jelas, tanggal dapat dipilih, dan
+   Simpan mint. Klik Simpan dan periksa hasil/validasinya.
+2. Buka Administrasi → Master Data, coba Sektor dan Pilihan
+   Formulir. Hapus yang tidak diizinkan tetap **rose disabled**;
+   jangan mencoba menghapus data produksi untuk sekadar menguji UI.
+3. Di Pusat Dokumen, pada HP dropdown folder tampil, file
+   menggunakan kartu, dan tombol Lihat membuka detail yang benar.
+   Pada desktop besar, pohon folder dan tabel tetap muncul.
+4. Di Kalender, seluruh tujuh hari bisa dicapai lewat scroll di panel;
+   pengaturan Bulan/Minggu dan filter tetap bekerja.
+5. Di Daftar Stakeholder, nama, sektor, status, tahun, tombol Lihat
+   dan Arsip/Pulihkan terlihat sebagai kartu berlabel. Semua kolom
+   pilihan pengguna tetap ditampilkan.
+6. Cek 390, 768, 980, 1100, 1440px dalam **Light dan Dark**.
+   Jika browser HP menggunakan opsi `Situs desktop`, matikan
+   untuk mendapat layout mobile optimal; fallback maksimal
+   1100px tetap membantu pada desktop-site yang dipersempit.
+7. Cek fokus keyboard, scrolling dalam panel, pesan error,
+   warna label, kontras, dan peralihan tema dengan 8 aksen.
