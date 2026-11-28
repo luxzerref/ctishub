@@ -48,6 +48,25 @@ describe("Dashboard visual V3", () => {
     expect(styles).toContain("Dashboard progress & internal team V4");
   });
 
+  it("adds CTIS labeling and implementation-year charts only to the progress dashboard", () => {
+    const source = readFileSync(new URL("../../src/modules/dashboard/summary.ts", import.meta.url), "utf8");
+    expect(dashboard).toContain("STAKEHOLDER BERDASARKAN LABELING CTIS");
+    expect(dashboard).toContain("TAHUN MULAI IMPLEMENTASI");
+    expect(dashboard).toContain("selectedDashboardBreakdownRows");
+    expect(dashboard).toContain("row.label_code === null");
+    expect(dashboard).toContain("row.year === null");
+    expect(dashboard).toContain("selectedStatusSet");
+    expect(dashboard).toContain("Dashboard Progress");
+    expect(source).toContain('by: ["ctisLabelCode", "status"]');
+    expect(source).toContain('by: ["implementedAt", "status"]');
+    expect(source).toContain("sumCounts(byCtisLabel) !== total");
+    expect(source).toContain("sumCounts(byImplementationYear) !== total");
+    expect(styles).toContain(".dashboard-new-chart-grid");
+    expect(styles).toContain(".dashboard-ctis-label-bars");
+    expect(styles).toContain(".dashboard-implementation-year-bars");
+    expect(styles).toContain("@media(max-width:1050px)");
+  });
+
   it("separates progress and internal metrics without changing permissions", () => {
     expect(dashboard).toContain('view?: "progress" | "internal"');
     expect(dashboard).toContain('view === "progress"');
