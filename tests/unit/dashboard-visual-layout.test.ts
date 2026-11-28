@@ -73,6 +73,33 @@ describe("Dashboard visual V3", () => {
     expect(styles).toContain("@media(max-width:1050px)");
   });
 
+  it("adds exactly one selectable year-by-sector/label stacked chart in Progress only", () => {
+    const chart = readFileSync(new URL(
+      "../../src/components/dashboard/dashboard-year-classification-chart.tsx",
+      import.meta.url,
+    ), "utf8");
+    const summary = readFileSync(new URL("../../src/modules/dashboard/summary.ts", import.meta.url), "utf8");
+    expect(dashboard).toContain("<DashboardYearClassificationChart");
+    expect(dashboard.match(/<DashboardYearClassificationChart/g)).toHaveLength(1);
+    expect(chart).toContain("KOMPOSISI TAHUN MULAI IMPLEMENTASI");
+    expect(chart).toContain("Sektor IIV");
+    expect(chart).toContain("Labeling CTIS");
+    expect(chart).toContain('aria-pressed={mode === "iiv"}');
+    expect(chart).toContain('aria-pressed={mode === "ctis"}');
+    expect(chart).toContain("stakeholder.by_implementation_year_sector");
+    expect(chart).toContain("stakeholder.by_implementation_year_ctis_label");
+    expect(chart).toContain("selectedStatuses");
+    expect(chart).toContain("showUnassigned");
+    expect(chart).toContain("showZero");
+    expect(chart).toContain("dashboard-year-classification-legend");
+    expect(summary).toContain('by: ["implementedAt", "sectorId", "ctisLabelCode", "status"]');
+    expect(summary).toContain("sumCounts(yearClassifications.by_sector) !== total");
+    expect(summary).toContain("sumCounts(yearClassifications.by_ctis_label) !== total");
+    expect(styles).toContain(".dashboard-year-classification-panel");
+    expect(styles).toContain(".dashboard-year-classification-columns");
+    expect(styles).toContain("@media(max-width:640px)");
+  });
+
   it("separates progress and internal metrics without changing permissions", () => {
     expect(dashboard).toContain('view?: "progress" | "internal"');
     expect(dashboard).toContain('view === "progress"');
