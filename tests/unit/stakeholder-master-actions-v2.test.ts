@@ -38,7 +38,7 @@ describe("Master Data ownership extensions and visible actions", () => {
     expect(ui.indexOf('<th scope="col">Tindakan</th>')).toBeGreaterThan(
       ui.indexOf('<th scope="col">Status</th>'),
     );
-    expect(ui.indexOf('<td className="admin-actions">')).toBeGreaterThan(
+    expect(ui.indexOf('<td className="admin-actions" data-label="Tindakan">')).toBeGreaterThan(
       ui.indexOf('<td>{row.usageCount} data</td>'),
     );
     expect(ui).toContain('onClick={() => startEditing(row)}');
