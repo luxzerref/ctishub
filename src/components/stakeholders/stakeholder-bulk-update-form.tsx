@@ -17,7 +17,7 @@ const validationLabels: Record<string, string> = {
   INVALID_SECTOR: "Kode sektor tidak ditemukan atau sudah tidak aktif",
   INVALID_PARENT: "Kode organisasi induk tidak ditemukan",
   INVALID_FIELD_OR_DATE: "Isian, tanggal atau kode tidak valid",
-  LABEL_SUPERVISOR_MISMATCH: "Labeling CTIS tidak sesuai Pembina Sektor. Samakan kode, atau gunakan __CLEAR__ pada label.",
+  LABEL_SUPERVISOR_MISMATCH: "Jika Pembina Sektor diisi, Labeling CTIS harus sesuai. Kosongkan Pembina atau ganti label.",
 };
 
 const updateErrorLabels: Record<string, string> = {
@@ -119,7 +119,8 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
         Pilihan Pembina Sektor: {sectorSupervisorOptions.map(item => item.code).join(", ")}.
         Nama lengkap tersedia pada sheet Petunjuk.
         Labeling CTIS: {ctisLabelOptions.map(item => item.name).join(", ")}.
-        Khusus Internasional dan Lainnya, Pembina Sektor harus kosong.
+        Pembina Sektor boleh kosong dengan label apa pun. Jika Pembina dipilih, label harus sesuai;
+        khusus Internasional dan Lainnya, biarkan Pembina kosong.
       </p>
       <label className="field">
         Pilih XLSX yang sudah diedit (maks. 2 MB)
