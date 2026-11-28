@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
 
 type ImportRow = { row: number; code: string | null; name: string | null; errors: string[] };
 type ImportReport = {
@@ -86,7 +87,7 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
   }
 
   return (
-    <section aria-labelledby="stakeholder-import-title" className="panel stakeholder-import-panel">
+    <section aria-labelledby="stakeholder-import-title" className="panel stakeholder-import-panel ctis-form-panel">
       <div className="panel-head">
         <div>
           <h2 id="stakeholder-import-title">Import stakeholder</h2>
@@ -97,8 +98,8 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
         </div>
       </div>
       <div className="stakeholder-import-templates">
-        <a className="action-button secondary" href="/api/v1/stakeholders/import/template?format=xlsx">Unduh template XLSX</a>
-        <a className="action-button secondary" href="/api/v1/stakeholders/import/template?format=csv">Unduh template CSV</a>
+        <CtisActionLink intent="view" icon="download" href="/api/v1/stakeholders/import/template?format=xlsx">Unduh template XLSX</CtisActionLink>
+        <CtisActionLink intent="view" icon="download" href="/api/v1/stakeholders/import/template?format=csv">Unduh template CSV</CtisActionLink>
       </div>
       <label className="field">
         File import
@@ -113,17 +114,17 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
         />
       </label>
       <div className="form-actions">
-        <button className="action-button secondary" disabled={!file || busy !== null} onClick={() => void submit(true)} type="button">
+        <CtisButton intent="view" icon="search"
+          busy={busy === "preview"} disabled={!file || busy !== null}
+          onClick={() => void submit(true)}>
           {busy === "preview" ? "Memeriksa…" : "Preview / dry-run"}
-        </button>
-        <button
-          className="action-button"
+        </CtisButton>
+        <CtisButton intent="import" icon="upload"
+          busy={busy === "import"}
           disabled={!file || busy !== null || !report || report.valid === 0}
-          onClick={() => void submit(false)}
-          type="button"
-        >
+          onClick={() => void submit(false)}>
           {busy === "import" ? "Mengimpor…" : `Import ${report?.valid ?? 0} baris valid`}
-        </button>
+        </CtisButton>
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {report ? (
