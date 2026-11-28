@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
-import { Icon } from "@/components/ui/icon";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
