@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ReferenceSelect, useReferenceOptions } from "@/components/ui/reference-select";
 import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelsForSupervisor } from "@/modules/stakeholders/ctis-labeling";
+import { ctisLabelAllowedForSupervisor, ctisLabelsForSupervisor } from "@/modules/stakeholders/ctis-labeling";
 
 type ParentChoice = { id: string; name: string; code: string };
 
@@ -116,9 +116,12 @@ export function StakeholderProfileFields({
         Pembina Sektor (opsional)
         <select name="pembina_sektor" value={supervisor}
           onChange={(event) => {
-            setSupervisor(event.target.value);
-            // Never silently retain a label belonging to a different Pembina.
-            setCtisLabel("");
+            const nextSupervisor = event.target.value;
+            setSupervisor(nextSupervisor);
+            // Clearing Pembina must not erase a valid standalone CTIS label.
+            // When switching to an incompatible assigned Pembina, reset label.
+            setCtisLabel((current) =>
+              ctisLabelAllowedForSupervisor(current, nextSupervisor) ? current : "");
           }}>
           <option value="">Belum ditetapkan</option>
           {sectorSupervisorOptions.map(option => (
@@ -140,7 +143,7 @@ export function StakeholderProfileFields({
         </select>
         <small>{supervisor
           ? "Pilihan mengikuti Pembina Sektor yang dipilih."
-          : "Tanpa Pembina Sektor: tersedia label Internasional dan Lainnya."}</small>
+          : "Pembina belum ditetapkan: semua Labeling CTIS dapat dipilih."}</small>
       </label>
       <ParentStakeholderLookup initialParent={initialParent} stakeholderId={stakeholderId} />
     </>
