@@ -3756,6 +3756,10 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   --ctis-button-bg:var(--ctis-danger-bg);--ctis-button-hover:var(--ctis-danger-hover);
   --ctis-button-fg:var(--ctis-danger-fg);--ctis-button-border:var(--ctis-danger-border);
 }
+:root[data-theme] .app-shell .action-button.ctis-action--neutral{
+  --ctis-button-bg:var(--ctis-neutral-bg);--ctis-button-hover:var(--ctis-neutral-hover);
+  --ctis-button-fg:var(--ctis-neutral-fg);--ctis-button-border:var(--ctis-neutral-border);
+}
 :root[data-theme] .app-shell .action-button.ctis-action:hover:not(:disabled){
   background:var(--ctis-button-hover);border-color:var(--ctis-button-border);
   filter:none;
