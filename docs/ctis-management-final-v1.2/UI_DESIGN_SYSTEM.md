@@ -110,3 +110,60 @@ Loading/skeleton, empty, error+retry, no permission, saving, dirty form/unsaved 
 - Semua layar Stakeholder/NDA/Whitelist/Keuangan/Grafana/Inventaris ditargetkan berfungsi pada satu V1, bukan showcase statis.
 - Transaksi kas dan persetujuan memakai komponen yang memperlihatkan state, pemegang otoritas dan bukti, tanpa dekorasi yang menutupi angka.
 - Server/Grafana menunjukkan `source`, `checked_at`, dan teks `STALE/UNKNOWN` secara eksplisit.
+
+## 10. Dashboard Pastel Visual Language — standar untuk fitur baru (2026-11)
+
+Dashboard Progress Implementasi menggunakan tampilan pastel berwarna per kategori
+dengan ikon outline kecil, angka besar yang mudah dibaca, dan header berwarna
+lembut. Acuan tampilannya adalah **kartu Stakeholder Aktif / Proses / Antrian
+per Sektor** yang sudah disetujui secara visual. Ini **bukan** penggantian
+tema cosmic/pixel di shell/login, melainkan standar visual **konten dashboard**.
+
+### Token, semantik, dan font
+
+- **Jangan membuat palet warna baru untuk setiap chart.** Gunakan sembilan
+  kelas `dashboard-sector-tone-{government,energy,transport,finance,health,ict,food,defense,neutral}`
+  yang mengisi token `--dashboard-sector-color` dan `--dashboard-sector-soft`.
+  Dashboard CTIS dan grafik Tahun menggunakannya juga.
+- Panel ringkasan menggunakan header pastel berdasarkan tone, border
+  lembut, ikon outline dengan warna kategori, serta area metrik dengan
+  nuansa pastel; bukan banner biru gelap atau neon tebal.
+- Tipografi dashboard: `var(--sans)` (**Space Grotesk** dengan fallback system)
+  untuk teks penjelasan, label grafik, filter, dan body; `var(--tech)`
+  (**Chakra Petch**) untuk judul panel serta KPI besar; `var(--mono)`
+  (**DM Mono**) untuk angka kecil, kode teknis, dan timestamp jika
+  diperlukan. Semua menggunakan font yang sudah menjadi bagian sistem;
+  **tidak perlu CDN/font/dependensi baru untuk fitur dashboard**.
+- Warna tidak menjadi satu-satunya pembeda: ikon, nama kategori, dan
+  angka selalu terlihat. Kategori tanpa data menggunakan label
+  `Belum ditetapkan`; jangan memberi warna yang menyiratkan approval.
+- Chart dan kartu harus mengikuti tema light/dark yang sudah ada serta
+  preferensi `prefers-reduced-motion`, dengan fokus keyboard jelas.
+
+### Reuse pada implementasi
+
+| Kebutuhan | Sumber bersama |
+| --- | --- |
+| Pemetaan sektor IIV ke ikon / tone | `src/components/dashboard/dashboard-category-visual.ts`: `dashboardSectorIcons` dan `dashboardSectorVisual` |
+| Pemetaan 13 Labeling CTIS ke ikon / tone | `dashboardCtisVisual` (kode label eksplisit, bukan inferensi dari Pembina Sektor) |
+| Warna tahun konsisten di berbagai filter | `dashboardYearTone` |
+| Header panel pastel berikon | `src/components/dashboard/dashboard-pastel-components.tsx`: `DashboardPastelPanelHeading` |
+| Baris grafik horizontal dengan ikon, batang dan total | `DashboardPastelBar` |
+| Definisi CSS dan responsivitas grafik | `src/app/globals.css`, blok `Dashboard pastel visual language V5` |
+
+**Gunakan komponen bersama di atas sebelum membuat grafik baru.** Hindari
+inline warna yang berbeda-beda, font baru, warna acak berdasarkan urutan
+query, atau copy-paste lima implementasi chart bar yang identik.
+
+### Cakupan awal dan aturan perubahan lanjutan
+
+Tahap ini menyelaraskan **tiga grafik analitik terbaru** di Dashboard Progress:
+`Stakeholder berdasarkan Labeling CTIS`, `Tahun Mulai Implementasi`,
+dan `Capaian YYYY`. Panel status/sektor yang sudah diterima tetap
+menjadi baseline; header navigasi, NDA, form, dan halaman admin tidak
+direstyling massal tanpa pengujian per modul.
+
+Untuk fitur berikutnya, wajib cek: izin akses tetap sama, angka berasal
+dari API, identitas kategori konsisten, empty state jelas, tema
+light/dark, tampilan 390px/1024px/desktop, tab/keyboard focus, dan
+kontras teks dapat dibaca.
