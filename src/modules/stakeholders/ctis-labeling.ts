@@ -26,18 +26,26 @@ export function isCtisLabelCode(value: unknown): value is CtisLabelCode {
     ctisLabelOptions.some(option => option.code === value);
 }
 
-/** A null parent is intentional only for Internasional/Lainnya. */
+/**
+ * Pembina Sektor is optional even when Labeling CTIS is already known.
+ * When Pembina is explicitly assigned, the chosen label must belong to it.
+ * Internasional and Lainnya have no assigned Pembina.
+ */
 export function ctisLabelAllowedForSupervisor(
   label: string | null | undefined,
   supervisor: string | null | undefined,
 ): boolean {
   if (!label) return true;
   const entry = ctisLabelOptions.find(option => option.code === label);
-  return Boolean(entry && entry.supervisor === (supervisor || null));
+  if (!entry) return false;
+  if (!supervisor) return true;
+  return entry.supervisor === supervisor;
 }
 
 export function ctisLabelsForSupervisor(supervisor: string | null | undefined) {
-  return ctisLabelOptions.filter(option => option.supervisor === (supervisor || null));
+  return supervisor
+    ? ctisLabelOptions.filter(option => option.supervisor === supervisor)
+    : ctisLabelOptions;
 }
 
 export function ctisLabelName(value: string | null | undefined): string {
