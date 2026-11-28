@@ -21,6 +21,9 @@ export type IconName =
   | "train"
   | "wheat"
   | "file"
+  | "factory"
+  | "globe"
+  | "graduation-cap"
   | "eye"
   | "grid"
   | "house"
@@ -60,6 +63,9 @@ const paths: Record<IconName, string> = {
   train: "M5 16V6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Zm0-5h14M8 7h8M8 22l2-3m6 0 2 3M9 15h.01M15 15h.01",
   wheat: "M12 22V3m0 7-4-4m4 8-5-4m5 8-6-4m6-4 4-4m-4 8 5-4m-5 8 6-4",
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8",
+  factory: "M3 21V11l6 4v-4l6 4V7h6v14H3ZM15 7V3h4v4M7 19v-2m5 2v-2m5 2v-2",
+  globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2c-4 5-4 15 0 20m0-20c4 5 4 15 0 20M4 7h16M4 17h16",
+  "graduation-cap": "m2 9 10-5 10 5-10 5L2 9Zm4 3v5c3.5 3 8.5 3 12 0v-5m4-3v7",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Zm10 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
   grid: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
   house: "m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
