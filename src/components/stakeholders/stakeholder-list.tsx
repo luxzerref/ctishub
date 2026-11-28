@@ -526,8 +526,8 @@ export function StakeholderList({
               </select>
             </label>
           </div>
-          <div className="table-wrap">
-            <table className="data-table stakeholder-table">
+          <div className="table-wrap ctis-mobile-table-wrap">
+            <table className="data-table stakeholder-table ctis-mobile-card-table">
               <thead>
                 <tr>
                   <th scope="col">#</th>
@@ -555,8 +555,8 @@ export function StakeholderList({
               <tbody>
                 {result.data.map((stakeholder, index) => (
                   <tr key={stakeholder.id}>
-                    <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
-                    <td className="td-primary">
+                    <td className="text-muted" data-label="No.">{(page - 1) * pageSize + index + 1}</td>
+                    <td className="td-primary" data-label="Stakeholder">
                       <StakeholderNameCell
                         id={stakeholder.id}
                         name={stakeholder.name}
@@ -564,18 +564,18 @@ export function StakeholderList({
                         logoUrl={stakeholder.logo_url}
                       />
                     </td>
-                    {visibleColumns.has("sector") ? <td><SectorBadge sector={stakeholder.sector} /></td> : null}
-                    {visibleColumns.has("organization") ? <td>{displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")}</td> : null}
-                    {visibleColumns.has("ownership") ? <td>{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
-                    {visibleColumns.has("subsector") ? <td>{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
-                    {visibleColumns.has("supervisor") ? <td>{sectorSupervisorLabel(stakeholder.pembina_sektor)}</td> : null}
-                    {visibleColumns.has("ctis_label") ? <td>{ctisLabelName(stakeholder.labeling_ctis)}</td> : null}
-                    {visibleColumns.has("pic") ? <td>{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
-                    {visibleColumns.has("whitelist") ? <td>{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
-                    {visibleColumns.has("submitted") ? <td>{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
-                    {visibleColumns.has("implemented") ? <td>{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
-                    {visibleColumns.has("status") ? <td><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
-                    <td>
+                    {visibleColumns.has("sector") ? <td data-label="Sektor"><SectorBadge sector={stakeholder.sector} /></td> : null}
+                    {visibleColumns.has("organization") ? <td data-label="Jenis organisasi">{displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")}</td> : null}
+                    {visibleColumns.has("ownership") ? <td data-label="Kepemilikan">{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
+                    {visibleColumns.has("subsector") ? <td data-label="Subsektor">{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
+                    {visibleColumns.has("supervisor") ? <td data-label="Pembina Sektor">{sectorSupervisorLabel(stakeholder.pembina_sektor)}</td> : null}
+                    {visibleColumns.has("ctis_label") ? <td data-label="Labeling CTIS">{ctisLabelName(stakeholder.labeling_ctis)}</td> : null}
+                    {visibleColumns.has("pic") ? <td data-label="PIC">{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
+                    {visibleColumns.has("whitelist") ? <td data-label="Aset Whitelist">{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
+                    {visibleColumns.has("submitted") ? <td data-label="Tahun pengajuan">{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
+                    {visibleColumns.has("implemented") ? <td data-label="Tahun implementasi">{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
+                    {visibleColumns.has("status") ? <td data-label="Status"><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
+                    <td data-label="Aksi">
                       <div className="stakeholder-row-actions">
                         <Link
                           aria-label={`Lihat profil ${stakeholder.name}`}
