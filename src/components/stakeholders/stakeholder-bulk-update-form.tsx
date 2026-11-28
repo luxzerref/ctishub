@@ -112,7 +112,8 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
       <p className="stakeholder-readonly-note">
         Jangan ubah <code>stakeholder_id</code>, <code>code</code> atau <code>version</code>.
         Kosong berarti <strong>pertahankan data lama</strong>; tulis <code>{BULK_UPDATE_CLEAR}</code>
-        untuk mengosongkan kolom opsional. File hasil ekspor berisi data profil, tanpa NDA, IP whitelist, atau logo.
+        untuk mengosongkan kolom opsional. Gunakan hanya kolom A–U (21 kolom);
+        hapus kolom bantu setelah U sebelum unggah. File ekspor tidak mencakup NDA, IP whitelist, atau logo.
       </p>
       <p className="stakeholder-readonly-note">
         Pilihan Pembina Sektor: {sectorSupervisorOptions.map(item => item.code).join(", ")}.
