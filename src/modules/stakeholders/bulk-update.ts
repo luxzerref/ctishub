@@ -54,9 +54,13 @@ async function readUpdateSheet(bytes: Buffer, filename: string) {
   }
   const sheet = workbook.getWorksheet("Update Stakeholder");
   if (!sheet) throw new BulkUpdateError(400, "WRONG_TEMPLATE");
-  if (sheet.columnCount > bulkUpdateHeaders.length ||
-      sheet.rowCount > BULK_UPDATE_MAX_ROWS + 1) {
+  if (sheet.rowCount > BULK_UPDATE_MAX_ROWS + 1) {
     throw new BulkUpdateError(413, "TOO_MANY_ROWS_OR_COLUMNS");
+  }
+  // Do not silently discard an extra helper column from Excel. Users need to
+  // remove it or explicitly map it before the data can be updated.
+  if (sheet.columnCount > bulkUpdateHeaders.length) {
+    throw new BulkUpdateError(400, "EXTRA_XLSX_COLUMNS");
   }
   const header = sheet.getRow(1);
   const headers = Array.from({ length: header.cellCount }, (_, i) =>
