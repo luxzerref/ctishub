@@ -3352,3 +3352,116 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   .dashboard-implementation-years-scroll{padding-inline:12px;}
   .dashboard-data-chart-caption{padding-inline:12px;}
 }
+
+
+/* Dashboard Progress: real-data CTIS label and implementation-year charts. */
+.dashboard-implementation-breakdowns{
+  display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);
+  gap:14px;align-items:stretch;margin-bottom:14px;
+}
+.dashboard-implementation-breakdowns .dashboard-breakdown-panel{
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:13px;
+}
+:root[data-theme] .dashboard-breakdown-panel{
+  border-color:var(--edge);
+  box-shadow:0 4px 17px color-mix(in srgb,var(--ink) 7%,transparent);
+}
+.dashboard-breakdown-panel .panel-head{min-height:76px;padding:14px 17px;}
+.dashboard-breakdown-panel .panel-head h2{
+  font:700 clamp(15px,1.2vw,18px)/1.22 var(--tech);
+}
+.dashboard-breakdown-panel .panel-head p{
+  margin-top:4px;font:500 11px/1.45 var(--sans);
+}
+.dashboard-label-breakdown{
+  display:grid;align-content:start;gap:0;
+  list-style:none;margin:0;padding:9px 16px 15px;
+}
+.dashboard-label-breakdown li{
+  display:grid;grid-template-columns:minmax(105px,1.18fr) minmax(72px,1fr) 44px;
+  align-items:center;gap:12px;min-height:35px;padding:6px 0;
+  border-bottom:1px solid var(--line);
+}
+.dashboard-label-breakdown li:last-child{border-bottom:0;}
+.dashboard-breakdown-name{
+  min-width:0;overflow-wrap:anywhere;
+  color:var(--secondary);font:600 12px/1.35 var(--sans);
+}
+.dashboard-breakdown-track{
+  display:block;height:11px;overflow:hidden;
+  border-radius:999px;background:var(--panel3);
+}
+.dashboard-breakdown-track i{
+  display:block;height:100%;min-width:0;border-radius:999px;
+  background:linear-gradient(90deg,#9274d5,#319bc7);
+}
+.dashboard-label-breakdown li>strong{
+  color:var(--ink);font:700 14px/1 var(--mono);
+  text-align:right;font-variant-numeric:tabular-nums;
+}
+.dashboard-year-kpi{
+  display:flex;align-items:center;gap:14px;
+  padding:15px 17px 5px;
+}
+.dashboard-year-kpi strong{
+  color:var(--ink);font:700 clamp(30px,3vw,42px)/1 var(--tech);
+  font-variant-numeric:tabular-nums;
+}
+.dashboard-year-kpi span{
+  max-width:245px;padding-left:12px;
+  border-left:1px solid var(--edge);
+  color:var(--secondary);font:500 12px/1.4 var(--sans);
+}
+.dashboard-year-chart-scroll{
+  min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  padding:12px 17px 14px;scrollbar-width:thin;
+}
+.dashboard-year-chart{
+  display:flex;align-items:stretch;justify-content:space-around;
+  gap:14px;width:max-content;min-width:100%;
+  height:224px;margin:0;padding:8px 4px 0;
+  list-style:none;border-bottom:1px solid var(--edge);
+}
+.dashboard-year-chart li{
+  display:flex;flex-direction:column;align-items:center;
+  gap:8px;flex:0 0 66px;height:100%;
+}
+.dashboard-year-chart li>strong{
+  color:var(--ink);font:700 13px/1 var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+.dashboard-year-column-track{
+  display:flex;align-items:flex-end;
+  width:44px;flex:1;min-height:0;
+  overflow:hidden;border-radius:8px 8px 0 0;
+  background:color-mix(in srgb,var(--cyan) 8%,var(--panel));
+}
+.dashboard-year-column-track i{
+  display:block;width:100%;border-radius:8px 8px 0 0;
+  background:linear-gradient(180deg,#44c5d2,#627bd2);
+}
+.dashboard-year-label{
+  display:block;width:100%;padding:0 0 5px;
+  color:var(--secondary);font:700 12px/1 var(--mono);text-align:center;
+}
+.dashboard-breakdown-unassigned{
+  margin:1px 17px 0;padding:10px 12px;
+  border:1px dashed var(--edge);border-radius:8px;
+  color:var(--secondary);font:500 12px/1.4 var(--sans);
+}
+.dashboard-breakdown-unassigned strong{color:var(--ink);font-variant-numeric:tabular-nums;}
+.dashboard-breakdown-note{
+  margin:auto 17px 15px;padding-top:12px;
+  color:var(--muted);font:500 11px/1.55 var(--sans);
+}
+@media(max-width:1000px){
+  .dashboard-implementation-breakdowns{grid-template-columns:1fr;}
+}
+@media(max-width:560px){
+  .dashboard-label-breakdown li{
+    grid-template-columns:minmax(96px,1.3fr) minmax(48px,1fr) 34px;
+    gap:8px;
+  }
+  .dashboard-breakdown-name{font-size:11px;}
+  .dashboard-year-kpi{align-items:flex-start;}
+}
