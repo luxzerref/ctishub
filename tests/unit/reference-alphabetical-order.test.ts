@@ -36,7 +36,13 @@ describe("automatic A-Z reference choice ordering", () => {
           ...(code === "industry_subsector" ? { sectorId: "sector-test" } : {}),
           ...(code === "organization_type" ? { code: { not: "organization" } } : {}),
         },
-        select: { code: true, label: true },
+        select: {
+          code: true, label: true,
+          ...(code === "sector_supervisor" || code === "ctis_label" ? {
+            id: true, isActive: true,
+            supervisorOption: { select: { code: true } },
+          } : {}),
+        },
         orderBy: alphabeticalOrder,
         take: 500,
       });
@@ -52,6 +58,10 @@ describe("automatic A-Z reference choice ordering", () => {
         select: {
           id: true, category: true, code: true, label: true,
           description: true, sectorId: true, sortOrder: true, isActive: true,
+          ...(code === "ctis_label" ? {
+            supervisorOptionId: true,
+            supervisorOption: { select: { label: true } },
+          } : {}),
         },
         orderBy: alphabeticalOrder,
         take: 500,
