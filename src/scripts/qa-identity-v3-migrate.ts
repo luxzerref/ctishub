@@ -196,7 +196,10 @@ async function main() {
     if (!await pendingMigration(client)) fail("Migration state changed; rerun check.");
     assertInactive();
     const before = await client.$queryRawUnsafe<CountRow[]>(countSql);
-    const pgEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("PG")));
+    const pgEnv: NodeJS.ProcessEnv = {
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("PG"))),
+      NODE_ENV: "production",
+    };
     pgEnv.PGPASSWORD = decodeURIComponent(url.password);
     pgEnv.PGOPTIONS = "-c search_path=public";
     const connection = ["--host=127.0.0.1", "--port=5432", "--username=" + expectedUser, "--dbname=" + expectedDatabase, "--no-password"];
