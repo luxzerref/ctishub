@@ -218,11 +218,15 @@ async function main() {
     // it all back, after checking every foreign key and parent pair.
     const rehearsal = trimmedSql.slice(0, -"COMMIT;".length)
       .replace(/^BEGIN;$/m, "BEGIN;\nSET LOCAL search_path = public;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '120s';")
-      + `DO $ BEGIN
+      + `DO $v3_rehearsal$ BEGIN
         IF EXISTS (SELECT 1 FROM (${verifySql}) q WHERE q.count <> 0) THEN
           RAISE EXCEPTION 'V3 rehearsal failed reconciliation';
         END IF;
-      END; $$;
+        IF (SELECT count(*) FROM reference_options WHERE category='sector_supervisor') <> 6 OR
+           (SELECT count(*) FROM reference_options WHERE category='ctis_label') <> 13 THEN
+          RAISE EXCEPTION 'V3 rehearsal failed seed counts';
+        END IF;
+      END; $v3_rehearsal$;
       ROLLBACK;\n`;
     stdout.write("Running rollback-only migration rehearsal...\n");
     run("psql", [...connection, "-X", "-v", "ON_ERROR_STOP=1"], pgEnv, rehearsal);
