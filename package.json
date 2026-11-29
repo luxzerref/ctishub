@@ -28,7 +28,8 @@
     "qa:index-migrate": "NODE_ENV=production tsx src/scripts/qa-document-index-migrate.ts",
     "qa:stakeholder-dates-migrate": "NODE_ENV=production tsx src/scripts/qa-stakeholder-dates-migrate.ts",
     "qa:sector-supervisor-migrate": "NODE_ENV=production tsx src/scripts/qa-sector-supervisor-migrate.ts",
-    "qa:ctis-labeling-migrate": "NODE_ENV=production tsx src/scripts/qa-sector-supervisor-migrate.ts"
+    "qa:ctis-labeling-migrate": "NODE_ENV=production tsx src/scripts/qa-sector-supervisor-migrate.ts",
+    "qa:identity-v3": "NODE_ENV=production tsx src/scripts/qa-identity-v3-migrate.ts"
   },
   "dependencies": {
     "@next/env": "15.5.27",
