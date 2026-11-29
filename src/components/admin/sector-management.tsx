@@ -7,12 +7,13 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge } from "@/components/stakeholders/sector-badge";
+import { sectorDeleteBlocker, type SectorDependencies } from "@/modules/admin/master-data-delete";
 
 import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
 
 type Sector = {
   id: string; code: string; name: string; description: string | null; isActive: boolean;
-  _count: { stakeholders: number };
+  _count: SectorDependencies;
 };
 
 type ApiResult<T> = { data?: T; error?: { code?: string } };
@@ -136,9 +137,15 @@ export function SectorManagement() {
   }
 
   async function remove(sector: Sector) {
-    if (saving || sector._count.stakeholders > 0) return;
+    if (saving) return;
+    const blocker = sectorDeleteBlocker(sector._count);
+    if (blocker) {
+      setFeedback("");
+      setError(blocker);
+      return;
+    }
     if (!window.confirm(
-      `Hapus PERMANEN sektor ${sector.name}?\n\nTindakan ini tidak dapat dibatalkan. Jika sektor telah digunakan stakeholder, server akan menolak penghapusan.`,
+      `Hapus PERMANEN sektor ${sector.name}?\n\nTindakan ini tidak dapat dibatalkan. Server akan menolak penghapusan apabila masih ada stakeholder atau subsektor yang terhubung.`,
     )) return;
 
     setSaving(true); setError(""); setFeedback("");
@@ -150,9 +157,11 @@ export function SectorManagement() {
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
       await load();
-      setError(code === "SECTOR_IN_USE"
-        ? "Sektor sudah digunakan stakeholder dan tidak dapat dihapus. Gunakan Nonaktifkan."
-        : code);
+      setError(code === "SECTOR_SUBSECTOR_IN_USE"
+        ? "Sektor masih menjadi induk subsektor. Pindahkan subsektor ke sektor yang sesuai atau hapus subsektor yang tidak digunakan terlebih dahulu."
+        : code === "SECTOR_IN_USE"
+          ? "Sektor masih memiliki relasi dan tidak dapat dihapus. Pindahkan relasi atau gunakan Nonaktifkan."
+          : code);
     } finally {
       setSaving(false);
     }
@@ -163,7 +172,7 @@ export function SectorManagement() {
       <div className="panel-head">
         <div>
           <h2 id="sector-management-title">Master Data — Sektor</h2>
-          <p>Kelola kategori sektor dan perbaiki kode teknis dengan aman. Relasi stakeholder menggunakan ID sektor sehingga tidak terputus saat kode berubah.</p>
+          <p>Kelola nama dan status sektor. Relasi stakeholder dan subsektor menggunakan ID tetap sehingga aman saat nama berubah.</p>
         </div>
         <CtisButton intent={creating ? "neutral" : "save"} icon={creating ? "arrow-left" : "plus"}
           onClick={() => {
@@ -226,7 +235,7 @@ export function SectorManagement() {
                 <tr key={sector.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
                   <td data-label="Sektor"><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small><details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{sector.code}</code></details></td>
-                  <td data-label="Digunakan">{sector._count.stakeholders} stakeholder</td>
+                  <td data-label="Digunakan">{sector._count.stakeholders} stakeholder<small className="admin-description">{sector._count.subsectorOptions} subsektor</small></td>
                   <td data-label="Status"><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions" data-label="Tindakan">
                     <CtisButton intent="edit" icon="pencil" disabled={saving} onClick={() => edit(sector)}>Edit</CtisButton>
@@ -237,13 +246,12 @@ export function SectorManagement() {
                     </CtisButton>
                     <CtisButton intent="danger" icon="trash" className="admin-delete-button"
                       aria-label={`Hapus sektor ${sector.name}`}
-                      disabled={saving || sector._count.stakeholders > 0}
+                      disabled={saving}
                       onClick={() => void remove(sector)}
-                      title={sector._count.stakeholders > 0
-                        ? "Tidak dapat dihapus karena sudah digunakan stakeholder"
-                        : "Hapus sektor secara permanen"}>
+                      title={sectorDeleteBlocker(sector._count) ?? "Hapus sektor secara permanen"}>
                       Hapus
                     </CtisButton>
+                    {sectorDeleteBlocker(sector._count) ? <small className="admin-description">Hapus terkunci: masih memiliki relasi.</small> : null}
                   </td>
                 </tr>
               ))}
@@ -252,7 +260,7 @@ export function SectorManagement() {
           </table>
         </CtisTableView>
       )}
-      <p className="admin-hint">Sektor yang sudah digunakan stakeholder hanya dapat dinonaktifkan. Hapus permanen tersedia untuk sektor tanpa relasi dan tercatat di Audit Log.</p>
+      <p className="admin-hint">Hapus permanen tersedia untuk sektor tanpa stakeholder maupun subsektor yang terhubung. Klik Hapus untuk melihat alasan bila masih ada relasi. Nonaktifkan mempertahankan data lama.</p>
     </section>
   );
 }

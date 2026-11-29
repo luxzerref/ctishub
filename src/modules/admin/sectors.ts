@@ -41,7 +41,7 @@ export async function listSectorsAdmin() {
   return prisma.sector.findMany({
     select: {
       id: true, code: true, name: true, description: true, isActive: true,
-      _count: { select: { stakeholders: true } },
+      _count: { select: { stakeholders: true, subsectorOptions: true } },
     },
     orderBy: [{ name: "asc" }],
     take: 500,
@@ -117,7 +117,7 @@ export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, ac
 }
 
 /**
- * A sector cannot be deleted once it belongs to a stakeholder.
+ * A sector cannot be deleted while stakeholders or subsectors reference it.
  *
  * Locking the parent row BEFORE counting dependents prevents an in-flight
  * stakeholder assignment from racing with deletion. PostgreSQL FK writes
@@ -141,8 +141,18 @@ export async function deleteSectorAdmin(idInput: unknown, actorId: string) {
 
     const linked = await tx.stakeholder.count({ where: { sectorId: id } });
     if (linked > 0) reject("SECTOR_IN_USE", 409);
+    const subsectors = await tx.referenceOption.count({ where: { sectorId: id } });
+    if (subsectors > 0) reject("SECTOR_SUBSECTOR_IN_USE", 409);
 
-    await tx.sector.delete({ where: { id } });
+    try {
+      await tx.sector.delete({ where: { id } });
+    } catch (error) {
+      // An FK conflict must be a readable refusal, not an internal error.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        reject("SECTOR_IN_USE", 409);
+      }
+      throw error;
+    }
     await tx.auditLog.create({
       data: {
         actorId, action: "administration.sector.deleted",

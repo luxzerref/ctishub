@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
 
 const mockDb = vi.hoisted(() => ({
   $transaction: vi.fn(),
@@ -116,6 +117,28 @@ describe("safe DELETE Master Data reference options", () => {
     expect(mockDb.referenceOption.delete).not.toHaveBeenCalled();
   });
 
+  it("allows deletion of a new Pembina with no stakeholder or label relationships", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    mockDb.referenceOption.findUnique.mockResolvedValue({
+      id: "ref-001", category: "sector_supervisor", code: "ID_TEST", label: "Pembina QA",
+    });
+    const response = await deleteReference(request, params);
+    expect(response.status).toBe(200);
+    expect(mockDb.stakeholder.count).toHaveBeenCalledWith({ where: { sectorSupervisorOptionId: "ref-001" } });
+    expect(mockDb.referenceOption.count).toHaveBeenCalledWith({ where: { supervisorOptionId: "ref-001" } });
+    expect(mockDb.referenceOption.delete).toHaveBeenCalledWith({ where: { id: "ref-001" } });
+    expect(mockDb.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a reference FK conflict to a safe 409", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    mockDb.referenceOption.delete.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("linked", { code: "P2003", clientVersion: "test" }));
+    const response = await deleteReference(request, params);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "REFERENCE_IN_USE" } });
+    expect(mockDb.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it("blocks deletion of a Pembina still linked to Labeling CTIS", async () => {
     vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
     mockDb.referenceOption.findUnique.mockResolvedValue({
@@ -167,6 +190,19 @@ describe("reference usage badges and labels", () => {
     mockDb.stakeholder.groupBy.mockResolvedValue([
       { stakeholderType: "GOVERNMENT", _count: { _all: 3 } },
     ]);
+  });
+
+  it("shows distinct stakeholder and CTIS-label counts, including unused Pembina", async () => {
+    mockDb.referenceOption.findMany.mockResolvedValue([
+      { id: "ref-1", code: "D34", label: "Pembina 1", _count: { stakeholderSupervisors: 0, supervisedLabels: 5 } },
+      { id: "ref-2", code: "ID_TEST", label: "Pembina QA", _count: { stakeholderSupervisors: 0, supervisedLabels: 0 } },
+    ]);
+    const rows = await listReferenceOptionsAdmin("sector_supervisor");
+    expect(rows[0]).toMatchObject({ usageCount: 5, supervisorUsage: { stakeholderSupervisors: 0, supervisedLabels: 5 } });
+    expect(rows[1]).toMatchObject({ usageCount: 0, supervisorUsage: { stakeholderSupervisors: 0, supervisedLabels: 0 } });
+    expect(mockDb.referenceOption.findMany).toHaveBeenCalledTimes(1);
+    expect(mockDb.referenceOption.count).not.toHaveBeenCalled();
+    expect(mockDb.stakeholder.count).not.toHaveBeenCalled();
   });
 
   it("shows usage counts without N+1 queries and guards the legacy default", async () => {

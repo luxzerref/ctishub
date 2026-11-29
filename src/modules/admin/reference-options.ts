@@ -83,7 +83,7 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
 
 type UsageCountClient = Pick<Prisma.TransactionClient, "stakeholder" | "referenceOption" | "ctisActivity" | "vmAsset">;
 
-/** Codes are stored on operational records as plain text (not foreign keys). */
+/** Count all dependencies, including archived records and child Master Data. */
 async function countReferenceUsage(
   client: UsageCountClient, category: ReferenceCategory, code: string,
 ): Promise<number> {
@@ -245,17 +245,25 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
       id: true, category: true, code: true, label: true, description: true,
       sectorId: true, sortOrder: true, isActive: true,
       ...(category === "ctis_label" ? { supervisorOptionId: true, supervisorOption: { select: { label: true } } } : {}),
+      ...(category === "sector_supervisor" ? { _count: { select: { stakeholderSupervisors: true, supervisedLabels: true } } } : {}),
     },
     // User-facing choices are alphabetical; legacy sortOrder is no longer used.
     orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
-  const usage = await listReferenceUsageCounts(category, options);
-  return options.map((row) => ({
-    ...row,
-    usageCount: usage.get(row.code) ?? 0,
-    isProtected: isProtectedReferenceOption(category, row.code),
-  }));
+  const usage = category === "sector_supervisor"
+    ? new Map<string, number>() : await listReferenceUsageCounts(category, options);
+  return options.map((row) => {
+    const supervisorUsage = category === "sector_supervisor" ? row._count : undefined;
+    return {
+      ...row,
+      ...(supervisorUsage ? { supervisorUsage } : {}),
+      usageCount: supervisorUsage
+        ? supervisorUsage.stakeholderSupervisors + supervisorUsage.supervisedLabels
+        : usage.get(row.code) ?? 0,
+      isProtected: isProtectedReferenceOption(category, row.code),
+    };
+  });
 }
 
 export async function listActiveReferenceOptions(category: ReferenceCategory, sectorId?: string | null, includeInactive = false) {
@@ -445,10 +453,9 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
 }
 
 /**
- * Only unused reference codes are removable. Operational records persist codes
- * as plain text, so there is no database FK to prevent dangling values.
- * Check the corresponding table again inside the same transaction. Existing
- * data must be preserved; deactivate a used option instead.
+ * Only unused reference options are removable. Check both operational
+ * records and Master Data relationships inside the same transaction.
+ * Preserve existing data; deactivate a used option instead.
  */
 export async function deleteReferenceOption(idInput: unknown, actorId: string) {
   const id = identifier(idInput);
@@ -472,7 +479,14 @@ export async function deleteReferenceOption(idInput: unknown, actorId: string) {
     const linked = await countReferenceUsage(tx, category, existing.code);
     if (linked > 0) reject("REFERENCE_IN_USE", 409);
 
-    await tx.referenceOption.delete({ where: { id } });
+    try {
+      await tx.referenceOption.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        reject("REFERENCE_IN_USE", 409);
+      }
+      throw error;
+    }
     await tx.auditLog.create({
       data: {
         actorId, action: "administration.reference.deleted",

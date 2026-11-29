@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
+import { referenceDeleteBlocker, type SupervisorDependencies } from "@/modules/admin/master-data-delete";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
@@ -21,6 +22,7 @@ type ReferenceRow = {
   description: string | null;
   isActive: boolean;
   usageCount: number;
+  supervisorUsage?: SupervisorDependencies;
   isProtected: boolean;
   sectorId: string | null;
   supervisorOptionId?: string | null;
@@ -168,9 +170,15 @@ export function ReferenceManagement() {
   }
 
   async function remove(row: ReferenceRow) {
-    if (busy || row.usageCount > 0 || row.isProtected) return;
+    if (busy) return;
+    const blocker = referenceDeleteBlocker(row);
+    if (blocker) {
+      setFeedback("");
+      setError(blocker);
+      return;
+    }
     if (!window.confirm(
-      `Hapus PERMANEN pilihan ${row.label} dari kategori ini?\n\nTindakan tidak dapat dibatalkan. Data yang sudah menggunakan kode ini akan selalu dilindungi oleh server.`,
+      `Hapus PERMANEN pilihan ${row.label} dari kategori ini?\n\nTindakan tidak dapat dibatalkan. Server akan melindungi seluruh relasi stakeholder dan pilihan Master Data yang masih terhubung.`,
     )) return;
 
     setBusy(true); setError(""); setFeedback("");
@@ -185,7 +193,7 @@ export function ReferenceManagement() {
       const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
       await load();
       setError(code === "REFERENCE_IN_USE"
-        ? "Pilihan ini sudah digunakan dalam data operasional, sehingga tidak boleh dihapus. Gunakan Nonaktifkan."
+        ? "Pilihan ini masih memiliki relasi. Muat ulang dan periksa kolom Digunakan; pindahkan relasi atau gunakan Nonaktifkan."
         : code === "REFERENCE_DEFAULT_PROTECTED"
           ? "Pilihan baku CTIS dilindungi dan tidak dapat dihapus."
           : code);
@@ -343,7 +351,9 @@ export function ReferenceManagement() {
                       ? <SectorBadge sector={sectorById.get(row.sectorId)} />
                       : "—"}</td>
                   ) : null}
-                  <td data-label="Digunakan">{row.usageCount} data</td>
+                  <td data-label="Digunakan">{row.supervisorUsage ? (
+                    <>{row.supervisorUsage.stakeholderSupervisors} stakeholder<small className="admin-description">{row.supervisorUsage.supervisedLabels} Labeling CTIS</small></>
+                  ) : <>{row.usageCount} data</>}</td>
                   <td data-label="Status"><span className={row.isActive ? "admin-status admin-status-active" : "admin-status"}>{row.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions" data-label="Tindakan">
                     <CtisButton intent="edit" icon="pencil" disabled={busy}
@@ -355,15 +365,12 @@ export function ReferenceManagement() {
                     </CtisButton>
                     <CtisButton intent="danger" icon="trash" className="admin-delete-button"
                       aria-label={`Hapus pilihan ${row.label}`}
-                      disabled={busy || row.usageCount > 0 || row.isProtected}
+                      disabled={busy}
                       onClick={() => void remove(row)}
-                      title={row.isProtected
-                        ? "Pilihan baku sistem tidak dapat dihapus"
-                        : row.usageCount > 0
-                          ? "Pilihan sudah digunakan dalam data operasional. Nonaktifkan saja."
-                          : "Hapus pilihan secara permanen"}>
+                      title={referenceDeleteBlocker(row) ?? "Hapus pilihan secara permanen"}>
                       Hapus
                     </CtisButton>
+                    {referenceDeleteBlocker(row) ? <small className="admin-description">{row.isProtected ? "Hapus terkunci: pilihan baku." : "Hapus terkunci: masih memiliki relasi."}</small> : null}
                   </td>
                 </tr>
               ))}
@@ -372,7 +379,7 @@ export function ReferenceManagement() {
           </table>
         </CtisTableView>
       )}
-      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang belum digunakan. Pilihan baku dilindungi; untuk pilihan yang digunakan, gunakan Nonaktifkan.</p>
+      <p className="admin-hint">Hapus permanen hanya untuk pilihan yang tidak memiliki relasi dan tidak dilindungi. Klik Hapus untuk melihat alasan bila terhalang; Nonaktifkan mempertahankan data lama.</p>
     </section>
   );
 }

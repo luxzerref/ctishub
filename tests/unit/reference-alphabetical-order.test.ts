@@ -62,6 +62,9 @@ describe("automatic A-Z reference choice ordering", () => {
             supervisorOptionId: true,
             supervisorOption: { select: { label: true } },
           } : {}),
+          ...(code === "sector_supervisor" ? {
+            _count: { select: { stakeholderSupervisors: true, supervisedLabels: true } },
+          } : {}),
         },
         orderBy: alphabeticalOrder,
         take: 500,

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
 
 const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   sector: { findUnique: vi.fn(), delete: vi.fn() },
   stakeholder: { count: vi.fn() },
+  referenceOption: { count: vi.fn() },
   auditLog: { create: vi.fn() },
 }));
 
@@ -29,6 +31,7 @@ describe("audited deletion of unassigned sectors", () => {
     db.$queryRaw.mockResolvedValue([{ id: "sector-001" }]);
     db.sector.findUnique.mockResolvedValue({ code: "QA_TEST_001", name: "Sector QA" });
     db.stakeholder.count.mockResolvedValue(0);
+    db.referenceOption.count.mockResolvedValue(0);
     db.sector.delete.mockResolvedValue({ id: "sector-001" });
     db.auditLog.create.mockResolvedValue({ id: "log-001" });
   });
@@ -55,6 +58,7 @@ describe("audited deletion of unassigned sectors", () => {
     expect(await response.json()).toEqual({ data: { id: "sector-001" } });
     expect(db.$queryRaw).toHaveBeenCalledTimes(1);
     expect(db.stakeholder.count).toHaveBeenCalledWith({ where: { sectorId: "sector-001" } });
+    expect(db.referenceOption.count).toHaveBeenCalledWith({ where: { sectorId: "sector-001" } });
     expect(db.sector.delete).toHaveBeenCalledWith({ where: { id: "sector-001" } });
     expect(db.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -76,6 +80,25 @@ describe("audited deletion of unassigned sectors", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "SECTOR_IN_USE" } });
     expect(db.sector.delete).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("returns a clear conflict when only subsectors reference the sector", async () => {
+    db.referenceOption.count.mockResolvedValue(2);
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    const response = await deleteSectorRoute(request, params);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "SECTOR_SUBSECTOR_IN_USE" } });
+    expect(db.sector.delete).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("maps an FK constraint refusal to a conflict rather than a generic 500", async () => {
+    db.sector.delete.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("linked", { code: "P2003", clientVersion: "test" }));
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    const response = await deleteSectorRoute(request, params);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "SECTOR_IN_USE" } });
     expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 
