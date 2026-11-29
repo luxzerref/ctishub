@@ -23,6 +23,8 @@ type ReferenceRow = {
   usageCount: number;
   isProtected: boolean;
   sectorId: string | null;
+  supervisorOptionId?: string | null;
+  supervisorOption?: { label: string } | null;
 };
 
 // Reuse the same sector color palette used in the Sector master table.
@@ -42,6 +44,9 @@ export function ReferenceManagement() {
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [subsectorSectorId, setSubsectorSectorId] = useState("");
+  const [supervisorId, setSupervisorId] = useState("");
+  const [supervisorChoices, setSupervisorChoices] = useState<ReferenceRow[]>([]);
+  const [supervisorsLoaded, setSupervisorsLoaded] = useState(false);
   const [sectors, setSectors] = useState<Array<{ id: string; code: string; name: string }>>([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -82,6 +87,15 @@ export function ReferenceManagement() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
+    if (category !== "ctis_label") return;
+    let cancelled = false;
+    setSupervisorsLoaded(false);
+    void apiRequest<ReferenceRow[]>("/api/v1/admin/reference-options?category=sector_supervisor")
+      .then(data => { if (!cancelled) { setSupervisorChoices(data); setSupervisorsLoaded(true); } })
+      .catch(() => { if (!cancelled) setError("Daftar Pembina Sektor gagal dimuat."); });
+    return () => { cancelled = true; };
+  }, [category]);
+  useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/v1/stakeholders/sectors", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -98,6 +112,7 @@ export function ReferenceManagement() {
     setLabel("");
     setDescription("");
     setSubsectorSectorId("");
+    setSupervisorId("");
   }
 
   function startEditing(row: ReferenceRow) {
@@ -106,12 +121,13 @@ export function ReferenceManagement() {
     setLabel(row.label);
     setDescription(row.description ?? "");
     setSubsectorSectorId(row.sectorId ?? "");
+    setSupervisorId(row.supervisorOptionId ?? "");
     setFeedback("");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (category === "ctis_label" && !supervisorsLoaded)) return;
     setBusy(true);
     setError("");
     setFeedback("");
@@ -119,6 +135,7 @@ export function ReferenceManagement() {
       const common = {
         label, description: description || null,
         ...(category === "industry_subsector" ? { sector_id: subsectorSectorId } : {}),
+        ...(category === "ctis_label" ? { supervisor_id: supervisorId || null } : {}),
       };
       if (editing) {
         await apiRequest("/api/v1/admin/reference-options/" + encodeURIComponent(editing), "PATCH", {
@@ -203,7 +220,7 @@ export function ReferenceManagement() {
       <div className="panel-head">
         <div>
           <h2 id="master-reference-title">Master Data — Pilihan Formulir</h2>
-          <p>Kelola jenis organisasi, kepemilikan, subsektor, kegiatan, serta referensi VM.</p>
+          <p>Kelola jenis organisasi, kepemilikan, subsektor, Pembina Sektor, Labeling CTIS, kegiatan, serta referensi VM.</p>
         </div>
         <CtisButton intent={creating ? "neutral" : "save"}
           icon={creating ? "arrow-left" : "plus"}
@@ -256,6 +273,17 @@ export function ReferenceManagement() {
               </select>
             </label>
           ) : null}
+          {category === "ctis_label" ? (
+            <label className="field">
+              Pembina Sektor (opsional)
+              <select disabled={!supervisorsLoaded} value={supervisorId} onChange={event => setSupervisorId(event.target.value)}>
+                <option value="">Tanpa Pembina Sektor</option>
+                {supervisorChoices.filter(row => row.isActive || row.id === supervisorId).map(row =>
+                  <option key={row.id} value={row.id}>{row.label}{row.isActive ? "" : " (nonaktif)"}</option>)}
+              </select>
+              <small>Label tetap dapat dipilih jika profil tidak memiliki Pembina. Relasi existing yang tidak kompatibel akan dilindungi.</small>
+            </label>
+          ) : null}
           <label className="field">
             Deskripsi
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)}
@@ -263,7 +291,7 @@ export function ReferenceManagement() {
           </label>
           <div className="form-actions">
             <CtisButton intent="neutral" icon="arrow-left" onClick={reset}>Batal</CtisButton>
-            <CtisButton intent="save" icon="check-circle" busy={busy} type="submit">
+            <CtisButton intent="save" icon="check-circle" busy={busy} disabled={category === "ctis_label" && !supervisorsLoaded} type="submit">
               {busy ? "Menyimpan..." : "Simpan pilihan"}
             </CtisButton>
           </div>
@@ -307,6 +335,7 @@ export function ReferenceManagement() {
                   <td data-label="Nama">
                     <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
+                    {category === "ctis_label" ? <small className="admin-description">Pembina: {row.supervisorOption?.label ?? "Tanpa Pembina"}</small> : null}
                     <details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{row.code}</code></details>
                   </td>
                   {category === "industry_subsector" ? (

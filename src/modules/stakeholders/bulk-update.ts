@@ -5,8 +5,8 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { parseStakeholderMutation, updateStakeholder, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
-import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelAllowedForSupervisor, ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
+import { loadClassificationCatalog } from "@/modules/stakeholders/managed-classification-db";
+import { classificationPairError, resolveClassificationAlias } from "@/modules/stakeholders/managed-classification";
 import { stakeholderDateInput, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
 import {
@@ -157,6 +157,7 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
     },
   });
   if (!records.length) throw new BulkUpdateError(400, "EMPTY_EXPORT_PAGE");
+  const catalog = await loadClassificationCatalog();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "JUSTCTIS HUB";
   const sheet = workbook.addWorksheet("Update Stakeholder");
@@ -169,20 +170,31 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
     column.width = index === 0 ? 31 : index === 4 || index === 14 ? 30 : 19;
     column.numFmt = "@";
   });
+  // Range-based lists avoid Excel's 255-character inline validation limit.
+  // Preserve legacy aliases in exported cells; the preview also accepts names.
+  const choices = workbook.addWorksheet("Pilihan Master Data");
+  choices.addRow(["Pembina Sektor", "Labeling CTIS"]);
+  const supervisors = catalog.supervisors.filter(row => row.isActive !== false);
+  const labels = catalog.labels.filter(row => row.isActive !== false);
+  for (let i = 0; i < Math.max(supervisors.length, labels.length); i++) {
+    choices.addRow([supervisors[i]?.code ?? "", labels[i]?.code ?? ""]);
+  }
+  if (supervisors.length) workbook.definedNames.add("'Pilihan Master Data'!$A$2:$A$" + (supervisors.length + 1), "PembinaPilihan");
+  if (labels.length) workbook.definedNames.add("'Pilihan Master Data'!$B$2:$B$" + (labels.length + 1), "LabelCtisPilihan");
   for (const record of records) {
     const values = exportValues(record);
     const row = sheet.addRow([record.id, record.version,
       ...bulkUpdateHeaders.slice(3).map(key => values[key as Editable])]);
     row.getCell(exportHeaders.indexOf("version") + 1).numFmt = "0";
-    row.getCell(exportHeaders.indexOf("pembina_sektor") + 1).dataValidation = {
+    if (supervisors.length) row.getCell(exportHeaders.indexOf("pembina_sektor") + 1).dataValidation = {
       type: "list", allowBlank: true,
-      formulae: [`"${sectorSupervisorOptions.map(option => option.code).join(",")}"`],
+      formulae: ["PembinaPilihan"],
     };
     // Excel lists all codes; the server validates the parent-label match at
     // preview time, including files edited by programs that ignore dropdowns.
-    row.getCell(exportHeaders.indexOf("labeling_ctis") + 1).dataValidation = {
+    if (labels.length) row.getCell(exportHeaders.indexOf("labeling_ctis") + 1).dataValidation = {
       type: "list", allowBlank: true,
-      formulae: [`"${ctisLabelOptions.map(option => option.code).join(",")}"`],
+      formulae: ["LabelCtisPilihan"],
     };
   }
   const instruction = workbook.addWorksheet("Petunjuk");
@@ -190,23 +202,23 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow(["1. Edit sel pada sheet 'Update Stakeholder'. Jangan ubah stakeholder_id dan version. Kolom code pada template lama bersifat kompatibilitas."]);
   instruction.addRow(["2. Kolom yang dibiarkan kosong TIDAK menghapus nilai lama."]);
   instruction.addRow(["3. Gunakan __CLEAR__ pada kolom opsional untuk menghapus isian."]);
-  instruction.addRow(["4. Pembina Sektor: D34, D41, D42, D43, D44, atau INT (Internal Uker BSSN)."]);
+  instruction.addRow(["4. Gunakan pilihan Pembina Sektor dan Labeling CTIS dari Master Data pada sheet Petunjuk."]);
   instruction.addRow(["5. Tahun gunakan YYYY atau tanggal lengkap YYYY-MM-DD."]);
   instruction.addRow(["6. Unggah → Pratinjau → Konfirmasi update; cek konflik versi."]);
   instruction.addRow(["7. Jika data sudah berubah sejak diekspor, unduh file baru."]);
-  instruction.addRow(["8. Labeling CTIS turunan Pembina Sektor. Pilih kode label di kolom labeling_ctis."]);
+  instruction.addRow(["8. Labeling CTIS mengikuti relasi Master Data. Isikan nama unik atau referensi dari dropdown."]);
   instruction.addRow(["9. Pembina Sektor boleh kosong meski Labeling CTIS diisi (label apa pun)."]);
-  instruction.addRow(["10. Jika Pembina Sektor diisi, label harus sesuai D34/D41/D42/D43/D44/INT."]);
+  instruction.addRow(["10. Jika Pembina Sektor diisi, label harus sesuai pemetaan terbaru di Master Data."]);
   instruction.addRow([]);
   instruction.addRow(["PEMBINA", "NAMA PEMBINA"]);
-  for (const choice of sectorSupervisorOptions) {
-    instruction.addRow([choice.code, choice.name]);
+  for (const choice of supervisors) {
+    instruction.addRow([choice.code, choice.label]);
   }
   instruction.addRow([]);
   instruction.addRow(["KODE LABEL", "LABELING CTIS", "PEMBINA"]);
-  for (const label of ctisLabelOptions) {
-    instruction.addRow([label.code, label.name,
-      label.supervisor ? label.supervisor + " (atau kosong)" : "Pembina harus kosong"]);
+  for (const label of labels) {
+    instruction.addRow([label.code, label.label,
+      label.supervisorOption?.code ? label.supervisorOption.code + " (atau kosong)" : "Pembina harus kosong"]);
   }
   instruction.getColumn(1).width = 72;
   instruction.getColumn(2).width = 100;
@@ -223,6 +235,7 @@ export async function prepareStakeholderBulkUpdate(
   bytes: Buffer, filename: string,
 ): Promise<PreparedBulkUpdate> {
   const rows = await readUpdateSheet(bytes, filename);
+  const catalog = await loadClassificationCatalog();
   const digest = createHash("sha256").update(bytes).digest("hex");
   const ids = rows.map(row => row.values.stakeholder_id);
   const records = await prisma.stakeholder.findMany({
@@ -281,7 +294,14 @@ export async function prepareStakeholderBulkUpdate(
           errors.push("CANNOT_CLEAR_" + field);
           continue;
         }
-        const next = proposed === BULK_UPDATE_CLEAR ? "" : proposed;
+        let next = proposed === BULK_UPDATE_CLEAR ? "" : proposed;
+        if (next === original[field]) continue;
+        if (next && (field === "pembina_sektor" || field === "labeling_ctis")) {
+          const choices = field === "pembina_sektor" ? catalog.supervisors : catalog.labels;
+          const resolved = resolveClassificationAlias(next, choices);
+          if (resolved === null) { errors.push("LABEL_SUPERVISOR_MISMATCH"); continue; }
+          next = resolved;
+        }
         if (next === original[field]) continue;
         changes.push({ field, from: original[field], to: next });
         if (field === "sector_code") {
@@ -304,7 +324,7 @@ export async function prepareStakeholderBulkUpdate(
         ? original.pembina_sektor : mutation.pembina_sektor;
       const effectiveLabel = mutation.labeling_ctis === undefined
         ? original.labeling_ctis : mutation.labeling_ctis;
-      if (!ctisLabelAllowedForSupervisor(effectiveLabel, effectiveSupervisor)) {
+      if (classificationPairError(catalog, effectiveSupervisor, effectiveLabel, original.pembina_sektor, original.labeling_ctis)) {
         errors.push("LABEL_SUPERVISOR_MISMATCH");
       }
     }

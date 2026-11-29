@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 
 import type { ReferenceCategory } from "@/modules/reference/catalog";
 
-export type ReferenceChoice = { code: string; label: string };
+export type ReferenceChoice = { code: string; label: string; id?: string; isActive?: boolean; supervisorOption?: { code: string } | null };
 
-export function useReferenceOptions(category: ReferenceCategory, sectorId?: string) {
+export function useReferenceOptions(category: ReferenceCategory, sectorId?: string, includeInactive = false) {
   const [options, setOptions] = useState<ReferenceChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -16,6 +16,7 @@ export function useReferenceOptions(category: ReferenceCategory, sectorId?: stri
     setLoading(true);
     setError(false);
     const qs = new URLSearchParams({ category });
+    if (includeInactive) qs.set("include_inactive", "true");
     if (category === "industry_subsector" && sectorId) qs.set("sector_id", sectorId);
     if (category === "industry_subsector" && !sectorId) {
       setOptions([]); setLoading(false); return;
@@ -33,7 +34,7 @@ export function useReferenceOptions(category: ReferenceCategory, sectorId?: stri
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [category, sectorId]);
+  }, [category, sectorId, includeInactive]);
 
   return { options, loading, error };
 }

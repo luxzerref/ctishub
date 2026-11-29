@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     if (sectorId !== null && !/^[A-Za-z0-9_-]{1,64}$/.test(sectorId)) {
       return Response.json({ error: { code: "INVALID_SECTOR" } }, { status: 400 });
     }
-    const data = await listActiveReferenceOptions(category, sectorId);
+    const data = await listActiveReferenceOptions(category, sectorId, url.searchParams.get("include_inactive") === "true");
     return Response.json({ data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Reference options list failed.", {

@@ -10,8 +10,10 @@ import {
 } from "@/modules/auth/integration-context";
 import { stakeholderStatuses, type StakeholderStatus } from "@/modules/stakeholders/contract";
 import { isStakeholderYear, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
-import { isSectorSupervisorCode, type SectorSupervisorCode } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelAllowedForSupervisor, isCtisLabelCode, type CtisLabelCode } from "@/modules/stakeholders/ctis-labeling";
+import { isSectorSupervisorCode } from "@/modules/stakeholders/sector-supervisors";
+import { isCtisLabelCode } from "@/modules/stakeholders/ctis-labeling";
+import { classificationPairError, managedAlias } from "@/modules/stakeholders/managed-classification";
+import { loadClassificationCatalog } from "@/modules/stakeholders/managed-classification-db";
 
 export const stakeholderMutationStatuses = stakeholderStatuses;
 
@@ -23,8 +25,8 @@ export type StakeholderMutationInput = {
   sectorId?: string | null;
   ownershipTypeCode?: string | null;
   industrySubsectorCode?: string | null;
-  sectorSupervisorCode?: SectorSupervisorCode | null;
-  ctisLabelCode?: CtisLabelCode | null;
+  sectorSupervisorCode?: string | null;
+  ctisLabelCode?: string | null;
   parentStakeholderId?: string | null;
   primaryContact?: string | null;
   email?: string | null;
@@ -168,22 +170,18 @@ export function parseStakeholderMutation(value: unknown, partial = false): Stake
   if ("ownership_type" in value) input.ownershipTypeCode = readText(value.ownership_type, "ownership_type", 64, true);
   if ("industry_subsector" in value) input.industrySubsectorCode = readText(value.industry_subsector, "industry_subsector", 64, true);
   if ("pembina_sektor" in value) {
-    const code = readText(value.pembina_sektor, "pembina_sektor", 3, true);
-    if (code && !isSectorSupervisorCode(code)) {
+    const code = readText(value.pembina_sektor, "pembina_sektor", 64, true);
+    if (code && !isSectorSupervisorCode(code) && !managedAlias(code)) {
       throw new StakeholderMutationError(400, "INVALID_FIELD", "pembina_sektor");
     }
-    input.sectorSupervisorCode = code as SectorSupervisorCode | null;
+    input.sectorSupervisorCode = code;
   }
   if ("labeling_ctis" in value) {
-    const code = readText(value.labeling_ctis, "labeling_ctis", 32, true);
-    if (code && !isCtisLabelCode(code)) {
+    const code = readText(value.labeling_ctis, "labeling_ctis", 64, true);
+    if (code && !isCtisLabelCode(code) && !managedAlias(code)) {
       throw new StakeholderMutationError(400, "INVALID_FIELD", "labeling_ctis");
     }
-    input.ctisLabelCode = code as CtisLabelCode | null;
-  }
-  if ("pembina_sektor" in value && "labeling_ctis" in value &&
-      !ctisLabelAllowedForSupervisor(input.ctisLabelCode, input.sectorSupervisorCode)) {
-    throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
+    input.ctisLabelCode = code;
   }
   if ("parent_stakeholder_id" in value) input.parentStakeholderId = readText(value.parent_stakeholder_id, "parent_stakeholder_id", 64, true);
   if ("primary_contact" in value) input.primaryContact = readText(value.primary_contact, "primary_contact", 160, true);
@@ -306,6 +304,28 @@ async function validateParent(
   // The DB guard additionally rejects cycles if concurrent writers race.
 }
 
+export async function assertManagedClassification(
+  tx: Prisma.TransactionClient,
+  supervisor?: string | null,
+  label?: string | null,
+  oldSupervisor?: string | null,
+  oldLabel?: string | null,
+) {
+  if (!supervisor && !label) return;
+  // Lock selected options before reading their state; the database enforces
+  // the parent/child association in the same write transaction.
+  for (const [category, code, previous] of [
+    ["sector_supervisor", supervisor, oldSupervisor],
+    ["ctis_label", label, oldLabel],
+  ] as const) {
+    if (code && !await referenceCodeIsSelectable(tx, category, code, previous)) {
+      throw new StakeholderMutationError(400, "INVALID_FIELD", category === "ctis_label" ? "labeling_ctis" : "pembina_sektor");
+    }
+  }
+  const invalid = classificationPairError(await loadClassificationCatalog(tx), supervisor, label, oldSupervisor, oldLabel);
+  if (invalid) throw new StakeholderMutationError(400, invalid === "pair" ? "INVALID_CTIS_LABEL_PARENT" : "INVALID_FIELD", invalid === "pair" ? "labeling_ctis" : invalid);
+}
+
 function requireProfileClassification(sectorId?: string | null, stakeholderType?: string | null) {
   if (!sectorId || !stakeholderType || stakeholderType === "organization") {
     throw new StakeholderMutationError(400, "REQUIRED_CLASSIFICATION");
@@ -388,9 +408,6 @@ export async function createStakeholder(
     throw new StakeholderMutationError(400, "REQUIRED_FIELD");
   }
   requireProfileClassification(input.sectorId, input.stakeholderType);
-  if (!ctisLabelAllowedForSupervisor(input.ctisLabelCode, input.sectorSupervisorCode)) {
-    throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
-  }
   validateDateOrder(
     input.submittedAt ?? null, input.implementedAt ?? null,
     precisionForInput(input.submittedAt, input.submittedAtYearOnly),
@@ -400,6 +417,7 @@ export async function createStakeholder(
     return await withPrismaTransaction(transaction, async (transaction) => {
       if (integration) await assertIntegrationActor(transaction, actorId, integration);
       await assertUniqueStakeholder(transaction, input);
+      await assertManagedClassification(transaction, input.sectorSupervisorCode, input.ctisLabelCode);
       const ownershipOptionId = await resolveOption(transaction, "ownership_type", input.ownershipTypeCode, input.sectorId ?? null);
       const subsectorOptionId = await resolveOption(transaction, "industry_subsector", input.industrySubsectorCode, input.sectorId ?? null);
       await validateParent(transaction, input.parentStakeholderId);
@@ -483,9 +501,8 @@ export async function updateStakeholder(
         ? existing.sectorSupervisorCode : input.sectorSupervisorCode;
       const nextCtisLabel = input.ctisLabelCode === undefined
         ? existing.ctisLabelCode : input.ctisLabelCode;
-      if (!ctisLabelAllowedForSupervisor(nextCtisLabel, nextSupervisor)) {
-        throw new StakeholderMutationError(400, "INVALID_CTIS_LABEL_PARENT", "labeling_ctis");
-      }
+      await assertManagedClassification(transaction, nextSupervisor, nextCtisLabel,
+        existing.sectorSupervisorCode, existing.ctisLabelCode);
       const expectedVersion = options?.expectedVersion ?? integration?.expectedVersion;
       if (expectedVersion !== undefined && existing.version !== expectedVersion) {
         throw new StakeholderMutationError(409, "VERSION_CONFLICT");

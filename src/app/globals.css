@@ -1405,11 +1405,10 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 }
 .admin-console .admin-table-sector{min-width:920px;}
 .admin-console .admin-table-sector th:nth-child(1){width:6%;}
-.admin-console .admin-table-sector th:nth-child(2){width:16%;}
-.admin-console .admin-table-sector th:nth-child(3){width:25%;}
+.admin-console .admin-table-sector th:nth-child(2){width:35%;}
+.admin-console .admin-table-sector th:nth-child(3){width:14%;}
 .admin-console .admin-table-sector th:nth-child(4){width:13%;}
-.admin-console .admin-table-sector th:nth-child(5){width:12%;}
-.admin-console .admin-table-sector th:nth-child(6){width:28%;}
+.admin-console .admin-table-sector th:nth-child(5){width:32%;}
 .admin-console .admin-table .admin-actions .admin-delete-button{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
   min-height:30px;padding:5px 9px;margin:2px 0;

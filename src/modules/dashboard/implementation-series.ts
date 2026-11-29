@@ -35,12 +35,12 @@ function toStatusCounts(bucket: Bucket | undefined): DashboardStatusCount[] {
  * Full distribution includes known labels with zero values and an unassigned
  * bucket. Zero values are controlled by dashboard presentation, never faked.
  */
-export function groupDashboardCtisLabels(rows: readonly RawLabelStatus[]): DashboardCtisLabelCount[] {
+export function groupDashboardCtisLabels(rows: readonly RawLabelStatus[], catalog: readonly { code: string; name: string }[] = ctisLabelOptions): DashboardCtisLabelCount[] {
   const grouped = new Map<string | null, Bucket>();
   for (const row of rows) addBucket(grouped, row.ctisLabelCode, row.status, row.count);
-  const knownCodes = new Set<string>(ctisLabelOptions.map(item => item.code));
+  const knownCodes = new Set<string>(catalog.map(item => item.code));
   const codes: Array<{ code: string | null; name: string }> = [
-    ...ctisLabelOptions.map(item => ({ code: item.code as string | null, name: item.name })),
+    ...catalog.map(item => ({ code: item.code as string | null, name: item.name })),
     ...[...grouped.keys()]
       .filter((code): code is string => code !== null && !knownCodes.has(code))
       .sort().map(code => ({ code, name: code })),

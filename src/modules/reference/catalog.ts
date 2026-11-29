@@ -3,6 +3,8 @@ export const referenceCategories = [
   { code: "organization_type", label: "Jenis Organisasi", permission: "stakeholders:read" },
   { code: "ownership_type", label: "Kepemilikan", permission: "stakeholders:read" },
   { code: "industry_subsector", label: "Subsektor Kegiatan", permission: "stakeholders:read" },
+  { code: "sector_supervisor", label: "Pembina Sektor", permission: "stakeholders:read" },
+  { code: "ctis_label", label: "Labeling CTIS", permission: "stakeholders:read" },
   { code: "activity_type", label: "Jenis Kegiatan", permission: "activities:read" },
   { code: "vm_environment", label: "Lingkungan VM", permission: "vm-assets:read" },
   { code: "vm_operating_system", label: "Sistem Operasi VM", permission: "vm-assets:read" },

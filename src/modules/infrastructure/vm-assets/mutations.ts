@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { newInternalIdentity } from "@/lib/internal-identity";
+import { vmImportConflictWhere, vmImportIdentity } from "@/modules/infrastructure/vm-assets/import-identity";
 
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
 import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
@@ -41,16 +42,21 @@ export async function createVmAsset(
   actorId: string,
   integration?: IntegrationMutationContext,
   transaction?: Prisma.TransactionClient,
+  importedIdentity?: string,
 ): Promise<string> {
   const { name } = input;
   if (!name) throw new Error("Required VM asset fields are missing.");
-  const generatedId = input.assetCode === undefined ? newInternalIdentity() : undefined;
+  if (importedIdentity && (input.assetCode !== undefined || importedIdentity !== vmImportIdentity(input))) throw new Error("INVALID_IMPORT_IDENTITY");
+  const generatedId = input.assetCode === undefined ? importedIdentity ?? newInternalIdentity() : undefined;
   const assetCode = input.assetCode ?? generatedId!;
 
   return withPrismaTransaction(transaction, async (transaction) => {
     await assertVmPermission(transaction, actorId, "vm-assets:create");
     if (integration) await assertIntegrationActor(transaction, actorId, integration);
     await assertVmReferenceFields(transaction, input);
+    if (importedIdentity && await transaction.vmAsset.findFirst({ where: vmImportConflictWhere(input), select: { id: true } })) {
+      throw new Error("VM_IMPORT_DUPLICATE");
+    }
     const vmAsset = await transaction.vmAsset.create({
       data: {
         ...(generatedId ? { id: generatedId } : {}),

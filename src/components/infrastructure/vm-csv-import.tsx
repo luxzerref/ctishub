@@ -68,7 +68,7 @@ export function VmCsvImport({ onImported }: { onImported: () => void }) {
       {open ? (
         <div className="documents-upload-form">
           <strong>Impor inventaris VM (maksimal 50 baris)</strong>
-          <p>Wajib hanya <code>asset_code</code> dan <code>name</code>.
+          <p>Wajib hanya <code>name</code>. Hostname disarankan; kode inventaris lama opsional.
             Status kosong otomatis Running; informasi lain opsional.
             Data password dan credential tidak boleh dimasukkan melalui CSV.</p>
           <a className="action-button secondary" download="template-inventaris-vm.csv"
@@ -83,7 +83,7 @@ export function VmCsvImport({ onImported }: { onImported: () => void }) {
             <>
               <p role="status">{rows.length} baris siap diimpor. Semua baris akan dibatalkan jika satu baris bermasalah.</p>
               <ul>{rows.slice(0, 3).map((row, index) => (
-                <li key={index}>{String(row.asset_code)} — {String(row.name)}</li>
+                <li key={index}>{String(row.name)}{row.hostname ? " — " + String(row.hostname) : ""}</li>
               ))}</ul>
               <button className="action-button" type="button" disabled={busy}
                 onClick={() => void importRows()}>

@@ -3,8 +3,6 @@
 import { useRef, useState } from "react";
 
 import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
-import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 import { BULK_UPDATE_CLEAR, BULK_UPDATE_MAX_BYTES, BULK_UPDATE_MAX_ROWS, type BulkUpdatePreview } from "@/modules/stakeholders/bulk-update-contract";
 
 type BulkUpdateResult = BulkUpdatePreview & { updated?: number; dry_run: boolean };
@@ -26,7 +24,7 @@ const updateErrorLabels: Record<string, string> = {
   IMPORT_CONFLICT: "Data berubah atau ada konflik relasi. Unduh ulang XLSX dan pratinjau.",
   PREVIEW_REQUIRED: "File berubah sejak pratinjau. Jalankan pratinjau ulang.",
   TOO_MANY_ROWS_OR_COLUMNS: "Maksimal 250 stakeholder per file XLSX.",
-  EXTRA_XLSX_COLUMNS: "Ada kolom tambahan di luar format XLSX sistem (hanya A–U, 21 kolom). Hapus kolom tambahan seperti V, lalu pratinjau ulang.",
+  EXTRA_XLSX_COLUMNS: "Ada kolom tambahan di luar format XLSX sistem (template terbaru A–T, template lama A–U). Hapus kolom tambahan, lalu pratinjau ulang.",
   FORMULA_OR_OBJECT_NOT_ALLOWED: "Sel berisi formula, tautan atau format khusus yang tidak diizinkan.",
   INVALID_HEADERS: "Gunakan format XLSX yang diunduh dari sistem; jangan ubah kolom identitas.",
   INVALID_XLSX: "File Excel tidak dapat dibaca.",
@@ -112,15 +110,12 @@ export function StakeholderBulkUpdateForm({ onUpdated }: { onUpdated: () => void
       <p className="stakeholder-readonly-note">
         Jangan ubah <code>stakeholder_id</code> atau <code>version</code>.
         Kosong berarti <strong>pertahankan data lama</strong>; tulis <code>{BULK_UPDATE_CLEAR}</code>
-        untuk mengosongkan kolom opsional. Gunakan hanya kolom A–U (21 kolom);
-        hapus kolom bantu setelah U sebelum unggah. File ekspor tidak mencakup NDA, IP whitelist, atau logo.
+        untuk mengosongkan kolom opsional. Gunakan hanya kolom yang tersedia pada template yang diunduh;
+        hapus kolom bantu sebelum unggah. File ekspor tidak mencakup NDA, IP whitelist, atau logo.
       </p>
       <p className="stakeholder-readonly-note">
-        Pilihan Pembina Sektor: {sectorSupervisorOptions.map(item => item.code).join(", ")}.
-        Nama lengkap tersedia pada sheet Petunjuk.
-        Labeling CTIS: {ctisLabelOptions.map(item => item.name).join(", ")}.
-        Pembina Sektor boleh kosong dengan label apa pun. Jika Pembina dipilih, label harus sesuai;
-        khusus Internasional dan Lainnya, biarkan Pembina kosong.
+        Pilihan terbaru Pembina Sektor dan Labeling CTIS tersedia pada sheet Petunjuk.
+        Pembina boleh kosong dengan label apa pun. Jika Pembina dipilih, label harus sesuai relasi Master Data.
       </p>
       <label className="field">
         Pilih XLSX yang sudah diedit (maks. 2 MB)

@@ -1,10 +1,12 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 import { newInternalIdentity } from "@/lib/internal-identity";
+import { loadClassificationCatalog } from "@/modules/stakeholders/managed-classification-db";
+import { classificationPairError, resolveClassificationAlias } from "@/modules/stakeholders/managed-classification";
 
 import { prisma } from "@/lib/prisma";
 import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
-import { parseStakeholderMutation, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
+import { assertManagedClassification, parseStakeholderMutation, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
 
 const maximumRows = 500;
 const maximumFileBytes = 2 * 1024 * 1024;
@@ -163,6 +165,7 @@ function toMutationInput(
 }
 
 async function createPreview(rows: Array<{ row: number; values: Record<string, string> }>): Promise<ImportPreview> {
+  const catalog = await loadClassificationCatalog();
   const sectors = await prisma.sector.findMany({
     where: { isActive: true },
     select: { id: true, code: true },
@@ -222,7 +225,12 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
       errors.push("INVALID_PARENT");
     }
     try {
-      const input = toMutationInput(values, sectorId ?? null, parentId);
+      const supervisor = resolveClassificationAlias(values.pembina_sektor || "", catalog.supervisors);
+      const label = resolveClassificationAlias(values.labeling_ctis || "", catalog.labels);
+      if (supervisor === null || label === null || classificationPairError(catalog, supervisor, label)) {
+        errors.push("INVALID_CTIS_LABEL_PARENT");
+      }
+      const input = toMutationInput({ ...values, pembina_sektor: supervisor ?? "", labeling_ctis: label ?? "" }, sectorId ?? null, parentId);
       if (!input.name) throw new Error("REQUIRED_FIELD");
       if (input.code && incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
       if (incomingNames.has(input.name.toLowerCase())) errors.push("DUPLICATE_FILE_NAME");
@@ -341,6 +349,7 @@ export async function importStakeholders(
     }
     for (const row of preview.validRows) {
       const input = row.input;
+      await assertManagedClassification(transaction, input.sectorSupervisorCode, input.ctisLabelCode);
       if (!input.status || !input.sectorId || !input.stakeholderType) {
         throw new StakeholderImportError(422, "INVALID_ROW");
       }

@@ -172,7 +172,7 @@ export async function getDashboardSummary(
   const [
     total, sectorGroups, statusGroups, sectorStatusGroups,
     labelStatusGroups, implementationDateStatusGroups, yearClassificationGroups,
-    stakeholderAggregate, sectors, definitions,
+    stakeholderAggregate, sectors, definitions, ctisLabelCatalog,
   ] = await client.$transaction([
     client.stakeholder.count({ where }),
     client.stakeholder.groupBy({
@@ -255,6 +255,7 @@ export async function getDashboardSummary(
         },
       },
     }),
+    client.referenceOption.findMany({ where: { category: "ctis_label" }, select: { code: true, label: true }, orderBy: { label: "asc" } }),
   ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
@@ -296,6 +297,7 @@ export async function getDashboardSummary(
     labelStatusGroups.map(({ ctisLabelCode, status, _count }) => ({
       ctisLabelCode, status, count: readAggregateCount(_count),
     })),
+    ctisLabelCatalog.map(option => ({ code: option.code, name: option.label })),
   );
   const byImplementationYear = groupDashboardImplementationYears(
     implementationDateStatusGroups.map(({ implementedAt, status, _count }) => ({

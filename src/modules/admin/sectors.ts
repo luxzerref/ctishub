@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { newInternalIdentity } from "@/lib/internal-identity";
 
 import { prisma } from "@/lib/prisma";
 import { booleanField, identifier, optionalText, reject, requiredText } from "@/modules/admin/common";
@@ -9,8 +10,8 @@ export type SectorWrite = {
 };
 
 export function parseSectorCreate(data: Record<string, unknown>): SectorWrite {
-  const code = requiredText(data.code, 64).toUpperCase();
-  if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)) reject("INVALID_SECTOR_CODE");
+  const code = data.code === undefined ? undefined : requiredText(data.code, 64).toUpperCase();
+  if (code !== undefined && !/^[A-Z][A-Z0-9_]{2,63}$/.test(code)) reject("INVALID_SECTOR_CODE");
   const name = requiredText(data.name, 160);
   return {
     code,
@@ -49,20 +50,22 @@ export async function listSectorsAdmin() {
 
 export async function createSectorAdmin(input: SectorWrite, actorId: string) {
   return prisma.$transaction(async (tx) => {
+    const generatedId = input.code === undefined ? newInternalIdentity() : undefined;
+    const code = input.code ?? generatedId!;
     const conflict = await tx.sector.findFirst({
-      where: { OR: [{ code: input.code! }, { name: { equals: input.name!, mode: "insensitive" } }] },
+      where: { OR: [{ code }, { name: { equals: input.name!, mode: "insensitive" } }] },
       select: { id: true },
     });
     if (conflict) reject("SECTOR_ALREADY_EXISTS", 409);
     const sector = await tx.sector.create({
       data: {
-        code: input.code!, name: input.name!, description: input.description ?? null,
+        ...(generatedId ? { id: generatedId } : {}), code, name: input.name!, description: input.description ?? null,
         isActive: input.is_active ?? true,
       }, select: { id: true },
     });
     await tx.auditLog.create({
       data: { actorId, action: "administration.sector.created", entityType: "sector", entityId: sector.id,
-        details: { code: input.code, name: input.name } },
+        details: { code, name: input.name } },
     });
     return sector.id;
   });

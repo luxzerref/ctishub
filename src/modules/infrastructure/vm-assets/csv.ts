@@ -1,7 +1,7 @@
 /** Safe, small CSV import for VM inventory. Never include credentials. */
 export const MAX_VM_CSV_ROWS = 50;
 export const MAX_VM_CSV_BYTES = 128 * 1024;
-export const VM_CSV_TEMPLATE = "asset_code,name,status\n";
+export const VM_CSV_TEMPLATE = "name,hostname,ip_address,status\n";
 export const VM_CSV_HEADERS = [
   "asset_code", "name", "hostname", "ip_address", "operating_system",
   "hypervisor", "environment", "v_cpu", "ram_gb", "storage_gb",
@@ -50,10 +50,10 @@ export function parseVmCsv(csv: string): Array<Record<string, unknown>> {
   if (quoted) throw new VmCsvError("Tanda petik CSV belum ditutup.");
   if (field || cells.length) pushRow();
   const headers = lines.shift()?.map(v => v.trim().toLowerCase());
-  if (!headers || !headers.includes("asset_code") || !headers.includes("name") ||
+  if (!headers || !headers.includes("name") ||
       new Set(headers).size !== headers.length ||
       headers.some(header => !(VM_CSV_HEADERS as readonly string[]).includes(header))) {
-    throw new VmCsvError("Header CSV tidak valid. Gunakan template; wajib asset_code dan name.");
+    throw new VmCsvError("Header CSV tidak valid. Gunakan template; wajib name.");
   }
   if (!lines.length) throw new VmCsvError("CSV belum berisi data VM.");
   const seen = new Set<string>();
@@ -74,11 +74,12 @@ export function parseVmCsv(csv: string): Array<Record<string, unknown>> {
         record[header] = value;
       }
     });
-    if (typeof record.asset_code !== "string" || typeof record.name !== "string") {
-      throw new VmCsvError("asset_code dan name wajib pada baris " + (index + 2) + ".");
+    if (typeof record.name !== "string") {
+      throw new VmCsvError("name wajib pada baris " + (index + 2) + ".");
     }
-    const uniqueKey = record.asset_code.toLowerCase();
-    if (seen.has(uniqueKey)) throw new VmCsvError("Kode inventaris duplikat pada CSV.");
+    const uniqueKey = typeof record.asset_code === "string" ? "code:" + record.asset_code.toLowerCase()
+      : typeof record.hostname === "string" ? "hostname:" + record.hostname.toLowerCase() : "name:" + record.name.toLowerCase();
+    if (seen.has(uniqueKey)) throw new VmCsvError("Identitas VM duplikat pada CSV.");
     seen.add(uniqueKey);
     record.status ??= "running";
     return record;

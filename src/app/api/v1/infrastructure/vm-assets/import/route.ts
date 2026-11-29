@@ -7,6 +7,7 @@ import { servicePermissionError, infrastructureApiError, permissionError } from 
 import { VM_CSV_HEADERS, MAX_VM_CSV_ROWS, MAX_VM_CSV_BYTES } from "@/modules/infrastructure/vm-assets/csv";
 import { parseVmAssetMutation, VmAssetInputError } from "@/modules/infrastructure/vm-assets/contract";
 import { createVmAsset } from "@/modules/infrastructure/vm-assets/mutations";
+import { vmImportIdentity } from "@/modules/infrastructure/vm-assets/import-identity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ export async function POST(request: Request): Promise<Response> {
       const input = parseVmAssetMutation(row);
       // CSV uses the same default as the quick-create VM form.
       input.status ??= "running";
-      const key = input.assetCode!.toLowerCase();
+      const key = (input.assetCode ?? vmImportIdentity(input)).toLowerCase();
       if (seen.has(key)) throw new VmAssetInputError("INVALID_FIELD", "duplicate_asset_code");
       seen.add(key);
       return input;
@@ -80,10 +81,11 @@ export async function POST(request: Request): Promise<Response> {
     const ids = await prisma.$transaction(async transaction => {
       const created: string[] = [];
       for (const input of rows) {
-        created.push(await createVmAsset(input, authorization.actor.id, undefined, transaction));
+        created.push(input.assetCode ? await createVmAsset(input, authorization.actor.id, undefined, transaction)
+          : await createVmAsset(input, authorization.actor.id, undefined, transaction, vmImportIdentity(input)));
       }
       return created;
-    }, { maxWait: 5_000, timeout: 60_000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5_000, timeout: 60_000 });
     return Response.json({ data: { imported: ids.length } }, {
       status: 201, headers: { "Cache-Control": "private, no-store" },
     });
@@ -92,6 +94,9 @@ export async function POST(request: Request): Promise<Response> {
     if (denied) return denied;
     if (caught instanceof VmAssetInputError) {
       return error(400, caught.code, "Kolom CSV tidak valid: " + (caught.field ?? "periksa data") + ".");
+    }
+    if (caught instanceof Error && caught.message === "VM_IMPORT_DUPLICATE") {
+      return error(409, "IMPORT_CONFLICT", "Nama atau hostname VM sudah terdaftar. Tidak ada baris yang diimpor.");
     }
     if (caught instanceof SyntaxError) return error(400, "INVALID_JSON", "Format data CSV tidak valid.");
     if (caught instanceof Error && caught.message === "TOO_LARGE") {

@@ -21,6 +21,7 @@ export type ReferenceWrite = {
   sort_order?: number;
   is_active?: boolean;
   sector_id?: string | null;
+  supervisor_id?: string | null;
 };
 
 export function parseReferenceCategory(value: unknown): ReferenceCategory {
@@ -45,6 +46,8 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
   const code = data.code === undefined ? undefined : requiredText(data.code, 64).toUpperCase();
   if (code !== undefined && !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
   // Nine baseline ownership codes remain reserved; extensions start at OWN010.
+  if ("supervisor_id" in data && category !== "ctis_label") reject("INVALID_FIELD");
+  if ((category === "sector_supervisor" || category === "ctis_label") && code !== undefined) reject("INVALID_REFERENCE_CODE");
   if (category === "ownership_type" && code !== undefined && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(code)) {
     reject("INVALID_OWNERSHIP_CODE");
   }
@@ -53,6 +56,7 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
     description: optionalText(data.description, 1000),
     is_active: data.is_active === undefined ? true : booleanField(data.is_active),
     sort_order: data.sort_order === undefined ? 0 : sortOrder(data.sort_order),
+    ...(category === "ctis_label" ? { supervisor_id: data.supervisor_id == null || data.supervisor_id === "" ? null : identifier(data.supervisor_id) } : {}),
     sector_id: category === "industry_subsector"
       ? identifier(data.sector_id)
       : undefined,
@@ -66,6 +70,7 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
   return {
     ...(code !== undefined ? { code } : {}),
     ...( "sector_id" in data ? { sector_id: identifier(data.sector_id) } : {}),
+    ...("supervisor_id" in data ? { supervisor_id: data.supervisor_id == null || data.supervisor_id === "" ? null : identifier(data.supervisor_id) } : {}),
     ...("expected_code" in data ? { expected_code: requiredText(data.expected_code, 64) } : {}),
     ...("confirm_code_change" in data
       ? { confirm_code_change: booleanField(data.confirm_code_change) } : {}),
@@ -93,6 +98,14 @@ async function countReferenceUsage(
       const option = await client.referenceOption.findUnique({ where: { category_code: { category, code } }, select: { id: true } });
       return option ? client.stakeholder.count({ where: { subsectorOptionId: option.id } }) : 0;
     }
+    case "sector_supervisor": {
+      const option = await client.referenceOption.findUnique({ where: { category_code: { category, code } }, select: { id: true } });
+      if (!option) return 0;
+      return await client.stakeholder.count({ where: { sectorSupervisorOptionId: option.id } }) +
+        await client.referenceOption.count({ where: { supervisorOptionId: option.id } });
+    }
+    case "ctis_label":
+      return client.stakeholder.count({ where: { ctisLabelCode: code } });
     case "activity_type":
       return client.ctisActivity.count({ where: { activityType: code } });
     case "vm_environment":
@@ -117,6 +130,8 @@ async function migrateReferenceUsage(
     // the immutable ReferenceOption.id foreign key, so no bulk update is needed.
     case "ownership_type":
     case "industry_subsector":
+    case "sector_supervisor":
+    case "ctis_label":
       return 0;
     case "organization_type": {
       const result = await tx.stakeholder.updateMany({
@@ -175,6 +190,11 @@ async function listReferenceUsageCounts(
         where: { subsectorOptionId: { in: [...byId.keys()] } }, _count: { _all: true } });
       return new Map(groups.map((g) => [byId.get(g.subsectorOptionId ?? "") ?? "", g._count._all]));
     }
+    case "sector_supervisor":
+    case "ctis_label": {
+      const counts = await Promise.all(options.map(async option => [option.code, await countReferenceUsage(prisma, category, option.code)] as const));
+      return new Map(counts);
+    }
     case "organization_type": {
       const counts = await prisma.stakeholder.groupBy({
         by: ["stakeholderType"],
@@ -224,6 +244,7 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
     select: {
       id: true, category: true, code: true, label: true, description: true,
       sectorId: true, sortOrder: true, isActive: true,
+      ...(category === "ctis_label" ? { supervisorOptionId: true, supervisorOption: { select: { label: true } } } : {}),
     },
     // User-facing choices are alphabetical; legacy sortOrder is no longer used.
     orderBy: [{ label: "asc" }, { code: "asc" }],
@@ -237,15 +258,15 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
   }));
 }
 
-export async function listActiveReferenceOptions(category: ReferenceCategory, sectorId?: string | null) {
+export async function listActiveReferenceOptions(category: ReferenceCategory, sectorId?: string | null, includeInactive = false) {
   // A subsector is meaningful only relative to a chosen sector.
   if (category === "industry_subsector" && !sectorId) return [];
   return prisma.referenceOption.findMany({
-    where: { category, isActive: true,
+    where: { category, ...(includeInactive ? {} : { isActive: true }),
       ...(category === "industry_subsector" ? { sectorId: sectorId! } : {}),
       ...(category === "organization_type" ? { code: { not: "organization" } } : {}),
     },
-    select: { code: true, label: true },
+    select: { code: true, label: true, ...(category === "sector_supervisor" || category === "ctis_label" ? { id: true, isActive: true, supervisorOption: { select: { code: true } } } : {}) },
     orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
@@ -281,6 +302,8 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
       // Organization type taxonomy remains limited to nine fixed categories.
       reject("REFERENCE_FIXED_TAXONOMY", 409);
     }
+    if (input.supervisor_id !== undefined && input.category !== "ctis_label") reject("INVALID_FIELD");
+    if (input.supervisor_id && !await tx.referenceOption.findFirst({ where: { id: input.supervisor_id, category: "sector_supervisor", isActive: true }, select: { id: true } })) reject("INVALID_SUPERVISOR");
     if (input.category === "industry_subsector") {
       const sector = await tx.sector.findFirst({ where: { id: input.sector_id!, isActive: true }, select: { id: true } });
       if (!sector) reject("INVALID_SECTOR");
@@ -301,6 +324,7 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
         description: input.description ?? null,
         sectorId: input.category === "industry_subsector" ? input.sector_id : null,
         sortOrder: input.sort_order ?? 0, isActive: input.is_active ?? true,
+        ...(input.category === "ctis_label" ? { supervisorOptionId: input.supervisor_id ?? null } : {}),
       },
       select: { id: true },
     });
@@ -338,8 +362,21 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
         await countReferenceUsage(tx, parseReferenceCategory(current.category), current.code) > 0) {
       reject("REFERENCE_IN_USE", 409);
     }
+    if (input.supervisor_id !== undefined) {
+      if (current.category !== "ctis_label") reject("INVALID_FIELD");
+      if (input.supervisor_id !== current.supervisorOptionId) {
+        if (input.supervisor_id && !await tx.referenceOption.findFirst({
+          where: { id: input.supervisor_id, category: "sector_supervisor", isActive: true }, select: { id: true },
+        })) reject("INVALID_SUPERVISOR");
+        if (await tx.stakeholder.count({ where: { ctisLabelOptionId: id,
+          sectorSupervisorOptionId: { not: null },
+          ...(input.supervisor_id ? { NOT: { sectorSupervisorOptionId: input.supervisor_id } } : {}),
+        } })) reject("REFERENCE_IN_USE", 409);
+      }
+    }
     const renamed = input.code !== undefined && input.code !== current.code;
     if (renamed) {
+      if (current.category === "sector_supervisor" || current.category === "ctis_label") reject("INVALID_REFERENCE_CODE");
       // Keep ownership extensions inside OWN010–OWN999 on rename as well.
       if (current.category === "ownership_type" && !/^OWN(?:0[1-9][0-9]|[1-9][0-9]{2})$/.test(input.code!)) {
         reject("INVALID_OWNERSHIP_CODE");
@@ -366,10 +403,6 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
       });
       if (duplicateLabel) reject("REFERENCE_ALREADY_EXISTS", 409);
     }
-    const migrated = renamed
-      ? await migrateReferenceUsage(tx, parseReferenceCategory(current.category), current.code, input.code!)
-      : 0;
-
     await tx.referenceOption.update({
       where: { id },
       data: {
@@ -378,9 +411,13 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.sector_id !== undefined ? { sectorId: input.sector_id } : {}),
         ...(input.sort_order !== undefined ? { sortOrder: input.sort_order } : {}),
+        ...(input.supervisor_id !== undefined ? { supervisorOptionId: input.supervisor_id } : {}),
         ...(input.is_active !== undefined ? { isActive: input.is_active } : {}),
       },
     });
+    const migrated = renamed
+      ? await migrateReferenceUsage(tx, parseReferenceCategory(current.category), current.code, input.code!)
+      : 0;
     await tx.auditLog.create({
       data: {
         actorId,
@@ -398,6 +435,7 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
             sort_order: input.sort_order ?? current.sortOrder,
             is_active: input.is_active ?? current.isActive,
           },
+          ...(input.supervisor_id !== undefined ? { supervisor_before: current.supervisorOptionId, supervisor_after: input.supervisor_id } : {}),
           migrated_records: migrated,
         },
       },

@@ -122,6 +122,18 @@ model ReferenceOption {
   sector Sector? @relation("SubsectorSector", fields: [sectorId], references: [id], onDelete: Restrict)
   stakeholderOwnerships Stakeholder[] @relation("StakeholderOwnershipOption")
   stakeholderSubsectors Stakeholder[] @relation("StakeholderSubsectorOption")
+  supervisorOptionId String?
+  supervisorOption ReferenceOption? @relation("CtisLabelSupervisor", fields: [supervisorOptionId], references: [id], onDelete: Restrict)
+  supervisedLabels ReferenceOption[] @relation("CtisLabelSupervisor")
+  stakeholderOrganizations Stakeholder[] @relation("StakeholderOrganizationOption")
+  stakeholderSupervisors Stakeholder[] @relation("StakeholderSupervisorOption")
+  stakeholderCtisLabels Stakeholder[] @relation("StakeholderCtisLabelOption")
+  activityTypes CtisActivity[] @relation("ActivityTypeOption")
+  vmEnvironments VmAsset[] @relation("VmEnvironmentOption")
+  vmOperatingSystems VmAsset[] @relation("VmOperatingSystemOption")
+  vmHypervisors VmAsset[] @relation("VmHypervisorOption")
+
+  @@index([supervisorOptionId])
 
   @@unique([category, code])
   @@index([category, isActive, sortOrder])
@@ -176,6 +188,16 @@ model Stakeholder {
   subsectorOption ReferenceOption? @relation("StakeholderSubsectorOption", fields: [subsectorOptionId], references: [id], onDelete: Restrict)
   parentStakeholder Stakeholder? @relation("StakeholderHierarchy", fields: [parentStakeholderId], references: [id], onDelete: Restrict)
   childStakeholders Stakeholder[] @relation("StakeholderHierarchy")
+
+  organizationOptionId String?
+  organizationOption ReferenceOption? @relation("StakeholderOrganizationOption", fields: [organizationOptionId], references: [id], onDelete: Restrict)
+  @@index([organizationOptionId])
+  sectorSupervisorOptionId String?
+  sectorSupervisorOption ReferenceOption? @relation("StakeholderSupervisorOption", fields: [sectorSupervisorOptionId], references: [id], onDelete: Restrict)
+  @@index([sectorSupervisorOptionId])
+  ctisLabelOptionId String?
+  ctisLabelOption ReferenceOption? @relation("StakeholderCtisLabelOption", fields: [ctisLabelOptionId], references: [id], onDelete: Restrict)
+  @@index([ctisLabelOptionId])
 
   @@index([ownershipOptionId])
   @@index([subsectorOptionId])
@@ -364,6 +386,10 @@ model CtisActivity {
 
   stakeholders CtisActivityStakeholder[]
   documentLinks DocumentActivity[]
+
+  activityTypeOptionId String?
+  activityTypeOption ReferenceOption? @relation("ActivityTypeOption", fields: [activityTypeOptionId], references: [id], onDelete: Restrict)
+  @@index([activityTypeOptionId])
 
   @@index([startsAt, endsAt])
   @@index([status, startsAt])
@@ -621,6 +647,16 @@ model VmAsset {
   archivedAt      DateTime? @db.Timestamptz(6)
 
   credentials VmCredential[]
+
+  environmentOptionId String?
+  environmentOption ReferenceOption? @relation("VmEnvironmentOption", fields: [environmentOptionId], references: [id], onDelete: Restrict)
+  @@index([environmentOptionId])
+  operatingSystemOptionId String?
+  operatingSystemOption ReferenceOption? @relation("VmOperatingSystemOption", fields: [operatingSystemOptionId], references: [id], onDelete: Restrict)
+  @@index([operatingSystemOptionId])
+  hypervisorOptionId String?
+  hypervisorOption ReferenceOption? @relation("VmHypervisorOption", fields: [hypervisorOptionId], references: [id], onDelete: Restrict)
+  @@index([hypervisorOptionId])
 
   @@index([status, archivedAt])
   @@index([environment, archivedAt])

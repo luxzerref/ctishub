@@ -7,8 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { CtisButton } from "@/components/ui/ctis-actions";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
-import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelName } from "@/modules/stakeholders/ctis-labeling";
+import { classificationName } from "@/modules/stakeholders/managed-classification";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { useCallback, useEffect, useState } from "react";
@@ -107,6 +106,8 @@ export function StakeholderList({
   const [ownershipType, setOwnershipType] = useState("");
   const [industrySubsector, setIndustrySubsector] = useState("");
   const { options: organizationTypes } = useReferenceOptions("organization_type");
+  const { options: supervisors } = useReferenceOptions("sector_supervisor", undefined, true);
+  const { options: ctisLabels } = useReferenceOptions("ctis_label", undefined, true);
   const { options: ownershipTypes } = useReferenceOptions("ownership_type");
   const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
@@ -582,8 +583,8 @@ export function StakeholderList({
                     {visibleColumns.has("organization") ? <td data-label="Jenis organisasi">{displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")}</td> : null}
                     {visibleColumns.has("ownership") ? <td data-label="Kepemilikan">{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
                     {visibleColumns.has("subsector") ? <td data-label="Subsektor">{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
-                    {visibleColumns.has("supervisor") ? <td data-label="Pembina Sektor">{sectorSupervisorLabel(stakeholder.pembina_sektor)}</td> : null}
-                    {visibleColumns.has("ctis_label") ? <td data-label="Labeling CTIS">{ctisLabelName(stakeholder.labeling_ctis)}</td> : null}
+                    {visibleColumns.has("supervisor") ? <td data-label="Pembina Sektor">{classificationName(stakeholder.pembina_sektor, supervisors)}</td> : null}
+                    {visibleColumns.has("ctis_label") ? <td data-label="Labeling CTIS">{classificationName(stakeholder.labeling_ctis, ctisLabels)}</td> : null}
                     {visibleColumns.has("pic") ? <td data-label="PIC">{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td data-label="Aset Whitelist">{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
                     {visibleColumns.has("submitted") ? <td data-label="Tahun pengajuan">{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}

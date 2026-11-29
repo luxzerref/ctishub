@@ -179,7 +179,7 @@ export type DashboardPeriodAchievement = {
 
 export function buildDashboardPeriodAchievement({
   mode, bySector, byLabel, sectors, selectedStatuses, showUnassigned, showZero,
-  yearFrom, yearTo,
+  yearFrom, yearTo, ctisLabels = ctisLabelOptions,
 }: {
   mode: DashboardYearCompositionMode;
   bySector: readonly DashboardYearCategoryStatusRow[];
@@ -190,13 +190,14 @@ export function buildDashboardPeriodAchievement({
   showZero: boolean;
   yearFrom: number;
   yearTo: number;
+  ctisLabels?: readonly { code: string; name: string }[];
 }): DashboardPeriodAchievement {
   const rows = mode === "iiv" ? bySector : byLabel;
   const labels = new Map<string, string>(
     mode === "iiv"
       ? sectors.filter((s) => s.sector_id !== null)
         .map((s): [string, string] => [s.sector_id!, s.sector_name])
-      : ctisLabelOptions.map((s): [string, string] => [s.code, s.name]),
+      : ctisLabels.map((s): [string, string] => [s.code, s.name]),
   );
   const counts = new Map<string | null, number>();
   let total = 0;

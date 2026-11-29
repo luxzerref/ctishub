@@ -12,8 +12,7 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
-import { sectorSupervisorLabel } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelName } from "@/modules/stakeholders/ctis-labeling";
+import { classificationName } from "@/modules/stakeholders/managed-classification";
 import {
   stakeholderExactDate, stakeholderDatePrecisionUnknown, stakeholderYearDisplay,
   type StakeholderDatePrecision,
@@ -175,6 +174,8 @@ export function StakeholderDetail({
   const searchParams = useSearchParams();
   const { options: organizationTypes, loading: organizationTypesLoading, error: organizationTypesError } =
     useReferenceOptions("organization_type");
+  const { options: supervisors } = useReferenceOptions("sector_supervisor", undefined, true);
+  const { options: ctisLabels } = useReferenceOptions("ctis_label", undefined, true);
   const requestedTab = searchParams.get("tab");
   const visibleTabs = canViewLinkedDocs
     ? detailTabs : detailTabs.filter(tab => tab.id !== "documents");
@@ -335,8 +336,8 @@ export function StakeholderDetail({
             <dl className="stakeholder-detail-grid">
               <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
-              <div><dt>Pembina Sektor</dt><dd>{sectorSupervisorLabel(stakeholder.pembina_sektor)}</dd></div>
-              <div><dt>Labeling CTIS</dt><dd>{ctisLabelName(stakeholder.labeling_ctis)}</dd></div>
+              <div><dt>Pembina Sektor</dt><dd>{classificationName(stakeholder.pembina_sektor, supervisors)}</dd></div>
+              <div><dt>Labeling CTIS</dt><dd>{classificationName(stakeholder.labeling_ctis, ctisLabels)}</dd></div>
               <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
               <div><dt>Kepemilikan</dt><dd>{stakeholder.ownership_label ?? "Belum diisi"}</dd></div>
               <div><dt>Subsektor</dt><dd>{stakeholder.industry_subsector_label ?? "Belum diisi"}</dd></div>

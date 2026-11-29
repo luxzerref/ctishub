@@ -51,6 +51,7 @@ export function DashboardYearClassificationChart({
       bySector: stakeholder.by_implementation_year_sector ?? [],
       byLabel: stakeholder.by_implementation_year_ctis_label ?? [],
       sectors: stakeholder.by_sector,
+      ctisLabels: stakeholder.by_ctis_label.filter(row => row.label_code !== null).map(row => ({ code: row.label_code!, name: row.label_name })),
       selectedStatuses, showUnassigned, showZero,
       yearFrom: scope === "cumulative" ? firstYear ?? selectedYear : selectedYear,
       yearTo: selectedYear,

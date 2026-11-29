@@ -44,8 +44,6 @@ export function SectorManagement() {
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [originalCode, setOriginalCode] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
@@ -61,7 +59,6 @@ export function SectorManagement() {
     sort,
     direction,
     comparators: {
-      code: (a, b) => compareAdminText(a.code, b.code),
       name: (a, b) => compareAdminText(a.name, b.name),
       used: (a, b) => a._count.stakeholders - b._count.stakeholders,
       status: (a, b) => Number(a.isActive) - Number(b.isActive),
@@ -83,39 +80,27 @@ export function SectorManagement() {
   useEffect(() => { void load(); }, [load]);
 
   function resetForm() {
-    setCreating(false); setEditing(null); setCode(""); setOriginalCode(""); setName(""); setDescription("");
+    setCreating(false); setEditing(null); setName(""); setDescription("");
   }
 
   function edit(sector: Sector) {
     setEditing(sector.id); setCreating(false);
-    setCode(sector.code); setOriginalCode(sector.code); setName(sector.name); setDescription(sector.description ?? "");
+    setName(sector.name); setDescription(sector.description ?? "");
     setFeedback("");
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    const renamed = Boolean(editing && code !== originalCode);
-    if (renamed) {
-      const usage = sectors.find((sector) => sector.id === editing)?._count.stakeholders ?? 0;
-      if (!window.confirm(
-        `Ubah kode sektor ${originalCode} menjadi ${code}?\n\n` +
-        `${usage} stakeholder tetap memiliki relasi yang sama karena ID sektor tidak berubah.\n` +
-        "Perubahan kode akan dicatat dalam Audit Log.",
-      )) return;
-    }
     setSaving(true); setError(""); setFeedback("");
     try {
       if (editing) {
         await apiRequest("/api/v1/admin/sectors/" + encodeURIComponent(editing), "PATCH", {
           name, description: description || null,
-          ...(renamed ? {
-            code, expected_code: originalCode, confirm_code_change: true,
-          } : {}),
         });
       } else {
         await apiRequest("/api/v1/admin/sectors", "POST", {
-          code, name, description: description || null,
+          name, description: description || null,
         });
       }
       resetForm();
@@ -153,14 +138,14 @@ export function SectorManagement() {
   async function remove(sector: Sector) {
     if (saving || sector._count.stakeholders > 0) return;
     if (!window.confirm(
-      `Hapus PERMANEN sektor ${sector.code} — ${sector.name}?\n\nTindakan ini tidak dapat dibatalkan. Jika sektor telah digunakan stakeholder, server akan menolak penghapusan.`,
+      `Hapus PERMANEN sektor ${sector.name}?\n\nTindakan ini tidak dapat dibatalkan. Jika sektor telah digunakan stakeholder, server akan menolak penghapusan.`,
     )) return;
 
     setSaving(true); setError(""); setFeedback("");
     try {
       await apiRequest("/api/v1/admin/sectors/" + encodeURIComponent(sector.id), "DELETE");
       if (editing === sector.id) resetForm();
-      setFeedback(`Sektor ${sector.code} berhasil dihapus permanen. Audit Log telah diperbarui.`);
+      setFeedback(`Sektor ${sector.name} berhasil dihapus permanen. Audit Log telah diperbarui.`);
       await load();
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "DELETE_FAILED";
@@ -193,14 +178,8 @@ export function SectorManagement() {
       {(creating || editing) ? (
         <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void save(event)}>
           <CtisFormSection title={editing ? "Edit sektor IIV" : "Tambah sektor IIV"}
-            description="Kode sektor dan relasi stakeholder tetap divalidasi oleh sistem."
+            description="Identitas sektor dibuat otomatis; relasi stakeholder tetap dilindungi."
             icon="layers" />
-          <label className="field">Kode sektor
-            <input maxLength={64} onChange={(event) =>
-              setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))} required value={code}
-              placeholder="KESEHATAN" />
-            {editing ? <small className="admin-code-edit-note">Kode boleh diperbaiki. Konfirmasi diperlukan sebelum kode lama diganti; relasi stakeholder tetap aman.</small> : null}
-          </label>
           <label className="field">Nama sektor
             <input maxLength={160} onChange={(event) => setName(event.target.value)} required value={name}
               placeholder="Kesehatan" />
@@ -228,7 +207,6 @@ export function SectorManagement() {
           onSort={setSort}
           sorts={[
             { value: "name", label: "Nama sektor" },
-            { value: "code", label: "Kode sektor" },
             { value: "used", label: "Jumlah stakeholder" },
             { value: "status", label: "Status" },
           ]}
@@ -241,14 +219,13 @@ export function SectorManagement() {
       {loading ? <p>Memuat sektor...</p> : (
         <CtisTableView className="table-wrap admin-table-wrap" view={tableView} onViewChange={setTableView}>
           <table className="data-table admin-table admin-table-sector ctis-mobile-card-table">
-            <thead><tr><th className="admin-row-number" scope="col">No.</th><th scope="col">Kode</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
+            <thead><tr><th className="admin-row-number" scope="col">No.</th><th scope="col">Sektor</th><th scope="col">Digunakan</th>
               <th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
               {visibleSectors.map((sector, index) => (
                 <tr key={sector.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
-                  <td data-label="Kode"><code>{sector.code}</code></td>
-                  <td data-label="Sektor"><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small></td>
+                  <td data-label="Sektor"><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small><details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{sector.code}</code></details></td>
                   <td data-label="Digunakan">{sector._count.stakeholders} stakeholder</td>
                   <td data-label="Status"><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions" data-label="Tindakan">
@@ -259,7 +236,7 @@ export function SectorManagement() {
                       {sector.isActive ? "Nonaktifkan" : "Aktifkan"}
                     </CtisButton>
                     <CtisButton intent="danger" icon="trash" className="admin-delete-button"
-                      aria-label={`Hapus sektor ${sector.code}`}
+                      aria-label={`Hapus sektor ${sector.name}`}
                       disabled={saving || sector._count.stakeholders > 0}
                       onClick={() => void remove(sector)}
                       title={sector._count.stakeholders > 0
@@ -270,7 +247,7 @@ export function SectorManagement() {
                   </td>
                 </tr>
               ))}
-              {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={6}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
+              {!visibleSectors.length ? <tr><td className="admin-empty-state" colSpan={5}>{sectors.length ? "Tidak ada sektor sesuai pencarian atau filter." : "Belum ada sektor terdaftar."}</td></tr> : null}
             </tbody>
           </table>
         </CtisTableView>

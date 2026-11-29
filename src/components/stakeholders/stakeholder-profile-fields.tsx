@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ReferenceSelect, useReferenceOptions } from "@/components/ui/reference-select";
-import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
-import { ctisLabelAllowedForSupervisor, ctisLabelsForSupervisor } from "@/modules/stakeholders/ctis-labeling";
+import { classificationPairError } from "@/modules/stakeholders/managed-classification";
 
 type ParentChoice = { id: string; name: string; code: string };
 
@@ -45,7 +44,7 @@ function ParentStakeholderLookup({
     <div className="field">
       <label htmlFor="stakeholder-parent-search">Organisasi induk (opsional)</label>
       <input id="stakeholder-parent-search" type="search" value={search}
-        placeholder="Cari nama atau kode stakeholder..."
+        placeholder="Cari nama stakeholder..."
         onChange={(event) => { setSearch(event.target.value); setSelected(null); }} />
       <select aria-label="Pilih organisasi induk dari hasil pencarian" value={selected?.id ?? ""}
         onChange={(event) => {
@@ -54,7 +53,7 @@ function ParentStakeholderLookup({
           if (choice) setSearch(choice.name);
         }}>
         <option value="">{loading ? "Mencari..." : "Belum diisi / pilih dari hasil"}</option>
-        {renderedChoices.map((row) => <option key={row.id} value={row.id}>{row.name} ({row.code})</option>)}
+        {renderedChoices.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select>
       <input type="hidden" name="parent_stakeholder_id" value={selected?.id ?? ""} />
       {error ? <small className="form-error" role="alert">Pencarian induk gagal. Coba ulang.</small> : null}
@@ -83,6 +82,8 @@ export function StakeholderProfileFields({
   stakeholderId?: string;
 }) {
   const { options: subsectors, loading, error } = useReferenceOptions("industry_subsector", sectorId);
+  const supervisors = useReferenceOptions("sector_supervisor", undefined, true);
+  const labels = useReferenceOptions("ctis_label", undefined, true);
   const [subsector, setSubsector] = useState(initialSubsector ?? "");
   const [supervisor, setSupervisor] = useState(initialSupervisor ?? "");
   const [ctisLabel, setCtisLabel] = useState(initialLabel ?? "");
@@ -118,29 +119,35 @@ export function StakeholderProfileFields({
           onChange={(event) => {
             const nextSupervisor = event.target.value;
             setSupervisor(nextSupervisor);
-            // Clearing Pembina must not erase a valid standalone CTIS label.
-            // When switching to an incompatible assigned Pembina, reset label.
-            setCtisLabel((current) =>
-              ctisLabelAllowedForSupervisor(current, nextSupervisor) ? current : "");
+            setCtisLabel(current => classificationPairError({
+              supervisors: supervisors.options, labels: labels.options,
+            }, nextSupervisor, current, initialSupervisor, initialLabel) ? "" : current);
           }}>
           <option value="">Belum ditetapkan</option>
-          {sectorSupervisorOptions.map(option => (
-            <option key={option.code} value={option.code}>
-              {option.code === "INT" ? option.name : `${option.code} — ${option.name}`}
-            </option>
+          {supervisors.options.filter(option => option.isActive !== false || option.code === supervisor).map(option => (
+            <option key={option.code} value={option.code}>{option.label}{option.isActive === false ? " (nonaktif)" : ""}</option>
           ))}
+          {supervisor && !supervisors.options.some(option => option.code === supervisor)
+            ? <option value={supervisor}>{supervisor} (tersimpan)</option> : null}
         </select>
-        <small>Klasifikasi pembinaan internal; berbeda dari Sektor (SKT).</small>
+        {supervisors.error ? <small className="form-error" role="alert">Pembina Sektor gagal dimuat.</small> : null}
+        <small>Klasifikasi pembinaan internal; berbeda dari Sektor IIV.</small>
       </label>
       <label className="field">
         Labeling CTIS (opsional)
         <select name="labeling_ctis" value={ctisLabel}
           onChange={(event) => setCtisLabel(event.target.value)}>
           <option value="">Belum ditetapkan</option>
-          {ctisLabelsForSupervisor(supervisor).map(option => (
-            <option key={option.code} value={option.code}>{option.name}</option>
+          {labels.options.filter(option =>
+            (option.isActive !== false || option.code === ctisLabel) &&
+            (!supervisor || option.supervisorOption?.code === supervisor)
+          ).map(option => (
+            <option key={option.code} value={option.code}>{option.label}{option.isActive === false ? " (nonaktif)" : ""}</option>
           ))}
+          {ctisLabel && !labels.options.some(option => option.code === ctisLabel)
+            ? <option value={ctisLabel}>{ctisLabel} (tersimpan)</option> : null}
         </select>
+        {labels.error ? <small className="form-error" role="alert">Labeling CTIS gagal dimuat.</small> : null}
         <small>{supervisor
           ? "Pilihan mengikuti Pembina Sektor yang dipilih."
           : "Pembina belum ditetapkan: semua Labeling CTIS dapat dipilih."}</small>
