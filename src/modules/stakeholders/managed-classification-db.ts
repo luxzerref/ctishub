@@ -5,7 +5,7 @@ import type { ClassificationCatalog } from "@/modules/stakeholders/managed-class
 export async function loadClassificationCatalog(client: Pick<Prisma.TransactionClient, "referenceOption"> = prisma): Promise<ClassificationCatalog> {
   const rows = await client.referenceOption.findMany({
     where: { category: { in: ["sector_supervisor", "ctis_label"] } },
-    select: { category: true, code: true, label: true, isActive: true, supervisorOption: { select: { code: true } } },
+    select: { id: true, category: true, code: true, label: true, isActive: true, supervisorOption: { select: { code: true } } },
     orderBy: [{ label: "asc" }, { code: "asc" }],
   });
   return {

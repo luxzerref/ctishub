@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -10,15 +10,17 @@ import { parseActivityMutation, createActivity, type ActivityMutationInput } fro
 import { jakartaDateTimeToUtc } from "@/modules/activities/time";
 import { parseVmAssetMutation, type VmAssetInput } from "@/modules/infrastructure/vm-assets/contract";
 import { createVmAsset } from "@/modules/infrastructure/vm-assets/mutations";
+import { vmImportConflictWhere, vmImportIdentity } from "@/modules/infrastructure/vm-assets/import-identity";
+import { resolveReferenceAlias } from "@/modules/reference/resolve";
 
 export { createImportSpreadsheetTemplate };
 
 type ActivityCandidate = {
   kind: "activities"; sourceRow: number; code: string;
-  input: ActivityMutationInput; stakeholderCodes: string[];
+  input: ActivityMutationInput; stakeholderCodes: string[]; stakeholderIds: string[]; stakeholderNames: string[]; autoIdentity: boolean;
 };
 type VmCandidate = {
-  kind: "vm-assets"; sourceRow: number; code: string; input: VmAssetInput;
+  kind: "vm-assets"; sourceRow: number; code: string; input: VmAssetInput; autoIdentity: boolean;
 };
 type Candidate = ActivityCandidate | VmCandidate;
 
@@ -66,9 +68,25 @@ function optional(value: string | undefined): string | null {
   return value?.trim() || null;
 }
 
+function activityImportKey(input: Pick<ActivityMutationInput, "title" | "startsAt" | "endsAt" | "picName">): string {
+  return "AUTO_" + createHash("sha256").update(JSON.stringify([
+    input.title?.trim().toLocaleLowerCase("id-ID"),
+    input.startsAt?.toISOString(), input.endsAt?.toISOString(),
+    input.picName?.trim().toLocaleLowerCase("id-ID"),
+  ])).digest("hex").slice(0, 48).toUpperCase();
+}
+function stakeholderNames(value: string): string[] {
+  const names = [...new Set(value.split(";").map(name => name.trim()).filter(Boolean))];
+  if (names.length > 100 || names.some(name => name.length > 160)) throw new SpreadsheetImportError(400, "INVALID_STAKEHOLDER_CODES");
+  return names;
+}
+function activityNaturalKeyWhere(input: ActivityMutationInput): Prisma.CtisActivityWhereInput {
+  return { title: { equals: input.title!, mode: "insensitive" }, startsAt: input.startsAt!,
+    endsAt: input.endsAt!, picName: { equals: input.picName!, mode: "insensitive" } };
+}
+
 function toActivityCandidate(row: SpreadsheetRow): ActivityCandidate {
   const v = row.values;
-  const code = normalizeSourceCode(v.source_code);
   const isoStart = wibDateTimeToIso(v.starts_at_wib || "");
   const isoEnd = wibDateTimeToIso(v.ends_at_wib || "");
   if (new Date(isoEnd) <= new Date(isoStart)) {
@@ -88,21 +106,27 @@ function toActivityCandidate(row: SpreadsheetRow): ActivityCandidate {
     result_notes: optional(v.result_notes),
     stakeholder_ids: [],
   });
+  const codes = stakeholderCodes(v.stakeholder_codes || "");
+  const ids = stakeholderCodes(v.stakeholder_ids || "");
+  const names = stakeholderNames(v.stakeholder_names || "");
+  if ([codes, ids, names].filter(values => values.length).length > 1) {
+    throw new SpreadsheetImportError(400, "AMBIGUOUS_STAKEHOLDER_REFERENCE");
+  }
   return {
-    kind: "activities", sourceRow: row.row, code, input,
-    stakeholderCodes: stakeholderCodes(v.stakeholder_codes || ""),
+    kind: "activities", sourceRow: row.row, code: v.source_code ? normalizeSourceCode(v.source_code) : activityImportKey(input), input,
+    autoIdentity: !v.source_code, stakeholderCodes: codes, stakeholderIds: ids, stakeholderNames: names,
   };
 }
 
 function toVmCandidate(row: SpreadsheetRow): VmCandidate {
   const v = row.values;
-  const code = normalizeSourceCode(v.asset_code || "");
+  const legacyCode = v.asset_code ? normalizeSourceCode(v.asset_code) : undefined;
   const cpu = optional(v.v_cpu);
   if (cpu && !/^\d+$/.test(cpu)) {
     throw new SpreadsheetImportError(400, "INVALID_VCPU");
   }
   const input = parseVmAssetMutation({
-    asset_code: code,
+    ...(legacyCode ? { asset_code: legacyCode } : {}),
     name: v.name || "",
     hostname: optional(v.hostname),
     ip_address: optional(v.ip_address),
@@ -118,7 +142,7 @@ function toVmCandidate(row: SpreadsheetRow): VmCandidate {
     owner: optional(v.owner),
     notes: optional(v.notes),
   });
-  return { kind: "vm-assets", sourceRow: row.row, code, input };
+  return { kind: "vm-assets", sourceRow: row.row, code: legacyCode ?? vmImportIdentity(input), input, autoIdentity: !legacyCode };
 }
 
 export async function prepareSpreadsheetImport(
@@ -128,12 +152,33 @@ export async function prepareSpreadsheetImport(
   const inspectionRows: SpreadsheetRowResult[] = [];
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
+  // Resolve names/IDs before strict mutation parsing (which expects aliases).
+  const activeRefs = await prisma.referenceOption.findMany({
+    where: { category: { in: kind === "activities" ? ["activity_type"] :
+      ["vm_operating_system", "vm_hypervisor", "vm_environment"] }, isActive: true },
+    select: { id: true, category: true, code: true, label: true },
+  });
+  const resolve = (value: string, category: string, error: string, errors: string[]) => {
+    if (!value) return value;
+    const alias = resolveReferenceAlias(value, activeRefs.filter(row => row.category === category));
+    if (alias === null) { errors.push(error); return value; }
+    return alias;
+  };
   for (const row of rows) {
     const errors: string[] = [];
     const displayCode = row.values.source_code || row.values.asset_code || null;
     const name = row.values.title || row.values.name || null;
     try {
-      const item = kind === "activities" ? toActivityCandidate(row) : toVmCandidate(row);
+      const values = { ...row.values };
+      if (kind === "activities") {
+        values.activity_type = resolve(values.activity_type || "", "activity_type", "UNKNOWN_ACTIVITY_TYPE", errors);
+      } else {
+        for (const [field, category] of [["operating_system", "vm_operating_system"], ["hypervisor", "vm_hypervisor"], ["environment", "vm_environment"]]) {
+          if (values[field]) values[field] = resolve(values[field], category, "UNKNOWN_REFERENCE", errors);
+        }
+      }
+      const normalizedRow = { ...row, values };
+      const item = kind === "activities" ? toActivityCandidate(normalizedRow) : toVmCandidate(normalizedRow);
       if (seen.has(item.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
       seen.add(item.code.toLowerCase());
       candidates.push(item);
@@ -152,35 +197,35 @@ export async function prepareSpreadsheetImport(
     activityRefs.flatMap((item) => item.stakeholderCodes),
   )];
 
-  const [existingActivities, existingAssets, stakeholders, activeRefs] = await Promise.all([
+  const allStakeholderIds = [...new Set(activityRefs.flatMap(item => item.stakeholderIds))];
+  const allStakeholderNames = [...new Set(activityRefs.flatMap(item => item.stakeholderNames))];
+  const [existingActivities, existingAssets, stakeholders] = await Promise.all([
     kind === "activities" ? prisma.ctisActivity.findMany({
-      where: { importCode: { in: allCodes } },
-      select: { importCode: true }, take: 500,
+      where: { OR: [{ importCode: { in: allCodes } }, ...activityRefs.filter(item => item.autoIdentity).map(item => activityNaturalKeyWhere(item.input))] },
+      select: { importCode: true, title: true, startsAt: true, endsAt: true, picName: true },
     }) : Promise.resolve([]),
     kind === "vm-assets" ? prisma.vmAsset.findMany({
-      where: { assetCode: { in: allCodes, mode: "insensitive" } },
-      select: { assetCode: true }, take: 500,
+      where: { OR: [{ assetCode: { in: allCodes, mode: "insensitive" } }, ...vmRefs.filter(item => item.autoIdentity).map(item => vmImportConflictWhere(item.input))] },
+      select: { assetCode: true, hostname: true, name: true },
     }) : Promise.resolve([]),
-    allStakeholderCodes.length ? prisma.stakeholder.findMany({
-      where: { archivedAt: null, code: { in: allStakeholderCodes, mode: "insensitive" } },
-      select: { id: true, code: true },
+    allStakeholderCodes.length || allStakeholderIds.length || allStakeholderNames.length ? prisma.stakeholder.findMany({
+      where: { archivedAt: null, OR: [
+        { code: { in: allStakeholderCodes, mode: "insensitive" } },
+        { id: { in: allStakeholderIds } },
+        { name: { in: allStakeholderNames, mode: "insensitive" } },
+      ] },
+      select: { id: true, code: true, name: true },
     }) : Promise.resolve([]),
-    prisma.referenceOption.findMany({
-      where: {
-        category: { in: kind === "activities"
-          ? ["activity_type"]
-          : ["vm_operating_system", "vm_hypervisor", "vm_environment"] },
-        isActive: true,
-      },
-      select: { category: true, code: true },
-    }),
   ]);
 
   const existingCodes = new Set([
-    ...existingActivities.map((item) => item.importCode?.toLowerCase() || ""),
-    ...existingAssets.map((item) => item.assetCode.toLowerCase()),
+    ...existingActivities.map(item => item.importCode?.toLowerCase() || ""),
+    ...existingAssets.map(item => item.assetCode.toLowerCase()),
   ]);
-  const stakeholderMap = new Map(stakeholders.map((item) => [item.code.toLowerCase(), item.id]));
+  const existingActivityKeys = new Set(existingActivities.filter(item => item.title && item.startsAt && item.endsAt && item.picName).map(activityImportKey));
+  const normalize = (value: string | null | undefined) => value?.trim().toLocaleLowerCase("id-ID") || "";
+  const existingVmHosts = new Set(existingAssets.map(item => normalize(item.hostname)));
+  const existingVmNames = new Set(existingAssets.map(item => normalize(item.name)));
   const allowed = new Map<string, Set<string>>();
   for (const option of activeRefs) {
     if (!allowed.has(option.category)) allowed.set(option.category, new Set());
@@ -190,20 +235,20 @@ export async function prepareSpreadsheetImport(
   const validCandidates: Candidate[] = [];
   for (const candidate of candidates) {
     const inspection = inspectionRows.find((row) => row.row === candidate.sourceRow)!;
-    if (existingCodes.has(candidate.code.toLowerCase())) {
+    if (existingCodes.has(candidate.code.toLowerCase()) ||
+      (candidate.autoIdentity && (candidate.kind === "activities" ? existingActivityKeys.has(candidate.code) :
+        candidate.input.hostname ? existingVmHosts.has(normalize(candidate.input.hostname)) : existingVmNames.has(normalize(candidate.input.name))))) {
       inspection.errors.push("DUPLICATE_CODE");
     }
     if (candidate.kind === "activities") {
       if (!allowed.get("activity_type")?.has(candidate.input.activityType!)) {
         inspection.errors.push("UNKNOWN_ACTIVITY_TYPE");
       }
-      const missingCodes = candidate.stakeholderCodes.filter(
-        (code) => !stakeholderMap.has(code.toLowerCase()),
-      );
-      if (missingCodes.length) inspection.errors.push("UNKNOWN_STAKEHOLDER");
-      candidate.input.stakeholderIds = candidate.stakeholderCodes.map(
-        (code) => stakeholderMap.get(code.toLowerCase())!,
-      ).filter(Boolean);
+      const references = candidate.stakeholderIds.length ? candidate.stakeholderIds.map(value => stakeholders.filter(row => row.id === value))
+        : candidate.stakeholderNames.length ? candidate.stakeholderNames.map(value => stakeholders.filter(row => normalize(row.name) === normalize(value)))
+        : candidate.stakeholderCodes.map(value => stakeholders.filter(row => normalize(row.code) === normalize(value)));
+      if (references.some(matches => matches.length !== 1)) inspection.errors.push("UNKNOWN_STAKEHOLDER");
+      candidate.input.stakeholderIds = [...new Set(references.filter(matches => matches.length === 1).map(matches => matches[0].id))];
     } else {
       const fields = [
         ["vm_operating_system", candidate.input.operatingSystem],
@@ -250,10 +295,10 @@ export async function commitSpreadsheetImport(
     const keys = inspection.candidates.map((item) => item.code);
     const duplicates = kind === "activities"
       ? await tx.ctisActivity.findMany({
-          where: { importCode: { in: keys } }, select: { id: true }, take: 1,
+          where: { OR: [{ importCode: { in: keys } }, ...inspection.candidates.filter((item): item is ActivityCandidate => item.kind === "activities" && item.autoIdentity).map(item => activityNaturalKeyWhere(item.input))] }, select: { id: true }, take: 1,
         })
       : await tx.vmAsset.findMany({
-          where: { assetCode: { in: keys, mode: "insensitive" } }, select: { id: true }, take: 1,
+          where: { OR: [{ assetCode: { in: keys, mode: "insensitive" } }, ...inspection.candidates.filter((item): item is VmCandidate => item.kind === "vm-assets" && item.autoIdentity).map(item => vmImportConflictWhere(item.input))] }, select: { id: true }, take: 1,
         });
     if (duplicates.length) throw new SpreadsheetImportError(409, "IMPORT_CONFLICT");
 
@@ -261,7 +306,7 @@ export async function commitSpreadsheetImport(
       if (item.kind === "activities") {
         await createActivity(item.input, actorId, undefined, tx, item.code);
       } else {
-        await createVmAsset(item.input, actorId, undefined, tx);
+        await createVmAsset(item.input, actorId, undefined, tx, item.autoIdentity ? item.code : undefined);
       }
     }
     await tx.auditLog.create({

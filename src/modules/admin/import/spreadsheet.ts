@@ -8,11 +8,11 @@ export const importDefinitions = {
     title: "Kegiatan CTIS",
     headers: [
       "source_code", "title", "activity_type", "starts_at_wib", "ends_at_wib",
-      "pic_name", "method", "status", "stakeholder_codes",
+      "pic_name", "method", "status", "stakeholder_codes", "stakeholder_ids", "stakeholder_names",
       "description", "location", "meeting_url", "result_notes",
     ],
     required: [
-      "source_code", "title", "activity_type", "starts_at_wib", "ends_at_wib",
+      "title", "activity_type", "starts_at_wib", "ends_at_wib",
       "pic_name", "method", "status",
     ],
   },
@@ -23,7 +23,7 @@ export const importDefinitions = {
       "operating_system", "hypervisor", "environment",
       "v_cpu", "ram_gb", "storage_gb", "status", "location", "owner", "notes",
     ],
-    required: ["asset_code", "name"],
+    required: ["name"],
   },
 } as const;
 
@@ -142,7 +142,8 @@ export async function createImportSpreadsheetTemplate(
   kind: ImportKind,
   format: "csv" | "xlsx",
 ): Promise<Buffer> {
-  const headers = importDefinitions[kind].headers;
+  // New templates have no manually assigned identity codes. Old files remain valid.
+  const headers = importDefinitions[kind].headers.filter(header => header !== "source_code" && header !== "asset_code" && header !== "stakeholder_codes");
   if (format === "csv") return Buffer.from(headers.join(",") + "\r\n", "utf8");
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(importDefinitions[kind].title);
@@ -163,16 +164,16 @@ export async function createImportSpreadsheetTemplate(
   const readme = workbook.addWorksheet("Panduan");
   const messages = kind === "activities"
     ? [
-      "Wajib: source_code, title, activity_type, starts_at_wib, ends_at_wib, pic_name, method, status.",
+      "Wajib: title, activity_type, starts_at_wib, ends_at_wib, pic_name, method, status.",
       "Waktu WIB: YYYY-MM-DD HH:mm. Contoh: 2026-11-19 09:30.",
-      "Kode activity_type harus aktif pada Administrasi > Master Data.",
+      "activity_type: gunakan nama unik atau ID pilihan aktif pada Administrasi > Master Data.",
       "method: ONLINE / OFFLINE / HYBRID; status: SCHEDULED / ONGOING / COMPLETED / CANCELLED.",
-      "stakeholder_codes: pisahkan beberapa kode stakeholder dengan titik koma (;).",
-      "source_code unik dan permanen untuk menghindari duplikat saat impor ulang.",
+      "stakeholder_ids atau stakeholder_names: pilih salah satu kolom; pisahkan beberapa nilai dengan titik koma (;).",
+      "Identitas sumber otomatis dari judul, waktu mulai/selesai dan PIC. source_code eksternal pada file lama tetap didukung.",
     ] : [
-      "Wajib: asset_code dan name.",
-      "asset_code unik dan permanen untuk menghindari duplikat.",
-      "operating_system, hypervisor, environment: pakai kode aktif dari Master Data.",
+      "Wajib: name. Hostname disarankan agar identitas VM lebih jelas.",
+      "Tanpa asset_code, impor menolak hostname yang sudah ada (atau nama jika hostname kosong). Kode inventaris eksternal lama tetap didukung.",
+      "operating_system, hypervisor, environment: pakai nama unik atau ID pilihan aktif dari Master Data.",
       "Jangan memasukkan password, token API, private key, atau kredensial rahasia.",
       "v_cpu harus bilangan bulat; ram_gb dan storage_gb menggunakan angka desimal dengan titik.",
     ];

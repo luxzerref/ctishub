@@ -1,5 +1,8 @@
+import { resolveReferenceAlias } from "@/modules/reference/resolve";
+
 /** Shared pure helpers for live Master Data and legacy-compatible aliases. */
 export type ManagedClassificationChoice = {
+  id?: string;
   code: string;
   label: string;
   isActive?: boolean;
@@ -32,10 +35,5 @@ export function classificationName(value: string | null | undefined, choices: re
 }
 /** Accept a legacy alias, an ID used as an alias, or an unambiguous name. */
 export function resolveClassificationAlias(value: string, choices: readonly ManagedClassificationChoice[]): string | null {
-  if (!value) return "";
-  const active = choices.filter(row => row.isActive !== false);
-  const direct = active.find(row => row.code === value);
-  if (direct) return direct.code;
-  const matches = active.filter(row => row.label.toLocaleLowerCase("id-ID") === value.toLocaleLowerCase("id-ID"));
-  return matches.length === 1 ? matches[0].code : null;
+  return resolveReferenceAlias(value, choices);
 }

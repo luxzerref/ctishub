@@ -28,7 +28,8 @@ const messages: Record<string, string> = {
   REQUIRED_COLUMN_MISSING: "Kolom wajib tidak lengkap.",
   DUPLICATE_CODE: "Kode telah ada di database.",
   DUPLICATE_FILE_CODE: "Kode muncul lebih dari sekali di spreadsheet.",
-  UNKNOWN_STAKEHOLDER: "Kode stakeholder tidak dikenal atau telah diarsipkan.",
+  UNKNOWN_STAKEHOLDER: "ID atau nama stakeholder tidak dikenal, ambigu, atau telah diarsipkan.",
+  AMBIGUOUS_STAKEHOLDER_REFERENCE: "Gunakan salah satu kolom stakeholder_ids, stakeholder_names, atau stakeholder_codes.",
   UNKNOWN_ACTIVITY_TYPE: "Jenis kegiatan belum aktif di Master Data.",
   UNKNOWN_REFERENCE: "Kode lingkungan, OS, atau hypervisor belum aktif.",
   INVALID_FIELD: "Data tidak sesuai validasi kolom.",
@@ -114,8 +115,8 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
         <summary><Icon name="file" /> Petunjuk kolom & batasan</summary>
         <p>
           {isActivity
-            ? "Gunakan source_code unik, waktu WIB YYYY-MM-DD HH:mm, dan kode stakeholder terdaftar; pisahkan beberapa kode dengan titik koma."
-            : "Gunakan asset_code unik serta referensi Master Data OS, hypervisor, dan lingkungan. Jangan mengunggah kredensial atau secret."}
+            ? "Gunakan waktu WIB YYYY-MM-DD HH:mm, nama jenis kegiatan, dan ID atau nama stakeholder terdaftar; pisahkan dengan titik koma. Identitas impor otomatis."
+            : "Isi nama VM, hostname bila ada, dan nama pilihan Master Data OS, hypervisor, lingkungan. Kode inventaris opsional; jangan unggah kredensial."}
         </p>
       </details>
       <div className="stakeholder-import-templates">
