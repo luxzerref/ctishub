@@ -5,11 +5,12 @@ import {
 } from "@/modules/infrastructure/vm-assets/csv";
 
 describe("Small safe VM CSV import format", () => {
-  it("requires only two values and defaults the operating status", () => {
+  it("accepts name alone and legacy inventory codes, with default status", () => {
     expect(parseVmCsv("asset_code,name\nQA-VM-1,Contoh VM\n")).toEqual([
       { asset_code: "QA-VM-1", name: "Contoh VM", status: "running" },
     ]);
-    expect(VM_CSV_TEMPLATE).toContain("asset_code,name");
+    expect(VM_CSV_TEMPLATE).toBe("name,hostname,ip_address,status\n");
+    expect(parseVmCsv("name\nNo code")).toEqual([{ name: "No code", status: "running" }]);
   });
   it("parses quoted commas and quoted line breaks without spreadsheet formulas", () => {
     expect(parseVmCsv('asset_code,name,notes\r\nQA-VM-2,"VM, Demo","Catatan\nBaru"\r\n'))
@@ -26,7 +27,8 @@ describe("Small safe VM CSV import format", () => {
       .toThrow(VmCsvError);
   });
   it("enforces the bounded batch and template requirements", () => {
-    expect(() => parseVmCsv("name\nNo code")).toThrow(VmCsvError);
+    expect(() => parseVmCsv("hostname\nvm01")).toThrow(VmCsvError);
+    expect(() => parseVmCsv("name,hostname\nVM A,HOST01\nVM B,host01")).toThrow(VmCsvError);
     const lines = Array.from({ length: MAX_VM_CSV_ROWS + 1 }, (_, i) =>
       "QA-" + i + ",Contoh " + i);
     expect(() => parseVmCsv("asset_code,name\n" + lines.join("\n"))).toThrow(VmCsvError);

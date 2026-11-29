@@ -26,13 +26,14 @@ describe("Pembina Sektor end-to-end and safe bulk editing", () => {
     const profile = source("src/components/stakeholders/stakeholder-detail.tsx");
     const read = source("src/modules/stakeholders/read.ts");
     expect(shared).toContain('name="pembina_sektor"');
-    expect(shared).toContain("sectorSupervisorOptions.map");
+    expect(shared).toContain('useReferenceOptions("sector_supervisor", undefined, true)');
     expect(create).toContain('pembina_sektor: String(form.get("pembina_sektor")');
     expect(edit).toContain('initialSupervisor={stakeholder.pembina_sektor}');
     expect(profile).toContain('<dt>Pembina Sektor</dt>');
     expect(read).toContain("sectorSupervisorCode: true");
     expect(read).toContain("pembina_sektor: record.sectorSupervisorCode ?? null");
-    expect(shared).toContain('option.code === "INT" ? option.name');
+    expect(shared).toContain('option.label');
+    expect(shared).toContain('option.isActive !== false');
   });
 
   it("provides update-only XLSX tool alongside create-only importer", () => {

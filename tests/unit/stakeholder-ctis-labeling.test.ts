@@ -9,6 +9,8 @@ import {
   ctisLabelsForSupervisor,
   isCtisLabelCode,
 } from "@/modules/stakeholders/ctis-labeling";
+import { classificationPairError } from "@/modules/stakeholders/managed-classification";
+import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
 import { parseStakeholderMutation } from "@/modules/stakeholders/mutations";
 
 describe("Labeling CTIS as a child of Pembina Sektor", () => {
@@ -82,11 +84,19 @@ describe("Labeling CTIS as a child of Pembina Sektor", () => {
     expect(parseStakeholderMutation({ labeling_ctis: null }, true))
       .toEqual({ ctisLabelCode: null });
 
-    expect(() => parseStakeholderMutation({
-      pembina_sektor: "D41", labeling_ctis: "PENDIDIKAN",
-    }, true)).toThrowError(expect.objectContaining({
-      code: "INVALID_CTIS_LABEL_PARENT", field: "labeling_ctis",
-    }));
+    // Parsing validates the shape; the live catalog validates the effective
+    // pair in the write transaction so an admin can change a mapping safely.
+    expect(parseStakeholderMutation({ pembina_sektor: "D41", labeling_ctis: "PENDIDIKAN" }, true))
+      .toEqual({ sectorSupervisorCode: "D41", ctisLabelCode: "PENDIDIKAN" });
+    const catalog = {
+      supervisors: sectorSupervisorOptions.map(option => ({ code: option.code, label: option.name })),
+      labels: ctisLabelOptions.map(option => ({ code: option.code, label: option.name,
+        supervisorOption: option.supervisor ? { code: option.supervisor } : null })),
+    };
+    expect(classificationPairError(catalog, "D41", "PENDIDIKAN")).toBe("pair");
+    expect(classificationPairError(catalog, "D34", "PENDIDIKAN")).toBeNull();
+    expect(classificationPairError(catalog, null, "PENDIDIKAN")).toBeNull();
+    expect(classificationPairError(catalog, null, "INVALID")).toBe("labeling_ctis");
     expect(() => parseStakeholderMutation({ labeling_ctis: "INVALID" }, true))
       .toThrowError(expect.objectContaining({ field: "labeling_ctis" }));
   });

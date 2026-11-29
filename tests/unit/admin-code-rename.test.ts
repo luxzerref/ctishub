@@ -141,8 +141,10 @@ describe("safe edit of technical codes, not deletion", () => {
         }),
       }),
     });
-    expect(db[entry.model].updateMany.mock.invocationCallOrder[0])
-      .toBeLessThan(db.referenceOption.update.mock.invocationCallOrder[0]);
+    // The FK synchronization trigger resolves the NEW alias, so update the
+    // catalog first inside the same transaction before rewriting aliases.
+    expect(db.referenceOption.update.mock.invocationCallOrder[0])
+      .toBeLessThan(db[entry.model].updateMany.mock.invocationCallOrder[0]);
   });
 
   it("does not rewrite operational records on a normal label/order change", async () => {
@@ -195,12 +197,12 @@ describe("safe edit of technical codes, not deletion", () => {
     expect(db.ctisActivity.updateMany).not.toHaveBeenCalled();
   });
 
-  it("fails atomically when a dependent-record update fails before the code changes", async () => {
+  it("rejects a failed dependent-record update before audit/transaction completion", async () => {
     db.ctisActivity.updateMany.mockRejectedValue(new Error("database write failed"));
     await expect(updateReferenceOption("record-1", {
       code: "NEW_CODE", expected_code: "BIMTEK", confirm_code_change: true,
     }, "admin-1")).rejects.toThrow("database write failed");
-    expect(db.referenceOption.update).not.toHaveBeenCalled();
+    expect(db.referenceOption.update).toHaveBeenCalledTimes(1);
     expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 });

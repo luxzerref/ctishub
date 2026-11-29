@@ -5,10 +5,13 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     stakeholder: { findMany: vi.fn() },
     sector: { findMany: vi.fn() },
+    referenceOption: { findMany: vi.fn() },
   },
 }));
 
 import { prisma } from "@/lib/prisma";
+import { sectorSupervisorOptions } from "@/modules/stakeholders/sector-supervisors";
+import { ctisLabelOptions } from "@/modules/stakeholders/ctis-labeling";
 import {
   exportStakeholdersForBulkUpdate,
   prepareStakeholderBulkUpdate,
@@ -48,7 +51,12 @@ async function prepare(bytes: Buffer, profile: Record<string, unknown> = record)
 
 describe("Update-only Stakeholder XLSX", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.mocked(prisma.referenceOption.findMany).mockResolvedValue([
+      ...sectorSupervisorOptions.map(option => ({ category: "sector_supervisor", code: option.code, label: option.name, isActive: true, supervisorOption: null })),
+      ...ctisLabelOptions.map(option => ({ category: "ctis_label", code: option.code, label: option.name, isActive: true,
+        supervisorOption: option.supervisor ? { code: option.supervisor } : null })),
+    ] as never);
   });
 
   it("exports current data with stable identity, version, directions and dropdown options", async () => {
@@ -65,11 +73,12 @@ describe("Update-only Stakeholder XLSX", () => {
     expect(sheet?.getCell("M2").value).toBe("2024-09-17");
     expect(String(sheet?.getCell("O2").value ?? "")).toBe("");
     expect(workbook.getWorksheet("Petunjuk")).toBeDefined();
-    expect(sheet?.getCell("O2").dataValidation.formulae)
-      .toEqual(['"D34,D41,D42,D43,D44,INT"']);
+    expect(sheet?.getCell("O2").dataValidation.formulae).toEqual(["PembinaPilihan"]);
+    const choices = workbook.getWorksheet("Pilihan Master Data")!;
+    expect(choices.getColumn(1).values).toEqual(expect.arrayContaining(["D34", "D41", "INT"]));
     expect(String(sheet?.getCell("T1").value)).toBe("labeling_ctis");
-    expect(sheet?.getCell("T2").dataValidation.formulae?.[0]).toContain("INTERNASIONAL");
-    expect(sheet?.getCell("T2").dataValidation.formulae?.[0]).toContain("KL_PUSAT");
+    expect(sheet?.getCell("T2").dataValidation.formulae).toEqual(["LabelCtisPilihan"]);
+    expect(choices.getColumn(2).values).toEqual(expect.arrayContaining(["INTERNASIONAL", "KL_PUSAT"]));
   });
 
   it("previews a single Pembina Sektor change without recreating records", async () => {

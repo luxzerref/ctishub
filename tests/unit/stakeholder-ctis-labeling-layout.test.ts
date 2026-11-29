@@ -33,8 +33,9 @@ describe("Labeling CTIS end-to-end wiring", () => {
     const detail = read("src/components/stakeholders/stakeholder-detail.tsx");
     const list = read("src/components/stakeholders/stakeholder-list.tsx");
     expect(fields).toContain('name="labeling_ctis"');
-    expect(fields).toContain("ctisLabelsForSupervisor(supervisor)");
-    expect(fields).toContain("ctisLabelAllowedForSupervisor(current, nextSupervisor)");
+    expect(fields).toContain('useReferenceOptions("ctis_label", undefined, true)');
+    expect(fields).toContain("classificationPairError(");
+    expect(fields).toContain("option.supervisorOption?.code === supervisor");
     expect(fields).toContain("Pembina belum ditetapkan: semua Labeling CTIS dapat dipilih.");
     expect(create).toContain('labeling_ctis: String(form.get("labeling_ctis")');
     expect(edit).toContain('initialLabel={stakeholder.labeling_ctis}');
@@ -59,7 +60,9 @@ describe("Labeling CTIS end-to-end wiring", () => {
     expect(bulk).toContain('row.getCell(exportHeaders.indexOf("pembina_sektor") + 1).dataValidation');
     expect(bulk).toContain('const exportHeaders = bulkUpdateHeaders.filter(header => header !== "code")');
     expect(bulk).toContain("LABEL_SUPERVISOR_MISMATCH");
-    expect(bulk).toContain("ctisLabelAllowedForSupervisor");
+    expect(bulk).toContain("classificationPairError");
+    expect(mutations).toContain("await assertManagedClassification(transaction");
+    expect(importer).toContain("await assertManagedClassification(transaction");
   });
 
   it("allows only the new migration (or previous supervisor migrations) on isolated QA", () => {

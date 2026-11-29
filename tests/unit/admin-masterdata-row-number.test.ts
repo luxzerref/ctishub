@@ -14,7 +14,7 @@ describe("Master Data row numbers", () => {
     expect(source).toContain(
       source.includes("Master Data — Pilihan Formulir")
         ? 'colSpan={category === "industry_subsector" ? 6 : 5}'
-        : "colSpan={6}",
+        : "colSpan={5}",
     );
   });
 });

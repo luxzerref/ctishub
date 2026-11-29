@@ -56,6 +56,11 @@ function mockDashboardClient() {
     },
     sector: { findMany: async () => [{ id: "sector-qa", code: "SKT001", name: "Administrasi Pemerintahan" }] },
     workflowDefinition: { findMany: async () => [] },
+    referenceOption: { findMany: async () => [
+      { code: "KL_PUSAT", label: "K/L Pusat" },
+      { code: "TIK", label: "TIK" },
+      { code: "ID_CUSTOM", label: "Kategori Dinamis" },
+    ] },
     $transaction: async (operations: Array<Promise<unknown>>) => Promise.all(operations),
   };
   return { client: client as unknown as PrismaClient, groupByCalls };
@@ -77,6 +82,7 @@ describe("Dashboard live chart aggregates", () => {
     expect(stakeholders?.by_sector.map(({ count }) => count)).toContain(3);
     expect(stakeholders?.by_ctis_label.find(({ label_code }) => label_code === "KL_PUSAT")?.count).toBe(1);
     expect(stakeholders?.by_ctis_label.find(({ label_code }) => label_code === null)?.count).toBe(1);
+    expect(stakeholders?.by_ctis_label.find(({ label_code }) => label_code === "ID_CUSTOM")).toMatchObject({ label_name: "Kategori Dinamis", count: 0 });
     expect(stakeholders?.by_ctis_label.reduce((sum, row) => sum + row.count, 0)).toBe(3);
     expect(stakeholders?.by_implementation_year).toEqual([
       { year: 2023, count: 2, by_status: [{ status: "active", count: 2 }] },

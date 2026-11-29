@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockDb = vi.hoisted(() => ({
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
-  referenceOption: { findUnique: vi.fn(), findMany: vi.fn(), delete: vi.fn() },
+  referenceOption: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), delete: vi.fn() },
   stakeholder: { count: vi.fn(), groupBy: vi.fn() },
   ctisActivity: { count: vi.fn(), groupBy: vi.fn() },
   vmAsset: { count: vi.fn(), groupBy: vi.fn() },
@@ -49,6 +49,7 @@ describe("safe DELETE Master Data reference options", () => {
       category: "activity_type", code: "TEST_ACTIVITY", label: "Test Activity",
     });
     mockDb.stakeholder.count.mockResolvedValue(0);
+    mockDb.referenceOption.count.mockResolvedValue(0);
     mockDb.ctisActivity.count.mockResolvedValue(0);
     mockDb.vmAsset.count.mockResolvedValue(0);
     mockDb.referenceOption.delete.mockResolvedValue({ id: "ref-001" });
@@ -115,6 +116,29 @@ describe("safe DELETE Master Data reference options", () => {
     expect(mockDb.referenceOption.delete).not.toHaveBeenCalled();
   });
 
+  it("blocks deletion of a Pembina still linked to Labeling CTIS", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    mockDb.referenceOption.findUnique.mockResolvedValue({
+      id: "ref-001", category: "sector_supervisor", code: "D34", label: "Pembina",
+    });
+    mockDb.referenceOption.count.mockResolvedValue(1);
+    const response = await deleteReference(request, params);
+    expect(response.status).toBe(409);
+    expect(mockDb.referenceOption.count).toHaveBeenCalledWith({ where: { supervisorOptionId: "ref-001" } });
+    expect(mockDb.referenceOption.delete).not.toHaveBeenCalled();
+  });
+
+  it("blocks deletion of a CTIS label assigned to a stakeholder", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
+    mockDb.referenceOption.findUnique.mockResolvedValue({
+      id: "ref-001", category: "ctis_label", code: "PENDIDIKAN", label: "Pendidikan",
+    });
+    mockDb.stakeholder.count.mockResolvedValue(1);
+    const response = await deleteReference(request, params);
+    expect(response.status).toBe(409);
+    expect(mockDb.referenceOption.delete).not.toHaveBeenCalled();
+  });
+
   it("returns 404 when the reference is absent", async () => {
     vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor });
     mockDb.$queryRaw.mockResolvedValue([]);
@@ -169,8 +193,10 @@ describe("reference usage badges and labels", () => {
       }]);
       const groupKey: Record<ReferenceCategory, string> = {
         organization_type: "stakeholderType",
-        ownership_type: "stakeholderType",
-        industry_subsector: "stakeholderType",
+        ownership_type: "ownershipOptionId",
+        industry_subsector: "subsectorOptionId",
+        sector_supervisor: "sectorSupervisorOptionId",
+        ctis_label: "ctisLabelOptionId",
         activity_type: "activityType",
         vm_environment: "environment",
         vm_operating_system: "operatingSystem",

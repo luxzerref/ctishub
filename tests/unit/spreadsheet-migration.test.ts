@@ -86,8 +86,8 @@ describe("CTIS secure bulk import", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.read(Readable.from([bytes]));
     const sheet = wb.worksheets[0];
-    expect(sheet.getCell("A1").value).toBe("asset_code");
-    expect(sheet.getCell("B1").value).toBe("name");
+    expect(sheet.getCell("A1").value).toBe("name");
+    expect(sheet.getCell("B1").value).toBe("hostname");
     expect(wb.getWorksheet("Panduan")).toBeTruthy();
   });
 
@@ -187,6 +187,18 @@ describe("CTIS secure bulk import", () => {
     if (item.kind === "activities") {
       expect(item.input.stakeholderIds).toEqual(["stakeholder-1", "stakeholder-2"]);
     }
+  });
+
+  it("accepts VM names and Master Data labels without manually assigned codes", async () => {
+    db.referenceOption.findMany.mockResolvedValue([
+      { id: "env-1", category: "vm_environment", code: "PRODUCTION", label: "Production" },
+    ]);
+    const rows = [{ row: 2, values: { name: "VM CTIS", hostname: "ctis01", environment: "Production" } }];
+    const result = await prepareSpreadsheetImport("vm-assets", rows);
+    expect(result).toMatchObject({ valid: 1, invalid: 0 });
+    expect(result.candidates[0]).toMatchObject({ autoIdentity: true, input: { environment: "PRODUCTION" } });
+    const replay = await prepareSpreadsheetImport("vm-assets", [...rows, { ...rows[0], row: 3 }]);
+    expect(replay.rows[1].errors).toContain("DUPLICATE_FILE_CODE");
   });
 
   it("keeps commit disabled until the staging operator opts in", async () => {
