@@ -11,6 +11,9 @@ import { AdminNoticeDialog } from "@/components/admin/admin-notice-dialog";
 import { referenceDeleteBlocker, type SupervisorDependencies } from "@/modules/admin/master-data-delete";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
+import { MasterDataStyleFields, ImportAliasDetails } from "@/components/admin/master-data-style-fields";
+import { resolveBadgeTone } from "@/modules/reference/master-data-style";
+import { dashboardCtisVisual } from "@/components/dashboard/dashboard-category-visual";
 import {
   referenceCategories, type ReferenceCategory,
 } from "@/modules/reference/catalog";
@@ -21,6 +24,8 @@ type ReferenceRow = {
   code: string;
   label: string;
   description: string | null;
+  importAlias?: string | null;
+  badgeTone?: string | null;
   isActive: boolean;
   usageCount: number;
   supervisorUsage?: SupervisorDependencies;
@@ -32,8 +37,10 @@ type ReferenceRow = {
 
 // Reuse the same sector color palette used in the Sector master table.
 // For non-sector choices, the neutral badge avoids implying a sector mapping.
-function referenceBadgeTone(category: ReferenceCategory, sector: { code: string; name: string } | undefined) {
-  return category === "industry_subsector" ? getSectorTone(sector?.code, sector?.name) : "neutral";
+function referenceBadgeTone(category: ReferenceCategory, sector: { code: string; name: string; badgeTone?: string | null } | undefined, row?: Pick<ReferenceRow, "code" | "badgeTone">) {
+  const fallback = category === "industry_subsector" ? getSectorTone(sector?.code, sector?.name, sector?.badgeTone)
+    : category === "ctis_label" ? dashboardCtisVisual(row?.code).tone : "neutral";
+  return resolveBadgeTone(row?.badgeTone, fallback);
 }
 
 export function ReferenceManagement({ category = "organization_type" }: { category?: ReferenceCategory }) {
@@ -46,11 +53,13 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
   const [editing, setEditing] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [alias, setAlias] = useState("");
+  const [tone, setTone] = useState("");
   const [subsectorSectorId, setSubsectorSectorId] = useState("");
   const [supervisorId, setSupervisorId] = useState("");
   const [supervisorChoices, setSupervisorChoices] = useState<ReferenceRow[]>([]);
   const [supervisorsLoaded, setSupervisorsLoaded] = useState(false);
-  const [sectors, setSectors] = useState<Array<{ id: string; code: string; name: string }>>([]);
+  const [sectors, setSectors] = useState<Array<{ id: string; code: string; name: string; badgeTone?: string | null }>>([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [search, setSearch] = useState("");
@@ -62,7 +71,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
 
   const visibleRows = useMemo(() => selectAdminTableRows(rows, {
     search,
-    searchText: (row) => [row.code, row.label, row.description ?? ""].join(" "),
+    searchText: (row) => [row.code, row.importAlias ?? "", row.label, row.description ?? ""].join(" "),
     filter: statusFilter,
     matchesFilter: (row, filter) => matchesAdminStatus(row.isActive, filter),
     sort, direction,
@@ -103,7 +112,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
     void fetch("/api/v1/stakeholders/sectors", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("LOAD_SECTORS_FAILED");
-        const result = await response.json() as { data: Array<{ id: string; code: string; name: string }> };
+        const result = await response.json() as { data: Array<{ id: string; code: string; name: string; badgeTone?: string | null }> };
         if (!controller.signal.aborted) setSectors(result.data);
       }).catch(() => { /* Other master categories do not depend on sectors. */ });
     return () => controller.abort();
@@ -114,6 +123,8 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
     setCreating(false);
     setLabel("");
     setDescription("");
+    setAlias("");
+    setTone("");
     setSubsectorSectorId("");
     setSupervisorId("");
   }
@@ -123,6 +134,8 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
     setEditing(row.id);
     setLabel(row.label);
     setDescription(row.description ?? "");
+    setAlias(row.importAlias ?? "");
+    setTone(row.badgeTone ?? "");
     setSubsectorSectorId(row.sectorId ?? "");
     setSupervisorId(row.supervisorOptionId ?? "");
     setFeedback("");
@@ -136,7 +149,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
     setFeedback("");
     try {
       const common = {
-        label, description: description || null,
+        label, description: description || null, import_alias: alias.trim() || null, badge_tone: tone || null,
         ...(category === "industry_subsector" ? { sector_id: subsectorSectorId } : {}),
         ...(category === "ctis_label" ? { supervisor_id: supervisorId || null } : {}),
       };
@@ -154,7 +167,10 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
       await load();
     } catch (cause) {
       const errorCode = cause instanceof Error ? cause.message : "SAVE_FAILED";
-      setError(errorCode === "INVALID_OWNERSHIP_CODE"
+      setError(errorCode === "ALREADY_EXISTS"
+        ? "Alias impor atau identitas sudah digunakan. Alias historis tetap dicadangkan untuk pemiliknya."
+        : errorCode === "INVALID_IMPORT_ALIAS" ? "Alias impor tidak valid. Gunakan huruf, angka dan garis bawah (2–64 karakter)."
+        : errorCode === "INVALID_OWNERSHIP_CODE"
         ? "Kode kepemilikan tambahan harus OWN010 sampai OWN999; OWN001–OWN009 adalah kode baku."
         : errorCode === "REFERENCE_CODE_EXISTS"
           ? "Kode ini sudah ada pada kategori yang sama. Gunakan kode unik."
@@ -287,6 +303,9 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)}
               value={description} />
           </label>
+          <MasterDataStyleFields name={label} alias={alias} onAliasChange={setAlias} tone={tone} onToneChange={setTone}
+            defaultTone={referenceBadgeTone(category, sectorById.get(subsectorSectorId), { code: rows.find(row => row.id === editing)?.code ?? "" })}
+            code={rows.find(row => row.id === editing)?.code} />
           <div className="form-actions">
             <CtisButton intent="neutral" icon="arrow-left" onClick={reset}>Batal</CtisButton>
             <CtisButton intent="save" icon="check-circle" busy={busy} disabled={category === "ctis_label" && !supervisorsLoaded} type="submit">
@@ -331,10 +350,10 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
                 <tr key={row.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
                   <td data-label="Nama">
-                    <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))}`}>{row.label}</span>
+                    <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""), row)}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                     {category === "ctis_label" ? <small className="admin-description">Pembina: {row.supervisorOption?.label ?? "Tanpa Pembina"}</small> : null}
-                    <details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{row.code}</code></details>
+                    <ImportAliasDetails code={row.code} importAlias={row.importAlias} />
                   </td>
                   {category === "industry_subsector" ? (
                     <td data-label="Sektor">{row.sectorId && sectorById.has(row.sectorId)

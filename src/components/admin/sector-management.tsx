@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
-import { SectorBadge } from "@/components/stakeholders/sector-badge";
+import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
+import { MasterDataStyleFields, ImportAliasDetails } from "@/components/admin/master-data-style-fields";
 import { AdminNoticeDialog } from "@/components/admin/admin-notice-dialog";
 import { sectorDeleteBlocker, type SectorDependencies } from "@/modules/admin/master-data-delete";
 
@@ -15,6 +16,8 @@ import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
 type Sector = {
   id: string; code: string; name: string; description: string | null; isActive: boolean;
   _count: SectorDependencies;
+  importAlias?: string | null;
+  badgeTone?: string | null;
 };
 
 type ApiResult<T> = { data?: T; error?: { code?: string } };
@@ -48,6 +51,8 @@ export function SectorManagement() {
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [alias, setAlias] = useState("");
+  const [tone, setTone] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState("name");
@@ -55,7 +60,7 @@ export function SectorManagement() {
 
   const visibleSectors = useMemo(() => selectAdminTableRows(sectors, {
     search,
-    searchText: (sector) => [sector.code, sector.name, sector.description ?? ""].join(" "),
+    searchText: (sector) => [sector.code, sector.importAlias ?? "", sector.name, sector.description ?? ""].join(" "),
     filter: statusFilter,
     matchesFilter: (sector, filter) => matchesAdminStatus(sector.isActive, filter),
     sort,
@@ -82,12 +87,13 @@ export function SectorManagement() {
   useEffect(() => { void load(); }, [load]);
 
   function resetForm() {
-    setCreating(false); setEditing(null); setName(""); setDescription("");
+    setCreating(false); setEditing(null); setName(""); setDescription(""); setAlias(""); setTone("");
   }
 
   function edit(sector: Sector) {
     setEditing(sector.id); setCreating(false);
     setName(sector.name); setDescription(sector.description ?? "");
+    setAlias(sector.importAlias ?? ""); setTone(sector.badgeTone ?? "");
     setFeedback("");
   }
 
@@ -98,11 +104,11 @@ export function SectorManagement() {
     try {
       if (editing) {
         await apiRequest("/api/v1/admin/sectors/" + encodeURIComponent(editing), "PATCH", {
-          name, description: description || null,
+          name, description: description || null, import_alias: alias.trim() || null, badge_tone: tone || null,
         });
       } else {
         await apiRequest("/api/v1/admin/sectors", "POST", {
-          name, description: description || null,
+          name, description: description || null, import_alias: alias.trim() || null, badge_tone: tone || null,
         });
       }
       resetForm();
@@ -110,7 +116,10 @@ export function SectorManagement() {
       await load();
     } catch (cause) {
       const errorCode = cause instanceof Error ? cause.message : "SAVE_FAILED";
-      setError(errorCode === "SECTOR_CODE_EXISTS"
+      setError(errorCode === "ALREADY_EXISTS"
+        ? "Alias impor atau identitas sudah digunakan. Pilih alias unik; alias historis tidak dapat diambil oleh record lain."
+        : errorCode === "INVALID_IMPORT_ALIAS" ? "Alias impor tidak valid. Gunakan huruf, angka dan garis bawah (2–64 karakter)."
+        : errorCode === "SECTOR_CODE_EXISTS"
         ? "Kode sektor sudah digunakan sektor lain. Pilih kode unik."
         : errorCode === "SECTOR_CODE_CHANGED"
           ? "Kode sektor berubah dari sesi lain. Muat ulang tabel sebelum mengedit."
@@ -197,6 +206,8 @@ export function SectorManagement() {
           <label className="field">Deskripsi
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)} value={description} />
           </label>
+          <MasterDataStyleFields name={name} alias={alias} onAliasChange={setAlias} tone={tone} onToneChange={setTone}
+            defaultTone={getSectorTone(sectors.find(row => row.id === editing)?.code, name)} code={sectors.find(row => row.id === editing)?.code} />
           <div className="form-actions">
             <CtisButton intent="neutral" icon="arrow-left" onClick={resetForm}>Batal</CtisButton>
             <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
@@ -235,7 +246,7 @@ export function SectorManagement() {
               {visibleSectors.map((sector, index) => (
                 <tr key={sector.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
-                  <td data-label="Sektor"><SectorBadge sector={{ code: sector.code, name: sector.name }} /><small className="admin-description">{sector.description}</small><details className="admin-legacy-reference"><summary>Referensi impor</summary><code>{sector.code}</code></details></td>
+                  <td data-label="Sektor"><SectorBadge sector={sector} /><small className="admin-description">{sector.description}</small><ImportAliasDetails code={sector.code} importAlias={sector.importAlias} /></td>
                   <td data-label="Digunakan">{sector._count.stakeholders} stakeholder<small className="admin-description">{sector._count.subsectorOptions} subsektor</small></td>
                   <td data-label="Status"><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions" data-label="Tindakan">

@@ -4535,3 +4535,12 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   .admin-master-switch .admin-master-reference-label{flex-basis:100%;border:0;padding-left:0;margin:6px 0 0;}
   .admin-notice-dialog{padding:20px;}
 }
+
+/* Shared persistent Master Data color picker. All swatches use the existing theme palette. */
+.master-badge-picker{grid-column:1/-1;min-width:0;margin:0;padding:14px;border:1px solid var(--edge);border-radius:10px;color:var(--ink);}
+.master-badge-picker legend{font:600 12px var(--sans);padding:0 6px;color:var(--secondary);}
+.master-badge-options{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.master-badge-option{background:var(--panel2);color:var(--ink);border:1px solid var(--edge);border-radius:8px;min-height:36px;padding:5px 9px;cursor:pointer;}
+.master-badge-option[aria-pressed="true"]{border:2px solid var(--menu-accent);padding:4px 8px;background:var(--menu-tint);}
+.master-badge-option:focus-visible{outline:2px solid var(--menu-accent);outline-offset:2px;}
+.master-badge-preview{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;color:var(--secondary);}
