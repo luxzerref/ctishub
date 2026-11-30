@@ -92,6 +92,23 @@ describe("Update-only Stakeholder XLSX", () => {
       input: { sectorSupervisorCode: "D41" } }]);
   });
 
+  it("resolves current and historical supervisor import aliases without changing identity", async () => {
+    const choices = [
+      { category: "sector_supervisor", code: "D41", label: "Pembina Keuangan", isActive: true,
+        importAlias: "FIN_QA", importAliases: [{ alias: "OLD_FIN_QA" }] },
+    ];
+    vi.mocked(prisma.referenceOption.findMany).mockResolvedValue(choices as never);
+    for (const value of ["FIN_QA", "old_fin_qa"]) {
+      const result = await prepare(await workbookWithChange(15, value));
+      expect(result.preview).toMatchObject({ invalid: 0, changed: 1 });
+      expect(result.updates[0].input.sectorSupervisorCode).toBe("D41");
+    }
+    const existing = { ...record, sectorSupervisorCode: "D41" };
+    const same = await prepare(await workbookWithChange(15, "OLD_FIN_QA", existing), existing);
+    expect(same.preview).toMatchObject({ invalid: 0, unchanged: 1 });
+    expect(same.updates).toHaveLength(0);
+  });
+
   it("previews Internal Uker BSSN as an update-only supervisor change", async () => {
     const bytes = await workbookWithChange(15, "INT");
     const result = await prepare(bytes);

@@ -172,13 +172,14 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
     column.numFmt = "@";
   });
   // Range-based lists avoid Excel's 255-character inline validation limit.
-  // Preserve legacy aliases in exported cells; the preview also accepts names.
+  // Keep canonical values in existing exported cells for safe no-op updates.
+  // Dropdowns use the preferred import alias, and historical aliases remain valid.
   const choices = workbook.addWorksheet("Pilihan Master Data");
   choices.addRow(["Pembina Sektor", "Labeling CTIS"]);
   const supervisors = catalog.supervisors.filter(row => row.isActive !== false);
   const labels = catalog.labels.filter(row => row.isActive !== false);
   for (let i = 0; i < Math.max(supervisors.length, labels.length); i++) {
-    choices.addRow([supervisors[i]?.code ?? "", labels[i]?.code ?? ""]);
+    choices.addRow([supervisors[i]?.importAlias ?? supervisors[i]?.code ?? "", labels[i]?.importAlias ?? labels[i]?.code ?? ""]);
   }
   if (supervisors.length) workbook.definedNames.add("'Pilihan Master Data'!$A$2:$A$" + (supervisors.length + 1), "PembinaPilihan");
   if (labels.length) workbook.definedNames.add("'Pilihan Master Data'!$B$2:$B$" + (labels.length + 1), "LabelCtisPilihan");
@@ -213,13 +214,13 @@ export async function exportStakeholdersForBulkUpdate(page: number): Promise<Buf
   instruction.addRow([]);
   instruction.addRow(["PEMBINA", "NAMA PEMBINA"]);
   for (const choice of supervisors) {
-    instruction.addRow([choice.code, choice.label]);
+    instruction.addRow([choice.importAlias ?? choice.code, choice.label]);
   }
   instruction.addRow([]);
   instruction.addRow(["KODE LABEL", "LABELING CTIS", "PEMBINA"]);
   for (const label of labels) {
-    instruction.addRow([label.code, label.label,
-      label.supervisorOption?.code ? label.supervisorOption.code + " (atau kosong)" : "Pembina harus kosong"]);
+    instruction.addRow([label.importAlias ?? label.code, label.label,
+      label.supervisorOption?.code ? (catalog.supervisors.find(row => row.code === label.supervisorOption?.code)?.importAlias ?? label.supervisorOption.code) + " (atau kosong)" : "Pembina harus kosong"]);
   }
   instruction.getColumn(1).width = 72;
   instruction.getColumn(2).width = 100;

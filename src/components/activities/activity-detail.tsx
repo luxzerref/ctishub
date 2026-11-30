@@ -1,6 +1,7 @@
 "use client";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -35,7 +36,7 @@ export function ActivityDetail({
   initialSaved?: boolean;
 }) {
   const [activity, setActivity] = useState<ActivityDto | null>(null);
-  const { options: activityTypeChoices } = useReferenceOptions("activity_type");
+  const { options: activityTypeChoices } = useReferenceOptions("activity_type", undefined, true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -150,7 +151,7 @@ export function ActivityDetail({
               <div>
                 <div className="crumb">CTIS / KEGIATAN</div>
                 <h2 id="activity-detail-title">{activity.title}</h2>
-                <p>{activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type}</p>
+                <p><MasterDataBadge label={activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type} tone={activityTypeChoices.find(choice => choice.code === activity.activity_type)?.badgeTone} /></p>
               </div>
               <div className="activity-detail-heading-actions">
                 <span className={`status-chip activity-status activity-status-${activity.status.toLowerCase()}`}>

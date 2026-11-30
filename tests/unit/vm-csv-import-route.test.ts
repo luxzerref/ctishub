@@ -60,6 +60,17 @@ describe("VM CSV import API", () => {
     }, "qa-admin", undefined, expect.anything());
   });
 
+  it("resolves a historical VM environment alias before creation", async () => {
+    const tx = { referenceOption: { findMany: vi.fn().mockResolvedValue([
+      { category: "vm_environment", code: "PROD", label: "Production", importAlias: "PRODUCTION", importAliases: [{ alias: "LIVE" }] },
+    ]) } };
+    vi.mocked(prisma.$transaction).mockImplementation(async fn =>
+      (fn as unknown as (tx: object) => Promise<unknown>)(tx) as never);
+    const result = await POST(request([{ asset_code: "QA-VM-2", name: "Demo VM", environment: "live" }]));
+    expect(result.status).toBe(201);
+    expect(createVmAsset).toHaveBeenCalledWith(expect.objectContaining({ environment: "PROD" }), "qa-admin", undefined, tx);
+  });
+
   it("rejects duplicate or secret columns before persisting anything", async () => {
     expect((await POST(request([
       { asset_code: "QA-1", name: "One" },

@@ -5,6 +5,7 @@ export type DashboardSectorRow = {
   sector_code: string;
   sector_name: string;
   count: number;
+  badge_tone?: string | null;
 };
 
 export type DashboardSectorOption = {

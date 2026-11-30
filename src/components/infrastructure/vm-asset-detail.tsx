@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import { displayReferenceValue } from "@/modules/reference/catalog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -37,9 +38,9 @@ export function VmAssetDetail({
   canRevealCredentials: boolean;
 }) {
   const [asset, setAsset] = useState<VmAssetDto | null>(null);
-  const { options: osOptions } = useReferenceOptions("vm_operating_system");
-  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor");
-  const { options: environmentOptions } = useReferenceOptions("vm_environment");
+  const { options: osOptions } = useReferenceOptions("vm_operating_system", undefined, true);
+  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor", undefined, true);
+  const { options: environmentOptions } = useReferenceOptions("vm_environment", undefined, true);
   const [credentials, setCredentials] = useState<VmCredentialDto[]>([]);
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
@@ -185,7 +186,7 @@ export function VmAssetDetail({
             <h2>{asset.name}</h2>
             <p>
               {asset.hostname ?? "Hostname belum dicatat"} ·{" "}
-              {displayReferenceValue(asset.environment, environmentOptions, "Environment belum ditetapkan")}
+              <MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions, "Environment belum ditetapkan")} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} />
             </p>
           </div>
           <span
@@ -300,15 +301,15 @@ export function VmAssetDetail({
               </div>
               <div>
                 <dt>Operating System</dt>
-                <dd>{displayReferenceValue(asset.operatingSystem, osOptions)}</dd>
+                <dd><MasterDataBadge label={displayReferenceValue(asset.operatingSystem, osOptions)} tone={osOptions.find(row => row.code === asset.operatingSystem)?.badgeTone} /></dd>
               </div>
               <div>
                 <dt>Hypervisor</dt>
-                <dd>{displayReferenceValue(asset.hypervisor, hypervisorOptions)}</dd>
+                <dd><MasterDataBadge label={displayReferenceValue(asset.hypervisor, hypervisorOptions)} tone={hypervisorOptions.find(row => row.code === asset.hypervisor)?.badgeTone} /></dd>
               </div>
               <div>
                 <dt>Environment</dt>
-                <dd>{displayReferenceValue(asset.environment, environmentOptions)}</dd>
+                <dd><MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions)} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} /></dd>
               </div>
               <div>
                 <dt>Spesifikasi</dt>

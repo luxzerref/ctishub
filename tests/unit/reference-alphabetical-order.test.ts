@@ -37,7 +37,7 @@ describe("automatic A-Z reference choice ordering", () => {
           ...(code === "organization_type" ? { code: { not: "organization" } } : {}),
         },
         select: {
-          code: true, label: true,
+          code: true, label: true, badgeTone: true,
           ...(code === "sector_supervisor" || code === "ctis_label" ? {
             id: true, isActive: true,
             supervisorOption: { select: { code: true } },
@@ -57,7 +57,7 @@ describe("automatic A-Z reference choice ordering", () => {
         where: { category: code },
         select: {
           id: true, category: true, code: true, label: true,
-          description: true, sectorId: true, sortOrder: true, isActive: true,
+          description: true, sectorId: true, sortOrder: true, isActive: true, importAlias: true, badgeTone: true,
           ...(code === "ctis_label" ? {
             supervisorOptionId: true,
             supervisorOption: { select: { label: true } },

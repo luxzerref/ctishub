@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { VmCsvImport } from "@/components/infrastructure/vm-csv-import";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import { displayReferenceValue } from "@/modules/reference/catalog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -53,9 +54,9 @@ export function VmInventory({
   canRestore: boolean;
 }) {
   const [assets, setAssets] = useState<VmAssetDto[]>([]);
-  const { options: osOptions } = useReferenceOptions("vm_operating_system");
-  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor");
-  const { options: environmentOptions } = useReferenceOptions("vm_environment");
+  const { options: osOptions } = useReferenceOptions("vm_operating_system", undefined, true);
+  const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor", undefined, true);
+  const { options: environmentOptions } = useReferenceOptions("vm_environment", undefined, true);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -496,9 +497,9 @@ export function VmInventory({
                       <small>{asset.hostname ?? "—"}</small>
                     </td>
                     <td>{asset.ipAddress ?? "—"}</td>
-                    <td>{displayReferenceValue(asset.operatingSystem, osOptions)}</td>
-                    <td>{displayReferenceValue(asset.hypervisor, hypervisorOptions)}</td>
-                    <td>{displayReferenceValue(asset.environment, environmentOptions)}</td>
+                    <td><MasterDataBadge label={displayReferenceValue(asset.operatingSystem, osOptions)} tone={osOptions.find(row => row.code === asset.operatingSystem)?.badgeTone} /></td>
+                    <td><MasterDataBadge label={displayReferenceValue(asset.hypervisor, hypervisorOptions)} tone={hypervisorOptions.find(row => row.code === asset.hypervisor)?.badgeTone} /></td>
+                    <td><MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions)} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} /></td>
                     <td>
                       {asset.vCPU ? `${asset.vCPU} vCPU` : "—"}
                       <small>{asset.ramGB ? `${asset.ramGB} GB RAM` : "RAM —"}</small>

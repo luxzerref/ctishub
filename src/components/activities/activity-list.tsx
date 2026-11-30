@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -323,7 +324,7 @@ export function ActivityList({
                     <td className="td-primary">
                       <Link href={`/activities/${encodeURIComponent(activity.id)}`}>{activity.title}</Link>
                     </td>
-                    <td>{activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type}</td>
+                    <td><MasterDataBadge label={activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type} tone={activityTypeChoices.find(choice => choice.code === activity.activity_type)?.badgeTone} /></td>
                     <td>
                       {!result.access.stakeholders ? <span className="text-muted" title="Memerlukan stakeholders:read">Terbatas</span>
                         : activity.stakeholders.length === 0 ? <span className="activity-internal">Internal</span>

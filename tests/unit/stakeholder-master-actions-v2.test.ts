@@ -47,7 +47,7 @@ describe("Master Data ownership extensions and visible actions", () => {
 
   it("uses the Sector badge palette and preserves subsector context", () => {
     expect(ui).toContain('import { SectorBadge, getSectorTone }');
-    expect(ui).toContain('referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""))');
+    expect(ui).toContain('referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""), row)');
     expect(ui).toContain('<SectorBadge sector={sectorById.get(row.sectorId)} />');
     expect(ui).toContain("admin-table-reference-subsector");
   });
