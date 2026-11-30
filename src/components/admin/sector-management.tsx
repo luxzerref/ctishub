@@ -207,7 +207,7 @@ export function SectorManagement() {
             <textarea maxLength={1000} onChange={(event) => setDescription(event.target.value)} value={description} />
           </label>
           <MasterDataStyleFields name={name} alias={alias} onAliasChange={setAlias} tone={tone} onToneChange={setTone}
-            defaultTone={getSectorTone(sectors.find(row => row.id === editing)?.code, name)} code={sectors.find(row => row.id === editing)?.code} />
+            defaultTone={getSectorTone(sectors.find(row => row.id === editing)?.code, name)} />
           <div className="form-actions">
             <CtisButton intent="neutral" icon="arrow-left" onClick={resetForm}>Batal</CtisButton>
             <CtisButton intent="save" icon="check-circle" busy={saving} type="submit">
@@ -246,7 +246,7 @@ export function SectorManagement() {
               {visibleSectors.map((sector, index) => (
                 <tr key={sector.id}>
                   <td className="admin-row-number" data-label="No.">{index + 1}</td>
-                  <td data-label="Sektor"><SectorBadge sector={sector} /><small className="admin-description">{sector.description}</small><ImportAliasDetails code={sector.code} importAlias={sector.importAlias} /></td>
+                  <td data-label="Sektor"><SectorBadge sector={sector} /><small className="admin-description">{sector.description}</small><ImportAliasDetails name={sector.name} importAlias={sector.importAlias} /></td>
                   <td data-label="Digunakan">{sector._count.stakeholders} stakeholder<small className="admin-description">{sector._count.subsectorOptions} subsektor</small></td>
                   <td data-label="Status"><span className={sector.isActive ? "admin-status admin-status-active" : "admin-status"}>{sector.isActive ? "Aktif" : "Nonaktif"}</span></td>
                   <td className="admin-actions" data-label="Tindakan">

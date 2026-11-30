@@ -177,7 +177,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
           : errorCode === "REFERENCE_CODE_CHANGED"
           ? "Kode sudah diubah oleh Administrator lain. Muat ulang daftar sebelum mengedit."
           : errorCode === "REFERENCE_DEFAULT_PROTECTED"
-            ? "Kode sistem 'organization' tidak boleh diubah."
+            ? "Pilihan baku sistem dilindungi."
             : errorCode === "CONCURRENT_CHANGE"
               ? "Data sedang berubah pada proses lain. Muat ulang daftar lalu coba lagi."
               : errorCode);
@@ -260,7 +260,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
       </div>
       <div className="admin-reference-filter">
         <div>
-          <p className="admin-hint">Pilihan pada formulir otomatis diurutkan berdasarkan Nama (A–Z). ID dibuat otomatis. Referensi impor lama masih dapat dilihat bila diperlukan.</p>
+          <p className="admin-hint">Pilihan pada formulir otomatis diurutkan berdasarkan Nama (A–Z). Alias impor dapat diatur melalui Edit. Alias sebelumnya tetap dikenali saat impor.</p>
           {category === "ownership_type" ? (
             <p className="admin-hint">Kategori kepemilikan baku dilindungi. Pilihan tambahan dapat dibuat tanpa kode dan hanya dapat dihapus jika belum digunakan.</p>
           ) : null}
@@ -283,7 +283,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
               Sektor induk subsektor
               <select required value={subsectorSectorId} onChange={(event) => setSubsectorSectorId(event.target.value)}>
                 <option value="">Pilih sektor</option>
-                {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.code} — {sector.name}</option>)}
+                {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
               </select>
             </label>
           ) : null}
@@ -304,8 +304,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
               value={description} />
           </label>
           <MasterDataStyleFields name={label} alias={alias} onAliasChange={setAlias} tone={tone} onToneChange={setTone}
-            defaultTone={referenceBadgeTone(category, sectorById.get(subsectorSectorId), { code: rows.find(row => row.id === editing)?.code ?? "" })}
-            code={rows.find(row => row.id === editing)?.code} />
+            defaultTone={referenceBadgeTone(category, sectorById.get(subsectorSectorId), { code: rows.find(row => row.id === editing)?.code ?? "" })} />
           <div className="form-actions">
             <CtisButton intent="neutral" icon="arrow-left" onClick={reset}>Batal</CtisButton>
             <CtisButton intent="save" icon="check-circle" busy={busy} disabled={category === "ctis_label" && !supervisorsLoaded} type="submit">
@@ -353,7 +352,7 @@ export function ReferenceManagement({ category = "organization_type" }: { catego
                     <span className={`sector-badge sector-badge-${referenceBadgeTone(category, sectorById.get(row.sectorId ?? ""), row)}`}>{row.label}</span>
                     {row.description ? <small className="admin-description">{row.description}</small> : null}
                     {category === "ctis_label" ? <small className="admin-description">Pembina: {row.supervisorOption?.label ?? "Tanpa Pembina"}</small> : null}
-                    <ImportAliasDetails code={row.code} importAlias={row.importAlias} />
+                    <ImportAliasDetails name={row.label} importAlias={row.importAlias} />
                   </td>
                   {category === "industry_subsector" ? (
                     <td data-label="Sektor">{row.sectorId && sectorById.has(row.sectorId)

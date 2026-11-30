@@ -1,16 +1,16 @@
 "use client";
 import { masterBadgeTones, resolveBadgeTone, type MasterBadgeTone } from "@/modules/reference/master-data-style";
 
-export function MasterDataStyleFields({ name, alias, onAliasChange, tone, onToneChange, defaultTone, code }: {
+export function MasterDataStyleFields({ name, alias, onAliasChange, tone, onToneChange, defaultTone }: {
   name: string; alias: string; onAliasChange: (value: string) => void;
-  tone: string; onToneChange: (value: string) => void; defaultTone: MasterBadgeTone; code?: string;
+  tone: string; onToneChange: (value: string) => void; defaultTone: MasterBadgeTone;
 }) {
   return (
     <>
       <label className="field">Alias impor (opsional)
         <input value={alias} maxLength={64} pattern="[A-Za-z][A-Za-z0-9_]{1,63}"
-          placeholder={code || "Contoh: PDK"} onChange={event => onAliasChange(event.target.value.toUpperCase())} />
-        <small>Gunakan huruf, angka dan garis bawah; 2–64 karakter. Alias sebelumnya tetap dikenali. ID dan kode teknis tidak berubah.</small>
+          placeholder="Contoh: PDK" onChange={event => onAliasChange(event.target.value.toUpperCase())} />
+        <small>Gunakan huruf, angka dan garis bawah; 2–64 karakter. Jika kosong, gunakan nama pilihan yang unik saat impor. Alias sebelumnya tetap dikenali.</small>
       </label>
       <fieldset className="master-badge-picker">
         <legend>Warna badge</legend>
@@ -32,9 +32,9 @@ export function MasterDataStyleFields({ name, alias, onAliasChange, tone, onTone
     </>
   );
 }
-export function ImportAliasDetails({ code, importAlias }: { code: string; importAlias?: string | null }) {
+export function ImportAliasDetails({ name, importAlias }: { name: string; importAlias?: string | null }) {
   return <details className="admin-legacy-reference"><summary>Referensi impor</summary>
-    <code>{importAlias || code}</code>
-    {importAlias && importAlias !== code ? <small className="admin-description">Kode teknis: {code}</small> : null}
+    <code>{importAlias || name}</code>
+    {!importAlias ? <small className="admin-description">Gunakan nama yang unik atau atur alias impor melalui Edit.</small> : null}
   </details>;
 }
