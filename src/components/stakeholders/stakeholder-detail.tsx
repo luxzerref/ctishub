@@ -12,6 +12,8 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
+import { dashboardCtisVisual } from "@/components/dashboard/dashboard-category-visual";
 import { classificationName } from "@/modules/stakeholders/managed-classification";
 import {
   stakeholderExactDate, stakeholderDatePrecisionUnknown, stakeholderYearDisplay,
@@ -21,7 +23,7 @@ import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { getStakeholderDisplayParts, resolveStakeholderTypeLabel } from "@/modules/stakeholders/display";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
-import { SectorBadge } from "@/components/stakeholders/sector-badge";
+import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
 import { Icon } from "@/components/ui/icon";
 import {
   StakeholderCsirtForm,
@@ -336,11 +338,11 @@ export function StakeholderDetail({
             <dl className="stakeholder-detail-grid">
               <div><dt>Nama lengkap / resmi</dt><dd>{stakeholder.legal_name ?? "Belum diisi"}</dd></div>
               <div><dt>Sektor</dt><dd>{stakeholder.sector?.name ?? "Belum ditetapkan"}</dd></div>
-              <div><dt>Pembina Sektor</dt><dd>{classificationName(stakeholder.pembina_sektor, supervisors)}</dd></div>
-              <div><dt>Labeling CTIS</dt><dd>{classificationName(stakeholder.labeling_ctis, ctisLabels)}</dd></div>
-              <div><dt>Jenis organisasi</dt><dd>{stakeholderTypeLabel}</dd></div>
-              <div><dt>Kepemilikan</dt><dd>{stakeholder.ownership_label ?? "Belum diisi"}</dd></div>
-              <div><dt>Subsektor</dt><dd>{stakeholder.industry_subsector_label ?? "Belum diisi"}</dd></div>
+              <div><dt>Pembina Sektor</dt><dd><MasterDataBadge label={classificationName(stakeholder.pembina_sektor, supervisors)} tone={supervisors.find(row => row.code === stakeholder.pembina_sektor)?.badgeTone} /></dd></div>
+              <div><dt>Labeling CTIS</dt><dd><MasterDataBadge label={classificationName(stakeholder.labeling_ctis, ctisLabels)} tone={ctisLabels.find(row => row.code === stakeholder.labeling_ctis)?.badgeTone} fallback={dashboardCtisVisual(stakeholder.labeling_ctis).tone} /></dd></div>
+              <div><dt>Jenis organisasi</dt><dd><MasterDataBadge label={stakeholderTypeLabel} tone={organizationTypes.find(row => row.code === stakeholder.stakeholder_type)?.badgeTone} /></dd></div>
+              <div><dt>Kepemilikan</dt><dd><MasterDataBadge label={stakeholder.ownership_label ?? "Belum diisi"} tone={stakeholder.ownership_badge_tone} /></dd></div>
+              <div><dt>Subsektor</dt><dd><MasterDataBadge label={stakeholder.industry_subsector_label ?? "Belum diisi"} tone={stakeholder.subsector_badge_tone} fallback={getSectorTone(stakeholder.sector?.code, stakeholder.sector?.name, stakeholder.sector?.badgeTone)} /></dd></div>
               <div><dt>Organisasi induk</dt><dd>{stakeholder.parent_stakeholder
                 ? <Link href={`/stakeholders/${encodeURIComponent(stakeholder.parent_stakeholder.id)}`}>
                     {stakeholder.parent_stakeholder.name}

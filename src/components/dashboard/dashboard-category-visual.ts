@@ -1,5 +1,6 @@
 import type { IconName } from "@/components/ui/icon";
 import { getSectorTone, type SectorTone } from "@/components/stakeholders/sector-badge";
+import { resolveBadgeTone } from "@/modules/reference/master-data-style";
 import type { CtisLabelCode } from "@/modules/stakeholders/ctis-labeling";
 
 /**
@@ -40,16 +41,16 @@ export const dashboardCtisCategoryVisual: Record<CtisLabelCode, DashboardCategor
 export function dashboardSectorVisual(
   code: string | null | undefined,
   name: string | null | undefined,
+  override?: string | null,
 ): DashboardCategoryVisual {
-  const tone = getSectorTone(code, name);
-  return { tone, icon: dashboardSectorIcons[tone] };
+  const defaultTone = getSectorTone(code, name);
+  return { tone: resolveBadgeTone(override, defaultTone), icon: dashboardSectorIcons[defaultTone] };
 }
 
-export function dashboardCtisVisual(code: string | null | undefined): DashboardCategoryVisual {
-  if (!code || !Object.prototype.hasOwnProperty.call(dashboardCtisCategoryVisual, code)) {
-    return { tone: "neutral", icon: "ellipsis" };
-  }
-  return dashboardCtisCategoryVisual[code as CtisLabelCode];
+export function dashboardCtisVisual(code: string | null | undefined, override?: string | null): DashboardCategoryVisual {
+  const defaults: DashboardCategoryVisual = code && Object.prototype.hasOwnProperty.call(dashboardCtisCategoryVisual, code)
+    ? dashboardCtisCategoryVisual[code as CtisLabelCode] : { tone: "neutral", icon: "ellipsis" };
+  return { ...defaults, tone: resolveBadgeTone(override, defaults.tone) };
 }
 
 const yearTones: readonly SectorTone[] = [

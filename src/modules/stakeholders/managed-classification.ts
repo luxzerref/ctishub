@@ -6,6 +6,9 @@ export type ManagedClassificationChoice = {
   code: string;
   label: string;
   isActive?: boolean;
+  importAlias?: string | null;
+  importAliases?: readonly { alias: string }[];
+  badgeTone?: string | null;
   supervisorOption?: { code: string } | null;
 };
 export type ClassificationCatalog = {

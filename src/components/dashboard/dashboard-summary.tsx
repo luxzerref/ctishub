@@ -374,7 +374,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                     <ul className="dashboard-sector-bars">
                       {visibleSectors.map((sector) => {
                         return (
-                          <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name)}`} key={sector.sector_id ?? sector.sector_code}>
+                          <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name, sector.badge_tone)}`} key={sector.sector_id ?? sector.sector_code}>
                             <Link
                               aria-label={`Lihat ${numberFormat.format(sector.count)} stakeholder pada sektor ${sector.sector_name}`}
                               href={stakeholderHref({ sectorId: sector.sector_id })}
@@ -417,7 +417,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                           name={row.label_name}
                           count={row.selectedCount}
                           maximum={ctisLabelMaximum}
-                          visual={dashboardCtisVisual(row.label_code)}
+                          visual={dashboardCtisVisual(row.label_code, row.badge_tone)}
                         />
                       ))}
                     </ul>
@@ -497,7 +497,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                         {rows.length ? rows.map((sector) => {
                           const sectorCount = sector.statusCount;
                           return (
-                            <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name)}`} key={sector.sector_id ?? sector.sector_code}>
+                            <li className={`dashboard-sector-tone-${getSectorTone(sector.sector_code, sector.sector_name, sector.badge_tone)}`} key={sector.sector_id ?? sector.sector_code}>
                               <Link
                                 aria-label={`Lihat ${numberFormat.format(sectorCount)} stakeholder status ${stakeholderStatusLabels[status]} pada sektor ${sector.sector_name}`}
                                 href={stakeholderHref({ sectorId: sector.sector_id, status })}

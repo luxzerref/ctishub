@@ -156,7 +156,7 @@ export async function prepareSpreadsheetImport(
   const activeRefs = await prisma.referenceOption.findMany({
     where: { category: { in: kind === "activities" ? ["activity_type"] :
       ["vm_operating_system", "vm_hypervisor", "vm_environment"] }, isActive: true },
-    select: { id: true, category: true, code: true, label: true },
+    select: { id: true, category: true, code: true, label: true, importAlias: true, importAliases: { select: { alias: true } } },
   });
   const resolve = (value: string, category: string, error: string, errors: string[]) => {
     if (!value) return value;

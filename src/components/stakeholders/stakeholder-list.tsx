@@ -7,6 +7,8 @@ import { Icon } from "@/components/ui/icon";
 import { CtisButton } from "@/components/ui/ctis-actions";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
+import { dashboardCtisVisual } from "@/components/dashboard/dashboard-category-visual";
 import { classificationName } from "@/modules/stakeholders/managed-classification";
 import { StakeholderAvatar } from "@/components/stakeholders/stakeholder-avatar";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
@@ -357,7 +359,7 @@ export function StakeholderList({
                   <div aria-hidden="true" className="stakeholder-sector-stack">
                     {result.summary.sectors.map((sector) => (
                       <span
-                        className={`sector-fill-${getSectorTone(sector.sector_code, sector.sector_name)}`}
+                        className={`sector-fill-${getSectorTone(sector.sector_code, sector.sector_name, sector.badge_tone)}`}
                         key={sector.sector_id ?? sector.sector_code}
                         style={{ width: `${(sector.count / sectorTotal) * 100}%` }}
                       />
@@ -366,7 +368,7 @@ export function StakeholderList({
                   <ul className="stakeholder-sector-legend">
                     {result.summary.sectors.map((sector) => (
                       <li key={sector.sector_id ?? sector.sector_code}>
-                        <span aria-hidden="true" className={`stakeholder-sector-dot sector-fill-${getSectorTone(sector.sector_code, sector.sector_name)}`} />
+                        <span aria-hidden="true" className={`stakeholder-sector-dot sector-fill-${getSectorTone(sector.sector_code, sector.sector_name, sector.badge_tone)}`} />
                         <span title={sector.sector_name}>{sector.sector_name}</span>
                         <strong>{sector.count}</strong>
                       </li>
@@ -580,11 +582,11 @@ export function StakeholderList({
                       />
                     </td>
                     {visibleColumns.has("sector") ? <td data-label="Sektor"><SectorBadge sector={stakeholder.sector} /></td> : null}
-                    {visibleColumns.has("organization") ? <td data-label="Jenis organisasi">{displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")}</td> : null}
-                    {visibleColumns.has("ownership") ? <td data-label="Kepemilikan">{stakeholder.ownership_label ?? "Belum diisi"}</td> : null}
-                    {visibleColumns.has("subsector") ? <td data-label="Subsektor">{stakeholder.industry_subsector_label ?? "Belum diisi"}</td> : null}
-                    {visibleColumns.has("supervisor") ? <td data-label="Pembina Sektor">{classificationName(stakeholder.pembina_sektor, supervisors)}</td> : null}
-                    {visibleColumns.has("ctis_label") ? <td data-label="Labeling CTIS">{classificationName(stakeholder.labeling_ctis, ctisLabels)}</td> : null}
+                    {visibleColumns.has("organization") ? <td data-label="Jenis organisasi"><MasterDataBadge label={displayReferenceValue(stakeholder.stakeholder_type, organizationTypes, "Belum diisi")} tone={organizationTypes.find(row => row.code === stakeholder.stakeholder_type)?.badgeTone} /></td> : null}
+                    {visibleColumns.has("ownership") ? <td data-label="Kepemilikan"><MasterDataBadge label={stakeholder.ownership_label ?? "Belum diisi"} tone={stakeholder.ownership_badge_tone} /></td> : null}
+                    {visibleColumns.has("subsector") ? <td data-label="Subsektor"><MasterDataBadge label={stakeholder.industry_subsector_label ?? "Belum diisi"} tone={stakeholder.subsector_badge_tone} fallback={getSectorTone(stakeholder.sector?.code, stakeholder.sector?.name, stakeholder.sector?.badgeTone)} /></td> : null}
+                    {visibleColumns.has("supervisor") ? <td data-label="Pembina Sektor"><MasterDataBadge label={classificationName(stakeholder.pembina_sektor, supervisors)} tone={supervisors.find(row => row.code === stakeholder.pembina_sektor)?.badgeTone} /></td> : null}
+                    {visibleColumns.has("ctis_label") ? <td data-label="Labeling CTIS"><MasterDataBadge label={classificationName(stakeholder.labeling_ctis, ctisLabels)} tone={ctisLabels.find(row => row.code === stakeholder.labeling_ctis)?.badgeTone} fallback={dashboardCtisVisual(stakeholder.labeling_ctis).tone} /></td> : null}
                     {visibleColumns.has("pic") ? <td data-label="PIC">{stakeholder.pic_name ?? <span className="text-muted">—</span>}</td> : null}
                     {visibleColumns.has("whitelist") ? <td data-label="Aset Whitelist">{stakeholder.ip_access_restricted ? <span className="text-muted" title="Memerlukan permission stakeholder-ip:read">Terbatas</span> : stakeholder.whitelist_asset_count ?? 0}</td> : null}
                     {visibleColumns.has("submitted") ? <td data-label="Tahun pengajuan">{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}

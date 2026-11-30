@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { ReferenceCategory } from "@/modules/reference/catalog";
 
-export type ReferenceChoice = { code: string; label: string; id?: string; isActive?: boolean; supervisorOption?: { code: string } | null };
+export type ReferenceChoice = { code: string; label: string; badgeTone?: string | null; id?: string; isActive?: boolean; supervisorOption?: { code: string } | null };
 
 export function useReferenceOptions(category: ReferenceCategory, sectorId?: string, includeInactive = false) {
   const [options, setOptions] = useState<ReferenceChoice[]>([]);

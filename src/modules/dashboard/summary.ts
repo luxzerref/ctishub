@@ -32,12 +32,13 @@ export type DashboardWorkflowSummary = {
 export type DashboardStakeholderSummary = {
   total: number;
   by_status: Array<{ status: string; count: number }>;
-  by_sector: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
+  by_sector: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number; badge_tone?: string | null }>;
   sector_options: Array<{ sector_id: string | null; sector_name: string }>;
   by_sector_status: Array<{
     sector_id: string | null;
     sector_code: string;
     sector_name: string;
+    badge_tone?: string | null;
     status: string;
     count: number;
   }>;
@@ -220,7 +221,7 @@ export async function getDashboardSummary(
     }),
     client.stakeholder.aggregate({ where, _max: { updatedAt: true } }),
     client.sector.findMany({
-      select: { id: true, code: true, name: true },
+      select: { id: true, code: true, name: true, badgeTone: true },
     }),
     client.workflowDefinition.findMany({
       where: { isActive: true },
@@ -255,7 +256,7 @@ export async function getDashboardSummary(
         },
       },
     }),
-    client.referenceOption.findMany({ where: { category: "ctis_label" }, select: { code: true, label: true }, orderBy: { label: "asc" } }),
+    client.referenceOption.findMany({ where: { category: "ctis_label" }, select: { code: true, label: true, badgeTone: true }, orderBy: { label: "asc" } }),
   ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
@@ -272,6 +273,7 @@ export async function getDashboardSummary(
       sector_id: sector.id,
       sector_code: sector.code,
       sector_name: sector.name,
+      ...(sector.badgeTone ? { badge_tone: sector.badgeTone } : {}),
       count: sectorCounts.get(sector.id) ?? 0,
     })),
     ...(!filters.sectorId || filters.sectorUnassigned
@@ -289,6 +291,7 @@ export async function getDashboardSummary(
       sector_id: sectorId,
       sector_code: sector?.code ?? "UNASSIGNED",
       sector_name: sector?.name ?? "Belum ditetapkan",
+      ...(sector?.badgeTone ? { badge_tone: sector.badgeTone } : {}),
       status,
       count: readAggregateCount(_count),
     };
@@ -297,7 +300,7 @@ export async function getDashboardSummary(
     labelStatusGroups.map(({ ctisLabelCode, status, _count }) => ({
       ctisLabelCode, status, count: readAggregateCount(_count),
     })),
-    ctisLabelCatalog.map(option => ({ code: option.code, name: option.label })),
+    ctisLabelCatalog.map(option => ({ code: option.code, name: option.label, badgeTone: option.badgeTone })),
   );
   const byImplementationYear = groupDashboardImplementationYears(
     implementationDateStatusGroups.map(({ implementedAt, status, _count }) => ({

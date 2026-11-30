@@ -44,9 +44,9 @@ export type StakeholderReadRecord = Pick<
   | "createdAt"
   | "updatedAt"
 > & {
-  sector: { id: string; code: string; name: string } | null;
-  ownershipOption?: { id: string; code: string; label: string } | null;
-  subsectorOption?: { id: string; code: string; label: string } | null;
+  sector: { id: string; code: string; name: string; badgeTone?: string | null } | null;
+  ownershipOption?: { id: string; code: string; label: string; badgeTone?: string | null } | null;
+  subsectorOption?: { id: string; code: string; label: string; badgeTone?: string | null } | null;
   parentStakeholder?: { id: string; code: string; name: string } | null;
   logo?: { updatedAt: Date } | null;
   sectorSupervisorCode?: string | null;
@@ -59,15 +59,17 @@ export type StakeholderReadDto = {
   name: string;
   legal_name: string | null;
   sector_id: string | null;
-  sector: { id: string; code: string; name: string } | null;
+  sector: { id: string; code: string; name: string; badgeTone?: string | null } | null;
   pembina_sektor?: string | null;
   labeling_ctis?: string | null;
   logo_url?: string | null;
   stakeholder_type: string | null;
   ownership_type: string | null;
   ownership_label: string | null;
+  ownership_badge_tone?: string | null;
   industry_subsector: string | null;
   industry_subsector_label: string | null;
+  subsector_badge_tone?: string | null;
   parent_stakeholder_id: string | null;
   parent_stakeholder: { id: string; code: string; name: string } | null;
   status: string;
@@ -93,10 +95,10 @@ export type StakeholderListResult = {
     total: number;
     status_counts: Record<StakeholderStatusFilter, number>;
     nda_reminders?: { expiring_30_days: number; expired: number } | null;
-    sectors: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number }>;
+    sectors: Array<{ sector_id: string | null; sector_code: string; sector_name: string; count: number; badge_tone?: string | null }>;
   };
   filters: {
-    sectors: Array<{ id: string; code: string; name: string }>;
+    sectors: Array<{ id: string; code: string; name: string; badgeTone?: string | null }>;
     workflow_stages: Array<{ id: string; code: string; label: string; workflow_name: string; version: string }>;
   };
   access: { nda: boolean; ip: boolean };
@@ -281,8 +283,10 @@ export function toStakeholderReadDto(record: StakeholderReadRecord): Stakeholder
     stakeholder_type: record.stakeholderType,
     ownership_type: record.ownershipOption?.code ?? null,
     ownership_label: record.ownershipOption?.label ?? null,
+    ...(record.ownershipOption?.badgeTone ? { ownership_badge_tone: record.ownershipOption.badgeTone } : {}),
     industry_subsector: record.subsectorOption?.code ?? null,
     industry_subsector_label: record.subsectorOption?.label ?? null,
+    ...(record.subsectorOption?.badgeTone ? { subsector_badge_tone: record.subsectorOption.badgeTone } : {}),
     parent_stakeholder_id: record.parentStakeholderId ?? null,
     parent_stakeholder: record.parentStakeholder ?? null,
     status: record.status,
@@ -393,8 +397,8 @@ export async function listStakeholders(
         sectorId: true,
         sectorSupervisorCode: true, ctisLabelCode: true,
         parentStakeholderId: true,
-        ownershipOption: { select: { id: true, code: true, label: true } },
-        subsectorOption: { select: { id: true, code: true, label: true } },
+        ownershipOption: { select: { id: true, code: true, label: true, badgeTone: true } },
+        subsectorOption: { select: { id: true, code: true, label: true, badgeTone: true } },
         parentStakeholder: { select: { id: true, code: true, name: true } },
         status: true,
         createdAt: true,
@@ -402,7 +406,7 @@ export async function listStakeholders(
         picName: true,
         submittedAt: true,
         implementedAt: true,
-        sector: { select: { id: true, code: true, name: true } },
+        sector: { select: { id: true, code: true, name: true, badgeTone: true } },
         logo: { select: { updatedAt: true } },
         workflowInstances: {
           where: { status: "active" },
@@ -433,7 +437,7 @@ export async function listStakeholders(
     prisma.sector.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
-      select: { id: true, code: true, name: true },
+      select: { id: true, code: true, name: true, badgeTone: true },
     }),
     prisma.workflowDefinition.findMany({
       where: { isActive: true },
@@ -510,6 +514,7 @@ export async function listStakeholders(
           sector_id: sectorId,
           sector_code: sector?.code ?? "UNASSIGNED",
           sector_name: sector?.name ?? "Belum ditetapkan",
+          ...(sector?.badgeTone ? { badge_tone: sector.badgeTone } : {}),
           count: _count && typeof _count === "object" && "_all" in _count ? _count._all ?? 0 : 0,
         };
       }).sort((left, right) => right.count - left.count || left.sector_name.localeCompare(right.sector_name)),
@@ -534,13 +539,13 @@ export async function getStakeholderById(id: string): Promise<StakeholderReadDto
       sectorId: true,
       sectorSupervisorCode: true, ctisLabelCode: true,
       parentStakeholderId: true,
-      ownershipOption: { select: { id: true, code: true, label: true } },
-      subsectorOption: { select: { id: true, code: true, label: true } },
+      ownershipOption: { select: { id: true, code: true, label: true, badgeTone: true } },
+      subsectorOption: { select: { id: true, code: true, label: true, badgeTone: true } },
       parentStakeholder: { select: { id: true, code: true, name: true } },
       status: true,
       createdAt: true,
       updatedAt: true,
-      sector: { select: { id: true, code: true, name: true } },
+      sector: { select: { id: true, code: true, name: true, badgeTone: true } },
       logo: { select: { updatedAt: true } },
     },
   });
@@ -559,8 +564,8 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       sectorId: true,
       sectorSupervisorCode: true, ctisLabelCode: true,
       parentStakeholderId: true,
-      ownershipOption: { select: { id: true, code: true, label: true } },
-      subsectorOption: { select: { id: true, code: true, label: true } },
+      ownershipOption: { select: { id: true, code: true, label: true, badgeTone: true } },
+      subsectorOption: { select: { id: true, code: true, label: true, badgeTone: true } },
       parentStakeholder: { select: { id: true, code: true, name: true } },
       status: true,
       createdAt: true,
@@ -573,7 +578,7 @@ export async function getStakeholderOverview(id: string, access: { csirt: boolea
       archivedAt: true,
       notes: true,
       isDemo: true,
-      sector: { select: { id: true, code: true, name: true } },
+      sector: { select: { id: true, code: true, name: true, badgeTone: true } },
       logo: { select: { updatedAt: true } },
       ...(access.csirt ? {
         csirt: {
@@ -751,10 +756,10 @@ export async function getStakeholderActivities(id: string): Promise<StakeholderA
   }));
 }
 
-export async function listStakeholderSectors(): Promise<Array<{ id: string; code: string; name: string }>> {
+export async function listStakeholderSectors(): Promise<Array<{ id: string; code: string; name: string; badgeTone?: string | null }>> {
   return prisma.sector.findMany({
     where: { isActive: true },
     orderBy: { name: "asc" },
-    select: { id: true, code: true, name: true },
+    select: { id: true, code: true, name: true, badgeTone: true },
   });
 }

@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 import { newInternalIdentity } from "@/lib/internal-identity";
+import { resolveReferenceAlias } from "@/modules/reference/resolve";
 import { loadClassificationCatalog } from "@/modules/stakeholders/managed-classification-db";
 import { classificationPairError, resolveClassificationAlias } from "@/modules/stakeholders/managed-classification";
 
@@ -168,20 +169,21 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
   const catalog = await loadClassificationCatalog();
   const sectors = await prisma.sector.findMany({
     where: { isActive: true },
-    select: { id: true, code: true },
+    select: { id: true, code: true, name: true, importAlias: true, importAliases: { select: { alias: true } } },
   });
-  const sectorIds = new Map(sectors.map((sector) => [sector.code.toLowerCase(), sector.id]));
+  const sectorChoices = sectors.map(sector => ({ ...sector, label: sector.name }));
+  const sectorIds = new Map(sectors.map(sector => [sector.code, sector.id]));
   const organizationTypes = await prisma.referenceOption.findMany({
     where: { category: "organization_type", isActive: true },
-    select: { code: true },
+    select: { id: true, code: true, label: true, importAlias: true, importAliases: { select: { alias: true } } },
   });
   const activeOrganizationTypes = new Set(organizationTypes.map((item) => item.code));
   const requestedParentCodes = [...new Set(rows.map(({ values }) => values.parent_stakeholder_code).filter(Boolean))];
   const requestedParentIds = [...new Set(rows.map(({ values }) => values.parent_stakeholder_id).filter(Boolean))];
   const [ownershipOptions, subsectorOptions, parents] = await Promise.all([
-    prisma.referenceOption.findMany({ where: { category: "ownership_type", isActive: true }, select: { code: true } }),
+    prisma.referenceOption.findMany({ where: { category: "ownership_type", isActive: true }, select: { id: true, code: true, label: true, importAlias: true, importAliases: { select: { alias: true } } } }),
     prisma.referenceOption.findMany({ where: { category: "industry_subsector", isActive: true },
-      select: { code: true, sectorId: true } }),
+      select: { id: true, code: true, label: true, sectorId: true, importAlias: true, importAliases: { select: { alias: true } } } }),
     requestedParentCodes.length || requestedParentIds.length
       ? prisma.stakeholder.findMany({ where: { archivedAt: null, OR: [{ code: { in: requestedParentCodes } }, { id: { in: requestedParentIds } }] },
           select: { id: true, code: true } })
@@ -203,16 +205,18 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
     const code = values.code || null;
     const name = values.name || null;
     const errors: string[] = [];
-    const sectorCode = values.sector_code?.toLowerCase();
+    const sectorCode = resolveReferenceAlias(values.sector_code || "", sectorChoices);
     const sectorId = sectorCode ? sectorIds.get(sectorCode) : null;
-    if (sectorCode && !sectorId) errors.push("INVALID_SECTOR");
-    const organizationType = values.stakeholder_type || "";
+    if (values.sector_code && !sectorId) errors.push("INVALID_SECTOR");
+    const organizationType = resolveReferenceAlias(values.stakeholder_type || "", organizationTypes) ?? "";
+    const ownershipType = resolveReferenceAlias(values.ownership_type || "", ownershipOptions);
+    const subsectorType = resolveReferenceAlias(values.industry_subsector || "", subsectorOptions.filter(item => item.sectorId === sectorId));
     if (!sectorId || !organizationType) errors.push("REQUIRED_CLASSIFICATION");
     if (!/^ORG00[1-9]$/.test(organizationType) || !activeOrganizationTypes.has(organizationType)) {
       errors.push("INVALID_STAKEHOLDER_TYPE");
     }
-    if (values.ownership_type && !validOwnership.has(values.ownership_type)) errors.push("INVALID_OWNERSHIP");
-    if (values.industry_subsector && subsectorsByCode.get(values.industry_subsector) !== sectorId) {
+    if (values.ownership_type && (!ownershipType || !validOwnership.has(ownershipType))) errors.push("INVALID_OWNERSHIP");
+    if (values.industry_subsector && (!subsectorType || subsectorsByCode.get(subsectorType) !== sectorId)) {
       errors.push("INVALID_SUBSECTOR");
     }
     const legacyParent = values.parent_stakeholder_code ? parentIds.get(values.parent_stakeholder_code) ?? null : null;
@@ -230,7 +234,7 @@ async function createPreview(rows: Array<{ row: number; values: Record<string, s
       if (supervisor === null || label === null || classificationPairError(catalog, supervisor, label)) {
         errors.push("INVALID_CTIS_LABEL_PARENT");
       }
-      const input = toMutationInput({ ...values, pembina_sektor: supervisor ?? "", labeling_ctis: label ?? "" }, sectorId ?? null, parentId);
+      const input = toMutationInput({ ...values, stakeholder_type: organizationType, ownership_type: ownershipType ?? "", industry_subsector: subsectorType ?? "", pembina_sektor: supervisor ?? "", labeling_ctis: label ?? "" }, sectorId ?? null, parentId);
       if (!input.name) throw new Error("REQUIRED_FIELD");
       if (input.code && incomingCodes.has(input.code.toLowerCase())) errors.push("DUPLICATE_FILE_CODE");
       if (incomingNames.has(input.name.toLowerCase())) errors.push("DUPLICATE_FILE_NAME");

@@ -4,6 +4,7 @@ export type DashboardStatusCount = { status: string; count: number };
 export type DashboardCtisLabelCount = {
   label_code: string | null;
   label_name: string;
+  badge_tone?: string | null;
   count: number;
   by_status: DashboardStatusCount[];
 };
@@ -35,19 +36,20 @@ function toStatusCounts(bucket: Bucket | undefined): DashboardStatusCount[] {
  * Full distribution includes known labels with zero values and an unassigned
  * bucket. Zero values are controlled by dashboard presentation, never faked.
  */
-export function groupDashboardCtisLabels(rows: readonly RawLabelStatus[], catalog: readonly { code: string; name: string }[] = ctisLabelOptions): DashboardCtisLabelCount[] {
+export function groupDashboardCtisLabels(rows: readonly RawLabelStatus[], catalog: readonly { code: string; name: string; badgeTone?: string | null }[] = ctisLabelOptions): DashboardCtisLabelCount[] {
   const grouped = new Map<string | null, Bucket>();
   for (const row of rows) addBucket(grouped, row.ctisLabelCode, row.status, row.count);
   const knownCodes = new Set<string>(catalog.map(item => item.code));
-  const codes: Array<{ code: string | null; name: string }> = [
-    ...catalog.map(item => ({ code: item.code as string | null, name: item.name })),
+  const codes: Array<{ code: string | null; name: string; badgeTone?: string | null }> = [
+    ...catalog.map(item => ({ code: item.code as string | null, name: item.name, badgeTone: item.badgeTone })),
     ...[...grouped.keys()]
       .filter((code): code is string => code !== null && !knownCodes.has(code))
       .sort().map(code => ({ code, name: code })),
     { code: null, name: "Belum ditetapkan" },
   ];
-  return codes.map(({ code, name }) => ({
+  return codes.map(({ code, name, badgeTone }) => ({
     label_code: code, label_name: name,
+    ...(badgeTone ? { badge_tone: badgeTone } : {}),
     count: grouped.get(code)?.count ?? 0,
     by_status: toStatusCounts(grouped.get(code)),
   }));

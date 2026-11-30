@@ -7,6 +7,7 @@ import { servicePermissionError, infrastructureApiError, permissionError } from 
 import { VM_CSV_HEADERS, MAX_VM_CSV_ROWS, MAX_VM_CSV_BYTES } from "@/modules/infrastructure/vm-assets/csv";
 import { parseVmAssetMutation, VmAssetInputError } from "@/modules/infrastructure/vm-assets/contract";
 import { createVmAsset } from "@/modules/infrastructure/vm-assets/mutations";
+import { resolveReferenceAlias } from "@/modules/reference/resolve";
 import { vmImportIdentity } from "@/modules/infrastructure/vm-assets/import-identity";
 
 export const runtime = "nodejs";
@@ -80,7 +81,22 @@ export async function POST(request: Request): Promise<Response> {
     // All-or-nothing: one invalid/duplicate VM rolls back the entire CSV.
     const ids = await prisma.$transaction(async transaction => {
       const created: string[] = [];
+      const referenceFields = [
+        ["operatingSystem", "vm_operating_system"], ["hypervisor", "vm_hypervisor"], ["environment", "vm_environment"],
+      ] as const;
+      const categories = referenceFields.filter(([field]) => rows.some(row => Boolean(row[field]))).map(([, category]) => category);
+      const choices = categories.length ? await transaction.referenceOption.findMany({
+        where: { isActive: true, category: { in: categories } },
+        select: { id: true, category: true, code: true, label: true, importAlias: true, importAliases: { select: { alias: true } } },
+      }) : [];
       for (const input of rows) {
+        for (const [field, category] of referenceFields) {
+          const value = input[field];
+          if (!value) continue;
+          const resolved = resolveReferenceAlias(value, choices.filter(item => item.category === category));
+          if (!resolved) throw new VmAssetInputError("INVALID_FIELD", field);
+          input[field] = resolved;
+        }
         created.push(input.assetCode ? await createVmAsset(input, authorization.actor.id, undefined, transaction)
           : await createVmAsset(input, authorization.actor.id, undefined, transaction, vmImportIdentity(input)));
       }

@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { parseStakeholderMutation, updateStakeholder, type StakeholderMutationInput } from "@/modules/stakeholders/mutations";
+import { resolveReferenceAlias } from "@/modules/reference/resolve";
 import { loadClassificationCatalog } from "@/modules/stakeholders/managed-classification-db";
 import { classificationPairError, resolveClassificationAlias } from "@/modules/stakeholders/managed-classification";
 import { stakeholderDateInput, type StakeholderDatePrecision } from "@/modules/stakeholders/year";
@@ -253,17 +254,18 @@ export async function prepareStakeholderBulkUpdate(
     },
   });
   const byId = new Map(records.map(record => [record.id, record]));
-  const sectorCodes = [...new Set(rows.map(row => row.values.sector_code)
-    .filter(code => !!code && code !== BULK_UPDATE_CLEAR))];
   const parentCodes = [...new Set(rows.map(row => row.values.parent_stakeholder_code)
     .filter(code => !!code && code !== BULK_UPDATE_CLEAR))];
-  const [sectors, parents] = await Promise.all([
-    prisma.sector.findMany({ where: { isActive: true, code: { in: sectorCodes } }, select: { id: true, code: true } }),
+  const [sectors, parents, referenceChoices] = await Promise.all([
+    prisma.sector.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true, importAlias: true, importAliases: { select: { alias: true } } } }),
     prisma.stakeholder.findMany({
       where: { archivedAt: null, code: { in: parentCodes } },
       select: { id: true, code: true },
     }),
+    prisma.referenceOption.findMany({ where: { isActive: true, category: { in: ["organization_type", "ownership_type", "industry_subsector"] } },
+      select: { id: true, category: true, code: true, label: true, sectorId: true, importAlias: true, importAliases: { select: { alias: true } } } }),
   ]);
+  const sectorChoices = sectors.map(sector => ({ ...sector, label: sector.name }));
   const sectorByCode = new Map(sectors.map(item => [item.code, item.id]));
   const parentByCode = new Map(parents.map(item => [item.code, item.id]));
   const seen = new Set<string>();
@@ -285,7 +287,12 @@ export async function prepareStakeholderBulkUpdate(
         (profile && version !== profile.version)) errors.push("VERSION_CONFLICT");
     const original = profile ? exportValues(profile) : null;
     const mutation: Record<string, string | null> = {};
-    if (original) {
+    if (original && profile) {
+      // Resolve the proposed sector first so subsector names are scoped correctly.
+      const proposedSector = values.sector_code;
+      const proposedSectorCode = proposedSector && proposedSector !== BULK_UPDATE_CLEAR && proposedSector !== original.sector_code
+        ? resolveReferenceAlias(proposedSector, sectorChoices) : original.sector_code;
+      const effectiveSectorId = proposedSectorCode === original.sector_code ? profile.sector?.id : sectorByCode.get(proposedSectorCode ?? "");
       for (const field of bulkUpdateHeaders.slice(3) as readonly Editable[]) {
         if (!(field in values)) continue;
         const proposed = values[field];
@@ -300,6 +307,20 @@ export async function prepareStakeholderBulkUpdate(
           const choices = field === "pembina_sektor" ? catalog.supervisors : catalog.labels;
           const resolved = resolveClassificationAlias(next, choices);
           if (resolved === null) { errors.push("LABEL_SUPERVISOR_MISMATCH"); continue; }
+          next = resolved;
+        }
+        if (next && field === "sector_code") {
+          const resolved = resolveReferenceAlias(next, sectorChoices);
+          if (!resolved) { errors.push("INVALID_SECTOR"); continue; }
+          next = resolved;
+        }
+        const referenceCategory = field === "stakeholder_type" ? "organization_type"
+          : field === "ownership_type" ? "ownership_type" : field === "industry_subsector" ? "industry_subsector" : null;
+        if (next && referenceCategory) {
+          const choices = referenceChoices.filter(item => item.category === referenceCategory &&
+            (referenceCategory !== "industry_subsector" || item.sectorId === effectiveSectorId));
+          const resolved = resolveReferenceAlias(next, choices);
+          if (!resolved) { errors.push("INVALID_FIELD_OR_DATE"); continue; }
           next = resolved;
         }
         if (next === original[field]) continue;

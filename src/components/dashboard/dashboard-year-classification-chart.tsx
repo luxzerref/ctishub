@@ -135,8 +135,9 @@ export function DashboardYearClassificationChart({
                   ? dashboardSectorVisual(
                     stakeholder.by_sector.find((sector) => sector.sector_id === category.code)?.sector_code,
                     category.name,
+                    stakeholder.by_sector.find(sector => sector.sector_id === category.code)?.badge_tone,
                   )
-                  : dashboardCtisVisual(category.code)}
+                  : dashboardCtisVisual(category.code, stakeholder.by_ctis_label.find(row => row.label_code === category.code)?.badge_tone)}
               />
             ))}
           </ul>
