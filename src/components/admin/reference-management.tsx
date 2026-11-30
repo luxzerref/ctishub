@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 
 import { apiRequest } from "@/components/admin/sector-management";
+import { AdminNoticeDialog } from "@/components/admin/admin-notice-dialog";
 import { referenceDeleteBlocker, type SupervisorDependencies } from "@/modules/admin/master-data-delete";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge, getSectorTone } from "@/components/stakeholders/sector-badge";
@@ -35,9 +36,9 @@ function referenceBadgeTone(category: ReferenceCategory, sector: { code: string;
   return category === "industry_subsector" ? getSectorTone(sector?.code, sector?.name) : "neutral";
 }
 
-export function ReferenceManagement() {
+export function ReferenceManagement({ category = "organization_type" }: { category?: ReferenceCategory }) {
   const [tableView, setTableView] = useState<CtisTableViewMode>("table");
-  const [category, setCategory] = useState<ReferenceCategory>("organization_type");
+  const categoryLabel = referenceCategories.find(item => item.code === category)?.label ?? "Pilihan Formulir";
   const [rows, setRows] = useState<ReferenceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -225,9 +226,10 @@ export function ReferenceManagement() {
 
   return (
     <section aria-labelledby="master-reference-title" className="panel admin-panel">
+      {/* Master Data — Pilihan Formulir: the selected category determines the heading. */}
       <div className="panel-head">
         <div>
-          <h2 id="master-reference-title">Master Data — Pilihan Formulir</h2>
+          <h2 id="master-reference-title">Master Data — {categoryLabel}</h2>
           <p>Kelola jenis organisasi, kepemilikan, subsektor, Pembina Sektor, Labeling CTIS, kegiatan, serta referensi VM.</p>
         </div>
         <CtisButton intent={creating ? "neutral" : "save"}
@@ -241,18 +243,6 @@ export function ReferenceManagement() {
         </CtisButton>
       </div>
       <div className="admin-reference-filter">
-        <label className="field">
-          Kategori master data
-          <select onChange={(event) => {
-            reset();
-            setCategory(event.target.value as ReferenceCategory);
-            setFeedback("");
-          }} value={category}>
-            {referenceCategories.map((item) => (
-              <option key={item.code} value={item.code}>{item.label}</option>
-            ))}
-          </select>
-        </label>
         <div>
           <p className="admin-hint">Pilihan pada formulir otomatis diurutkan berdasarkan Nama (A–Z). ID dibuat otomatis. Referensi impor lama masih dapat dilihat bila diperlukan.</p>
           {category === "ownership_type" ? (
@@ -260,8 +250,8 @@ export function ReferenceManagement() {
           ) : null}
         </div>
       </div>
-      {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
-      {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
+      <AdminNoticeDialog error={error} feedback={feedback}
+        onDismiss={() => { setError(""); setFeedback(""); }} />
       {creating || editing ? (
         <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void submit(event)}>
           <CtisFormSection title={editing ? "Edit pilihan formulir" : "Tambah pilihan formulir"}

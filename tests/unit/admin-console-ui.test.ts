@@ -72,6 +72,9 @@ describe("JUSTCTIS Administration UI permission smoke checks", () => {
     expect(html).toContain('aria-label="Kelompok Master Data"');
     expect(html).toContain("Sektor");
     expect(html).toContain("Pilihan Formulir");
+    for (const category of ["Jenis Organisasi", "Kepemilikan", "Subsektor Kegiatan", "Pembina Sektor", "Labeling CTIS", "Jenis Kegiatan", "Lingkungan VM", "Sistem Operasi VM", "Hypervisor"]) {
+      expect(html).toContain(category);
+    }
     expect(html).toContain("Master Data — Sektor");
     expect(html).toContain("Tambah Sektor");
     expect(html).toContain("Memuat sektor");

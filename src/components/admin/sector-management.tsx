@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AdminTableToolbar, adminStatusFilters, compareAdminText, matchesAdminStatus, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
 import { CtisButton, CtisFormSection } from "@/components/ui/ctis-actions";
 import { SectorBadge } from "@/components/stakeholders/sector-badge";
+import { AdminNoticeDialog } from "@/components/admin/admin-notice-dialog";
 import { sectorDeleteBlocker, type SectorDependencies } from "@/modules/admin/master-data-delete";
 
 import { SESSION_INVALIDATED_EVENT } from "@/components/auth/session-lock";
@@ -182,8 +183,8 @@ export function SectorManagement() {
           {creating ? "Batal" : "Tambah Sektor"}
         </CtisButton>
       </div>
-      {error ? <p className="form-error" role="alert">Kesalahan: {error}</p> : null}
-      {feedback ? <p className="admin-feedback" role="status">{feedback}</p> : null}
+      <AdminNoticeDialog error={error} feedback={feedback}
+        onDismiss={() => { setError(""); setFeedback(""); }} />
       {(creating || editing) ? (
         <form className="form-grid admin-edit-form ctis-form-layout" onSubmit={(event) => void save(event)}>
           <CtisFormSection title={editing ? "Edit sektor IIV" : "Tambah sektor IIV"}

@@ -22,6 +22,7 @@ describe("Master Data deletion feedback", () => {
       const handler = source.slice(source.indexOf("async function remove("));
       expect(handler.indexOf("const blocker = " + blocker)).toBeLessThan(handler.indexOf("window.confirm("));
       expect(handler).toContain('setError(blocker);');
+      expect(source).toContain("<AdminNoticeDialog error={error} feedback={feedback}");
     }
   });
 });

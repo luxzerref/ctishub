@@ -7,7 +7,7 @@ export async function GET() {
       where: { action: { startsWith: "administration." } },
       orderBy: { createdAt: "desc" }, take: 100,
       select: {
-        id: true, action: true, entityType: true, entityId: true, createdAt: true,
+        id: true, action: true, entityType: true, entityId: true, createdAt: true, source: true,
         actor: { select: { fullName: true, email: true } },
       },
     });

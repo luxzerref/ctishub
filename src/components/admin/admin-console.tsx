@@ -12,6 +12,8 @@ import { UserManagement } from "@/components/admin/user-management";
 import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
 import { SectionHero } from "@/components/layout/section-hero";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { referenceCategories, type ReferenceCategory } from "@/modules/reference/catalog";
+import { auditActorDisplay } from "@/modules/admin/audit-actor-display";
 
 type Section = "sectors" | "users" | "roles" | "audit" | "imports" | "integrations";
 const adminSectionIcons: Record<Section, IconName> = {
@@ -25,6 +27,7 @@ const adminSectionIcons: Record<Section, IconName> = {
 type AuditRecord = {
   id: string; action: string; entityType: string; entityId: string; createdAt: string;
   actor: { fullName: string; email: string } | null;
+  source?: string | null;
 };
 
 function AuditManagement() {
@@ -46,14 +49,14 @@ function AuditManagement() {
     search,
     searchText: (entry) => [
       entry.action, entry.entityType, entry.entityId,
-      entry.actor?.fullName ?? "", entry.actor?.email ?? "",
+      auditActorDisplay(entry).name, auditActorDisplay(entry).detail,
     ].join(" "),
     filter: entityFilter,
     matchesFilter: (entry, filter) => filter === "all" || entry.entityType === filter,
     sort, direction,
     comparators: {
       date: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-      actor: (a, b) => compareAdminText(a.actor?.fullName ?? "", b.actor?.fullName ?? ""),
+      actor: (a, b) => compareAdminText(auditActorDisplay(a).name, auditActorDisplay(b).name),
       action: (a, b) => compareAdminText(a.action, b.action),
       entity: (a, b) => compareAdminText(a.entityType, b.entityType),
     },
@@ -75,7 +78,7 @@ function AuditManagement() {
       <div className="panel-head">
         <div>
           <h2 id="admin-audit-title">Audit Administrasi</h2>
-          <p>100 aktivitas terbaru terkait sektor, pengguna, dan role.</p>
+          <p>100 aktivitas administrasi terbaru. Operator terminal menunjukkan aktivitas CLI QA tanpa akun web terkait.</p>
         </div>
         <button className="action-button secondary" onClick={() => void load()} type="button">Muat ulang</button>
       </div>
@@ -113,7 +116,7 @@ function AuditManagement() {
                   <td>{new Intl.DateTimeFormat("id-ID", {
                     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
                   }).format(new Date(entry.createdAt))}</td>
-                  <td>{entry.actor?.fullName ?? "Operator"}<small className="admin-description">{entry.actor?.email}</small></td>
+                  <td>{auditActorDisplay(entry).name}<small className="admin-description">{auditActorDisplay(entry).detail}</small></td>
                   <td>{entry.action}</td>
                   <td>{entry.entityType}</td>
                 </tr>
@@ -146,7 +149,7 @@ export function AdminConsole({
     ...(canHermesLink ? [{ id: "integrations" as const, name: "Integrasi", description: "Hermes Telegram" }] : []),
   ];
   const [section, setSection] = useState<Section>(available[0]?.id ?? "audit");
-  const [masterSection, setMasterSection] = useState<"sectors" | "references">("sectors");
+  const [masterSection, setMasterSection] = useState<"sectors" | ReferenceCategory>("sectors");
 
   return (
     <div className="admin-console">
@@ -184,16 +187,17 @@ export function AdminConsole({
             >
               Sektor
             </button>
-            <button
-              aria-pressed={masterSection === "references"}
-              className={masterSection === "references" ? "admin-master-tab active" : "admin-master-tab"}
-              onClick={() => setMasterSection("references")}
-              type="button"
-            >
-              Pilihan Formulir
-            </button>
+            <span className="admin-master-reference-label">Pilihan Formulir</span>
+            {referenceCategories.map(item => (
+              <button key={item.code}
+                aria-pressed={masterSection === item.code}
+                className={masterSection === item.code ? "admin-master-tab active" : "admin-master-tab"}
+                onClick={() => setMasterSection(item.code)} type="button">
+                {item.label}
+              </button>
+            ))}
           </div>
-          {masterSection === "sectors" ? <SectorManagement /> : <ReferenceManagement />}
+          {masterSection === "sectors" ? <SectorManagement /> : <ReferenceManagement key={masterSection} category={masterSection} />}
         </div>
       ) : null}
       {section === "users" && canUsers ? <UserManagement currentUserId={currentUserId} /> : null}
