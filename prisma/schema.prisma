@@ -101,6 +101,10 @@ model Sector {
   stakeholders Stakeholder[]
 
   subsectorOptions ReferenceOption[] @relation("SubsectorSector")
+  importAlias String?
+  badgeTone String?
+  importAliases MasterImportAlias[]
+
   @@map("sectors")
 }
 
@@ -138,6 +142,10 @@ model ReferenceOption {
   @@unique([category, code])
   @@index([category, isActive, sortOrder])
   @@index([category, sectorId, isActive, label])
+  importAlias String?
+  badgeTone String?
+  importAliases MasterImportAlias[]
+
   @@map("reference_options")
 }
 
@@ -871,4 +879,18 @@ model NextcloudFolderSync {
   itemsCount     Int?
 
   @@map("nextcloud_folder_sync")
+}
+
+model MasterImportAlias {
+  scope String
+  alias String
+  sectorId String?
+  referenceOptionId String?
+  sector Sector? @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  referenceOption ReferenceOption? @relation(fields: [referenceOptionId], references: [id], onDelete: Cascade)
+
+  @@id([scope, alias])
+  @@index([sectorId])
+  @@index([referenceOptionId])
+  @@map("master_import_aliases")
 }

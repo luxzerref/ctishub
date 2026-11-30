@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { newInternalIdentity } from "@/lib/internal-identity";
+import { masterDataStyleData, parseMasterDataStyle, type MasterDataStyleWrite } from "@/modules/admin/master-data-style-input";
 
 import { prisma } from "@/lib/prisma";
 import { booleanField, identifier, optionalText, reject, requiredText } from "@/modules/admin/common";
 
-export type SectorWrite = {
+export type SectorWrite = MasterDataStyleWrite & {
   code?: string; expected_code?: string; confirm_code_change?: boolean;
   name?: string; description?: string | null; is_active?: boolean;
 };
@@ -14,6 +15,7 @@ export function parseSectorCreate(data: Record<string, unknown>): SectorWrite {
   if (code !== undefined && !/^[A-Z][A-Z0-9_]{2,63}$/.test(code)) reject("INVALID_SECTOR_CODE");
   const name = requiredText(data.name, 160);
   return {
+    ...parseMasterDataStyle(data),
     code,
     name,
     description: optionalText(data.description, 1000),
@@ -23,7 +25,7 @@ export function parseSectorCreate(data: Record<string, unknown>): SectorWrite {
 
 export function parseSectorUpdate(data: Record<string, unknown>): SectorWrite {
   if (!Object.keys(data).length) reject("EMPTY_UPDATE");
-  const result: SectorWrite = {};
+  const result: SectorWrite = parseMasterDataStyle(data);
   if ("code" in data) {
     const code = requiredText(data.code, 64).toUpperCase();
     if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)) reject("INVALID_SECTOR_CODE");
@@ -40,7 +42,7 @@ export function parseSectorUpdate(data: Record<string, unknown>): SectorWrite {
 export async function listSectorsAdmin() {
   return prisma.sector.findMany({
     select: {
-      id: true, code: true, name: true, description: true, isActive: true,
+      id: true, code: true, name: true, description: true, isActive: true, importAlias: true, badgeTone: true,
       _count: { select: { stakeholders: true, subsectorOptions: true } },
     },
     orderBy: [{ name: "asc" }],
@@ -61,11 +63,12 @@ export async function createSectorAdmin(input: SectorWrite, actorId: string) {
       data: {
         ...(generatedId ? { id: generatedId } : {}), code, name: input.name!, description: input.description ?? null,
         isActive: input.is_active ?? true,
+        ...masterDataStyleData(input),
       }, select: { id: true },
     });
     await tx.auditLog.create({
       data: { actorId, action: "administration.sector.created", entityType: "sector", entityId: sector.id,
-        details: { code, name: input.name } },
+        details: { code, name: input.name, ...masterDataStyleData(input) } },
     });
     return sector.id;
   });
@@ -98,6 +101,7 @@ export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, ac
     }
     const updated = await tx.sector.update({
       where: { id }, data: {
+        ...masterDataStyleData(input),
         ...(rename ? { code: input.code } : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -110,6 +114,8 @@ export async function updateSectorAdmin(idInput: unknown, input: SectorWrite, ac
         details: { before: { code: existing.code, name: existing.name, is_active: existing.isActive },
           after: { code: rename ? input.code : existing.code,
             name: input.name ?? existing.name, is_active: input.is_active ?? existing.isActive },
+          ...(input.import_alias !== undefined ? { import_alias_before: existing.importAlias, import_alias_after: input.import_alias } : {}),
+          ...(input.badge_tone !== undefined ? { badge_tone_before: existing.badgeTone, badge_tone_after: input.badge_tone } : {}),
           reference_relation: "stakeholder.sectorId -> sector.id (stable)" } },
     });
     return updated.id;

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { newInternalIdentity } from "@/lib/internal-identity";
+import { masterDataStyleData, parseMasterDataStyle, type MasterDataStyleWrite } from "@/modules/admin/master-data-style-input";
 
 import { prisma } from "@/lib/prisma";
 import {
@@ -11,7 +12,7 @@ import { isProtectedReferenceOption, referenceCategories, type ReferenceCategory
 export { referenceCategories };
 export type { ReferenceCategory };
 
-export type ReferenceWrite = {
+export type ReferenceWrite = MasterDataStyleWrite & {
   category?: ReferenceCategory;
   code?: string;
   expected_code?: string;
@@ -52,6 +53,7 @@ export function parseReferenceCreate(data: Record<string, unknown>): ReferenceWr
     reject("INVALID_OWNERSHIP_CODE");
   }
   return {
+    ...parseMasterDataStyle(data),
     category, code, label: requiredText(data.label, 160),
     description: optionalText(data.description, 1000),
     is_active: data.is_active === undefined ? true : booleanField(data.is_active),
@@ -68,6 +70,7 @@ export function parseReferenceUpdate(data: Record<string, unknown>): ReferenceWr
   const code = "code" in data ? requiredText(data.code, 64).toUpperCase() : undefined;
   if (code && !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) reject("INVALID_REFERENCE_CODE");
   return {
+    ...parseMasterDataStyle(data),
     ...(code !== undefined ? { code } : {}),
     ...( "sector_id" in data ? { sector_id: identifier(data.sector_id) } : {}),
     ...("supervisor_id" in data ? { supervisor_id: data.supervisor_id == null || data.supervisor_id === "" ? null : identifier(data.supervisor_id) } : {}),
@@ -242,7 +245,7 @@ export async function listReferenceOptionsAdmin(category: ReferenceCategory) {
   const options = await prisma.referenceOption.findMany({
     where: { category },
     select: {
-      id: true, category: true, code: true, label: true, description: true,
+      id: true, category: true, code: true, label: true, description: true, importAlias: true, badgeTone: true,
       sectorId: true, sortOrder: true, isActive: true,
       ...(category === "ctis_label" ? { supervisorOptionId: true, supervisorOption: { select: { label: true } } } : {}),
       ...(category === "sector_supervisor" ? { _count: { select: { stakeholderSupervisors: true, supervisedLabels: true } } } : {}),
@@ -274,7 +277,7 @@ export async function listActiveReferenceOptions(category: ReferenceCategory, se
       ...(category === "industry_subsector" ? { sectorId: sectorId! } : {}),
       ...(category === "organization_type" ? { code: { not: "organization" } } : {}),
     },
-    select: { code: true, label: true, ...(category === "sector_supervisor" || category === "ctis_label" ? { id: true, isActive: true, supervisorOption: { select: { code: true } } } : {}) },
+    select: { code: true, label: true, badgeTone: true, ...(category === "sector_supervisor" || category === "ctis_label" ? { id: true, isActive: true, supervisorOption: { select: { code: true } } } : {}) },
     orderBy: [{ label: "asc" }, { code: "asc" }],
     take: 500,
   });
@@ -332,6 +335,7 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
         description: input.description ?? null,
         sectorId: input.category === "industry_subsector" ? input.sector_id : null,
         sortOrder: input.sort_order ?? 0, isActive: input.is_active ?? true,
+        ...masterDataStyleData(input),
         ...(input.category === "ctis_label" ? { supervisorOptionId: input.supervisor_id ?? null } : {}),
       },
       select: { id: true },
@@ -340,7 +344,7 @@ export async function createReferenceOption(input: ReferenceWrite, actorId: stri
       data: {
         actorId, action: "administration.reference.created",
         entityType: "reference_option", entityId: record.id,
-        details: { category: input.category, code: legacyCode, label: input.label },
+        details: { category: input.category, code: legacyCode, label: input.label, ...masterDataStyleData(input) },
       },
     });
     return record.id;
@@ -414,6 +418,7 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
     await tx.referenceOption.update({
       where: { id },
       data: {
+        ...masterDataStyleData(input),
         ...(renamed ? { code: input.code } : {}),
         ...(input.label !== undefined ? { label: input.label } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -444,6 +449,8 @@ export async function updateReferenceOption(idInput: unknown, input: ReferenceWr
             is_active: input.is_active ?? current.isActive,
           },
           ...(input.supervisor_id !== undefined ? { supervisor_before: current.supervisorOptionId, supervisor_after: input.supervisor_id } : {}),
+          ...(input.import_alias !== undefined ? { import_alias_before: current.importAlias, import_alias_after: input.import_alias } : {}),
+          ...(input.badge_tone !== undefined ? { badge_tone_before: current.badgeTone, badge_tone_after: input.badge_tone } : {}),
           migrated_records: migrated,
         },
       },

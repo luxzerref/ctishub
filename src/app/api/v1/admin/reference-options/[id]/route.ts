@@ -4,7 +4,7 @@ import { deleteReferenceOption, parseReferenceUpdate, updateReferenceOption } fr
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return adminRequest("administration:manage-master-data", "update reference option", async (actor) => {
     const input = parseReferenceUpdate(await jsonObject(request, [
-      "code", "expected_code", "confirm_code_change", "label", "description", "sort_order", "is_active", "sector_id", "supervisor_id",
+      "code", "expected_code", "confirm_code_change", "label", "description", "sort_order", "is_active", "sector_id", "supervisor_id", "import_alias", "badge_tone",
     ]));
     const id = await updateReferenceOption((await params).id, input, actor.id);
     return Response.json({ data: { id } });

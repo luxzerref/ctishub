@@ -8,7 +8,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return adminRequest("administration:manage-master-data", "create sector", async (actor) => {
-    const input = parseSectorCreate(await jsonObject(request, ["code", "name", "description", "is_active"]));
+    const input = parseSectorCreate(await jsonObject(request, ["code", "name", "description", "is_active", "import_alias", "badge_tone"]));
     const id = await createSectorAdmin(input, actor.id);
     return Response.json({ data: { id } }, { status: 201 });
   });
