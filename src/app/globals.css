@@ -984,10 +984,6 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   padding:10px 12px;border:1px solid var(--line);border-radius:9px;
   background:var(--panel);
 }
-.admin-master-switch>span{
-  margin-right:8px;font:600 10px/1.4 var(--mono);
-  text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
-}
 .admin-master-tab{
   min-height:35px;padding:8px 13px;border:1px solid var(--edge);border-radius:7px;
   background:var(--panel2);color:var(--secondary);
@@ -4512,9 +4508,6 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .admin-legacy-reference code{display:block;margin-top:4px;white-space:normal;overflow-wrap:anywhere;}
 
 /* Master Data category navigation and native, theme-aware result popup. */
-.admin-master-switch .admin-master-reference-label{
-  margin:0 2px 0 6px;padding-left:10px;border-left:1px solid var(--edge);
-}
 .admin-notice-dialog{
   width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);
   margin:auto;padding:24px;border:1px solid var(--edge);border-radius:16px;
@@ -4532,7 +4525,6 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 :root[data-theme="dark"] .admin-notice-success{color:#87d5ac;}
 .admin-notice-body .ctis-action{min-width:120px;justify-content:center;}
 @media(max-width:640px){
-  .admin-master-switch .admin-master-reference-label{flex-basis:100%;border:0;padding-left:0;margin:6px 0 0;}
   .admin-notice-dialog{padding:20px;}
 }
 

@@ -178,7 +178,6 @@ export function AdminConsole({
       {section === "sectors" && canMasterData ? (
         <div className="admin-master-workspace">
           <div aria-label="Kelompok Master Data" className="admin-master-switch" role="group">
-            <span>Pilih kelompok</span>
             <button
               aria-pressed={masterSection === "sectors"}
               className={masterSection === "sectors" ? "admin-master-tab active" : "admin-master-tab"}
@@ -187,7 +186,6 @@ export function AdminConsole({
             >
               Sektor
             </button>
-            <span className="admin-master-reference-label">Pilihan Formulir</span>
             {referenceCategories.map(item => (
               <button key={item.code}
                 aria-pressed={masterSection === item.code}
