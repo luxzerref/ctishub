@@ -125,7 +125,11 @@ describe("CTIS secure bulk import", () => {
       if (kind === "activities") {
         expect(sheet.getCell(2, column("starts_at_wib")).value).toBe("15-12-2026 09.00 WIB");
         expect(sheet.getCell(3, column("method")).dataValidation.allowBlank).toBe(true);
-        expect(sheet.getCell(3, column("status")).dataValidation.allowBlank).toBe(false);
+        // XLSX round-tripping may omit false-valued allowBlank attributes.
+        // An omitted flag is equivalent to false; true must still fail.
+        for (const field of ["activity_type", "status"]) {
+          expect(sheet.getCell(3, column(field)).dataValidation.allowBlank ?? false).toBe(false);
+        }
         const guide = wb.getWorksheet("Panduan");
         const guidance = (guide?.getColumn(1).values ?? []).toString();
         for (const status of ["SCHEDULED (Terjadwal)", "ONGOING (Berlangsung)", "COMPLETED (Selesai)", "CANCELLED (Dibatalkan)"]) expect(guidance).toContain(status);
