@@ -283,8 +283,11 @@ describe("CTIS secure bulk import", () => {
     const duplicate = await prepareSpreadsheetImport("activities", rows);
     expect(duplicate.rows[0].errors).toContain("DUPLICATE_CODE");
     db.ctisActivity.findMany.mockResolvedValue([]);
-    for (const override of [{ status: "" }, { title: "" }, { activity_type: "" }, { starts_at_wib: "" },
-      { ends_at_wib: "15-12-2026 08.00 WIB" }, { method: "OTHER" }]) {
+    const invalidOverrides: Array<Record<string, string>> = [
+      { status: "" }, { title: "" }, { activity_type: "" }, { starts_at_wib: "" },
+      { ends_at_wib: "15-12-2026 08.00 WIB" }, { method: "OTHER" },
+    ];
+    for (const override of invalidOverrides) {
       const invalid = await prepareSpreadsheetImport("activities", [{ row: 2, values: { ...rows[0].values, ...override } }]);
       expect(invalid).toMatchObject({ valid: 0, invalid: 1 });
     }
