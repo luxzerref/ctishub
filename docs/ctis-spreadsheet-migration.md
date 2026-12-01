@@ -11,9 +11,9 @@ Import yang didukung oleh UI Administrasi > Migrasi Excel:
 
 | Modul | Wajib | Kunci idempoten | Keterangan |
 | --- | --- | --- | --- |
-| Stakeholder | code, name, status | code | Menggunakan importer yang sudah ada; kode sektor dan jenis organisasi harus aktif di Master Data |
+| Stakeholder | name, status, sector_code, stakeholder_type | Identitas otomatis dan nama unik; code lama tetap didukung | Sektor dan jenis organisasi harus aktif di Master Data |
 | Kegiatan | title, activity_type, starts_at_wib, status | Identitas otomatis atau source_code lama | Waktu selesai, PIC, metode dan relasi stakeholder opsional |
-| Inventaris VM | asset_code, name | asset_code | Kolom OS, hypervisor, environment memakai kode Master Data |
+| Inventaris VM | name | Identitas otomatis dari hostname/nama atau asset_code lama | OS, hypervisor, environment memakai pilihan aktif Master Data |
 
 **Jangan unggah** password VM, token API, rahasia Telegram, private key, atau
 data kredensial. Inventaris VM bukan tempat impor secret.
@@ -58,6 +58,10 @@ Permission. CLI **tidak** memberikan kedua permission tersebut otomatis
 kepada administrator sistem. Jangan menggunakan akun pribadi dengan hak
 administrator sistem untuk impor.
 
+## Panduan per kolom pada template XLSX
+
+Semua template XLSX memiliki sheet Panduan: header teknis, nama field, tanda wajib/opsional, arti/fungsi, contoh dan aturan pengisian. Keterangan mengikuti validasi importer; nama pilihan aktif tetap mengacu pada Master Data. Sheet data selalu pertama. Stakeholder diisi mulai baris 2 (tanpa baris contoh), sedangkan Kegiatan dan VM memakai baris contoh bertanda CONTOH. Contoh pada panduan bukan data untuk diimpor. Format CSV dan kontrak impor tidak berubah.
+
 ## Template XLSX dengan contoh dan dropdown
 
 - Berlaku pada template Kegiatan dan Inventaris VM di Administrasi > Migrasi Excel.
@@ -77,14 +81,13 @@ administrator sistem untuk impor.
 
 ## Struktur file
 
-- Jenis Kegiatan `activity_type`: kode Master Data aktif; contoh `BIMTEK`.
+- Jenis Kegiatan `activity_type`: pilihan Master Data aktif, gunakan nama unik atau alias/ID yang dikenali; contoh `Bimbingan Teknis`.
 - Status Kegiatan: `SCHEDULED` (Terjadwal/belum mulai), `ONGOING` (sedang berlangsung), `COMPLETED` (selesai), `CANCELLED` (dibatalkan). Status tidak otomatis berubah berdasarkan tanggal.
 - Metode Kegiatan: `ONLINE`, `OFFLINE`, `HYBRID`.
 - Tanggal/jam kegiatan: `DD-MM-YYYY HH.mm WIB`, contoh `15-12-2026 09.00 WIB`. Format lama `YYYY-MM-DD HH:mm` tetap diterima. Waktu selesai opsional, tetapi bila diisi harus sesudah mulai. PIC dan metode kosong disimpan sebagai NULL, bukan nilai buatan. Kalender menampilkan kegiatan tanpa waktu selesai hanya pada tanggal mulai.
 - Kode Stakeholder pada Kegiatan: `stakeholder_codes` dipisahkan titik koma
   (`STK-001;STK-002`), dan harus mengacu ke stakeholder aktif.
-- OS / hypervisor / lingkungan VM: masukkan kode **Master Data** (mis.
-  `LINUX`, `PROXMOX`, `PRODUCTION`), bukan label panjang.
+- OS / hypervisor / lingkungan VM: pilih nama unik atau alias/ID **Master Data** aktif; utamakan dropdown pada XLSX.
 - `source_code` dan `asset_code` bersifat **permanen** dan tidak diubah
   saat mengimpor ulang dataset. Duplikat akan ditolak dan tidak ditimpa.
 - Formula dan hyperlink dalam spreadsheet ditolak. Simpan nilai mentah,

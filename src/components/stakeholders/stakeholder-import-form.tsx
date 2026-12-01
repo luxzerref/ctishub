@@ -96,6 +96,7 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
           <h2 id="stakeholder-import-title">Import stakeholder</h2>
           <p>CSV/XLSX, maksimum 500 baris dan 2 MB. Import ulang tidak menimpa data yang ada.</p>
           <p>ID stakeholder dibuat otomatis. Template lama yang memiliki kolom code tetap dapat digunakan.</p>
+          <p>Wajib: nama, status, sektor IIV, dan jenis organisasi. Template XLSX memiliki sheet Panduan yang menjelaskan setiap kolom. Data asli Stakeholder dimulai pada baris 2.</p>
           <p>Kolom submitted_at dan implemented_at opsional: boleh isi tahun (2023) atau tanggal lengkap (2023-09-27). Tahun dipakai untuk rekap; tanggal lengkap disimpan jika tersedia.</p>
           <p>Kolom pembina_sektor dan labeling_ctis opsional. Gunakan nama unik atau referensi sesuai Master Data.
             Labeling CTIS harus sesuai Pembina jika Pembina diisi.</p>

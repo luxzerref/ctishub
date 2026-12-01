@@ -120,7 +120,7 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
       </div>
       <details className="admin-import-help">
         <summary><Icon name="file" /> Petunjuk kolom & batasan</summary>
-        <p>Template XLSX: baris 2 berwarna kuning adalah CONTOH dan tidak diimpor. Isi data asli mulai baris 3; biarkan row_type kosong. Gunakan dropdown untuk pilihan tetap dan Master Data. Unduh ulang template jika Master Data berubah.</p>
+        <p>Template XLSX: baca sheet Panduan untuk arti setiap kolom, contoh dan aturan pengisian. Baris 2 berwarna kuning adalah CONTOH dan tidak diimpor. Isi data asli mulai baris 3; biarkan row_type kosong. Gunakan dropdown untuk pilihan tetap dan Master Data. Unduh ulang template jika Master Data berubah.</p>
         <p>
           {isActivity
             ? "Wajib: nama kegiatan, jenis kegiatan, waktu mulai (DD-MM-YYYY HH.mm WIB), dan status. Waktu selesai, PIC, metode dan relasi stakeholder opsional. Gunakan nama/ID stakeholder terdaftar dipisahkan titik koma bila diperlukan."

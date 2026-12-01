@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 import { activityMethods, activityStatuses } from "@/modules/activities/contract";
+import { addImportFieldGuide, styleImportHeader } from "@/modules/admin/import/field-guide";
 import { resolveReferenceAlias, type ReferenceLookupChoice } from "@/modules/reference/resolve";
 
 export type ImportKind = "activities" | "vm-assets";
@@ -228,14 +229,7 @@ export async function createImportSpreadsheetTemplate(
         ? 29 : Math.max(19, header.length + 4);
     if (["starts_at_wib", "ends_at_wib", "ip_address", "hostname", "row_type"].includes(header)) column.numFmt = "@";
     const mandatory = importDefinitions[kind].required.some(field => field === header);
-    const cell = sheet.getCell(1, index + 1);
-    cell.fill = {
-      type: "pattern", pattern: "solid", fgColor: { argb: mandatory ? "FFF5DCE0" : "FFDBE9E4" },
-    };
-    cell.font = { bold: true, color: { argb: mandatory ? "FF9A4054" : "FF254536" } };
-    cell.note = (mandatory ? "WAJIB DIISI. " : "Opsional. ") +
-      (["starts_at_wib", "ends_at_wib"].includes(header) ? "Format: DD-MM-YYYY HH.mm WIB. Contoh: 15-12-2026 09.00 WIB." :
-        header === "row_type" ? "Kosongkan untuk data asli; CONTOH hanya untuk baris dummy." : "Lihat sheet Panduan.");
+    styleImportHeader(sheet.getCell(1, index + 1), kind, header, mandatory);
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
 
@@ -266,46 +260,6 @@ export async function createImportSpreadsheetTemplate(
   }
   lists.views = [{ state: "frozen", ySplit: 1 }];
 
-  const readme = workbook.addWorksheet("Panduan");
-  const messages = kind === "activities"
-    ? [
-      "Wajib: title (Nama Kegiatan), activity_type (Jenis Kegiatan), starts_at_wib (Waktu Mulai), status (Status).",
-      "Opsional: ends_at_wib, pic_name, method, stakeholder_ids, stakeholder_names, description, location, meeting_url, result_notes.",
-      "Waktu WIB: DD-MM-YYYY HH.mm WIB. Contoh: 15-12-2026 09.00 WIB. Format lama YYYY-MM-DD HH:mm tetap diterima.",
-      "Waktu selesai boleh kosong; jika diisi harus setelah waktu mulai. Jika kosong, Kalender menampilkan kegiatan pada tanggal mulai saja.",
-      "PIC dan metode boleh kosong. Sistem tidak menetapkan PIC atau metode secara otomatis.",
-      "activity_type: gunakan nama unik atau ID pilihan aktif pada Administrasi > Master Data.",
-      "method: ONLINE = daring; OFFLINE = tatap muka; HYBRID = gabungan daring dan tatap muka.",
-      "status: SCHEDULED (Terjadwal) — kegiatan sudah direncanakan dan belum dimulai.",
-      "status: ONGOING (Berlangsung) — kegiatan sedang dilaksanakan dan belum selesai.",
-      "status: COMPLETED (Selesai) — kegiatan sudah selesai dilaksanakan.",
-      "status: CANCELLED (Dibatalkan) — kegiatan dibatalkan atau tidak jadi dilaksanakan.",
-      "Status dipilih sesuai kondisi kegiatan, bukan otomatis ditentukan dari tanggal.",
-      "stakeholder_ids atau stakeholder_names: pilih salah satu kolom; pisahkan beberapa nilai dengan titik koma (;).",
-      "Identitas sumber otomatis dari judul, waktu mulai/selesai dan PIC. source_code eksternal pada file lama tetap didukung.",
-    ] : [
-      "Wajib: name. Hostname disarankan agar identitas VM lebih jelas.",
-      "Tanpa asset_code, impor menolak hostname yang sudah ada (atau nama jika hostname kosong). Kode inventaris eksternal lama tetap didukung.",
-      "operating_system, hypervisor, environment: pakai nama unik atau ID pilihan aktif dari Master Data.",
-      "Jangan memasukkan password, token API, private key, atau kredensial rahasia.",
-      "v_cpu harus bilangan bulat; ram_gb dan storage_gb menggunakan angka desimal dengan titik.",
-    ];
-  readme.getColumn(1).width = 112;
-  readme.addRow(["Petunjuk Pengisian Template JUSTCTIS HUB"]);
-  readme.getCell("A1").font = { bold: true, size: 15 };
-  for (const line of [
-    "Header merah muda = wajib; header hijau muda = opsional.",
-    "Baris 2 (kuning) adalah CONTOH: tidak dihitung dalam preview dan tidak masuk database.",
-    "Isi data asli mulai baris 3. Biarkan row_type kosong (atau DATA). Jangan mengubah sebagian penanda contoh.",
-    "Jika memakai baris contoh untuk data asli, ganti nama/judul contoh DAN kosongkan row_type.",
-    "Dropdown berasal dari Master Data aktif saat template diunduh. Unduh ulang setelah Master Data berubah.",
-    "Jika daftar kosong, lengkapi Master Data terlebih dahulu. Server tetap memvalidasi semua data saat preview dan impor.",
-    ...messages,
-    ...(kind === "vm-assets" ? ["status: running / maintenance / stopped / active. Jika kosong, default impor tetap active."] : []),
-  ]) {
-    const row = readme.addRow([line]);
-    row.getCell(1).alignment = { wrapText: true, vertical: "middle" };
-    row.height = 30;
-  }
+  addImportFieldGuide(workbook, kind, headers, importDefinitions[kind].required, choices);
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

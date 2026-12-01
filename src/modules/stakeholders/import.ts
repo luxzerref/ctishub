@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { addImportFieldGuide, styleImportHeader } from "@/modules/admin/import/field-guide";
 import { Readable } from "node:stream";
 import { newInternalIdentity } from "@/lib/internal-identity";
 import { resolveReferenceAlias } from "@/modules/reference/resolve";
@@ -31,6 +32,8 @@ const templateHeaders = [
 ] as const;
 // New templates omit legacy identity columns; old files remain accepted.
 const newTemplateHeaders = templateHeaders.filter(header => header !== "code" && header !== "parent_stakeholder_code");
+// The parser requires name/status headers; classification validation also requires sector and organization type values.
+const requiredTemplateFields = ["name", "status", "sector_code", "stakeholder_type"] as const;
 
 const importAliases: Record<string, string> = {
   stakeholder_code: "code",
@@ -422,8 +425,15 @@ export async function createStakeholderImportTemplate(format: "csv" | "xlsx"): P
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Stakeholders");
   worksheet.addRow([...newTemplateHeaders]);
+  worksheet.getRow(1).height = 24;
+  worksheet.views = [{ state: "frozen", ySplit: 1 }];
+  for (const [index, header] of newTemplateHeaders.entries()) {
+    worksheet.getColumn(index + 1).width = header === "name" || header === "legal_name" ? 42 : Math.max(22, header.length + 5);
+    styleImportHeader(worksheet.getCell(1, index + 1), "stakeholders", header, requiredTemplateFields.some(field => field === header));
+  }
   // Excel templates use plain numeric year cells, not date pickers.
   worksheet.getColumn(newTemplateHeaders.indexOf("submitted_at") + 1).numFmt = "0";
   worksheet.getColumn(newTemplateHeaders.indexOf("implemented_at") + 1).numFmt = "0";
+  addImportFieldGuide(workbook, "stakeholders", newTemplateHeaders, requiredTemplateFields);
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
