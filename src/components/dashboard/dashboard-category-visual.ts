@@ -61,3 +61,24 @@ const yearTones: readonly SectorTone[] = [
 export function dashboardYearTone(year: number): SectorTone {
   return yearTones[((year % yearTones.length) + yearTones.length) % yearTones.length];
 }
+
+/** Operational dashboard follows the same palette as implementation progress. */
+export function dashboardVmStatusVisual(status: string): DashboardCategoryVisual {
+  switch (status.toLowerCase()) {
+    case "active":
+    case "running": return { tone: "finance", icon: "check-circle" };
+    case "maintenance": return { tone: "energy", icon: "settings" };
+    case "stopped": return { tone: "health", icon: "ban" };
+    default: return { tone: "neutral", icon: "monitor" };
+  }
+}
+
+export function dashboardVmEnvironmentVisual(label?: string | null, override?: string | null): DashboardCategoryVisual {
+  const name = label?.toLowerCase() ?? "";
+  const fallback = name.includes("production") || name.includes("produksi") ? "finance"
+    : name.includes("sandbox") ? "transport"
+    : name.includes("lab") ? "government"
+    : name.includes("dev") ? "ict"
+    : name.includes("stag") || name.includes("test") ? "energy" : "neutral";
+  return { tone: resolveBadgeTone(override, fallback), icon: "layers" };
+}

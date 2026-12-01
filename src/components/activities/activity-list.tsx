@@ -343,24 +343,24 @@ export function ActivityList({
                               <ul>{activity.stakeholders.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
                             </details>}
                     </td>
-                    <td data-label="Jadwal">
+                    <td data-label="Jadwal"><div>
                       <time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time>
                       <small className="activity-end-time">{activity.ends_at ? "s.d. " + formatJakartaDateTime(activity.ends_at) : "Selesai: belum ditentukan"}</small>
-                    </td>
+                    </div></td>
                     <td data-label="PIC">{activity.pic_name ?? "—"}</td>
-                    <td data-label="Lokasi / Media">
+                    <td data-label="Lokasi / Media"><div>
                       <span>{activity.method ?? "Belum ditentukan"}</span>
                       <small className="activity-end-time">
                         {activity.meeting_url ? <a href={activity.meeting_url} rel="noreferrer" target="_blank">Link meeting</a> : activity.location ?? "—"}
                       </small>
-                    </td>
+                    </div></td>
                     <td data-label="Status"><span className={`status-chip activity-status activity-status-${activity.status.toLowerCase()}`}>{activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}</span></td>
                     <td data-label="Aksi">
                       <div className="stakeholder-row-actions">
                         <Link aria-label={`Lihat kegiatan ${activity.title}`} title="Lihat kegiatan" className="stakeholder-action-icon stakeholder-action-view" href={`/activities/${encodeURIComponent(activity.id)}`}><Icon name="eye" /></Link>
                         {!includeArchived && canUpdate ? <Link aria-label={`Edit ${activity.title}`} title="Edit" className="stakeholder-action-icon ctis-row-edit" href={`/activities/${encodeURIComponent(activity.id)}?edit=true`}><Icon name="pencil" /></Link> : null}
                         {!includeArchived && canUpdate && activity.status !== "CANCELLED" ? (
-                          <button aria-label={`Batalkan ${activity.title}`} title="Batalkan kegiatan" className="stakeholder-action-icon ctis-row-cancel" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} type="button"><Icon name="clock" /></button>
+                          <button aria-label={`Batalkan ${activity.title}`} title="Batalkan kegiatan" className="stakeholder-action-icon ctis-row-cancel" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} type="button"><Icon name="ban" /></button>
                         ) : null}
                         {!includeArchived && canArchive ? (
                           <button aria-label={`Arsipkan ${activity.title} (bukan hapus permanen)`} title="Arsipkan (bukan hapus permanen)" className="stakeholder-action-icon stakeholder-action-archive" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "archive")} type="button"><Icon name="trash" /></button>

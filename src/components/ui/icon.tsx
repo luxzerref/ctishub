@@ -5,6 +5,7 @@ export type IconName =
   | "arrow-left"
   | "arrow-right"
   | "bell"
+  | "ban"
   | "building"
   | "chart"
   | "chevron-down"
@@ -48,6 +49,7 @@ const paths: Record<IconName, string> = {
   activity: "M3 12h3l2-7 4 14 2-7h7",
   "arrow-left": "M19 12H5m6-6-6 6 6 6",
   "arrow-right": "M5 12h14m-5-5 5 5-5 5",
+  ban: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM5 5l14 14",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   building: "M4 21V4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v17M2 21h20M9 21v-6h6v6M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01",
   chart: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-6m4 6V5",

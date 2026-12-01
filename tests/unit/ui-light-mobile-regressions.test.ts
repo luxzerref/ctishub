@@ -76,6 +76,8 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
       "src/components/documents/document-file-manager.tsx",
       "src/components/admin/sector-management.tsx",
       "src/components/admin/reference-management.tsx",
+      "src/components/infrastructure/vm-inventory.tsx",
+      "src/components/activities/activity-list.tsx",
     ]) {
       const source = read(path);
       expect(source).toContain('useState<CtisTableViewMode>("table")');

@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return infrastructureApiError(400, "VALIDATION_ERROR", "Invalid VM identifier.");
   try {
-    const asset = await prisma.vmAsset.findUnique({ where: { id }, select: { id: true } });
+    const asset = await prisma.vmAsset.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
     if (!asset) return infrastructureApiError(404, "NOT_FOUND", "VM asset not found.");
     const credentials = await prisma.vmCredential.findMany({
       where: { vmAssetId: id }, select: { id: true, label: true },

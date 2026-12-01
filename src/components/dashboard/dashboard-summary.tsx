@@ -7,7 +7,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { SectionHero } from "@/components/layout/section-hero";
 import { DashboardYearClassificationChart } from "@/components/dashboard/dashboard-year-classification-chart";
 import { DashboardPastelBar, DashboardPastelPanelHeading } from "@/components/dashboard/dashboard-pastel-components";
-import { dashboardCtisVisual, dashboardSectorIcons, dashboardYearTone } from "@/components/dashboard/dashboard-category-visual";
+import { dashboardCtisVisual, dashboardSectorIcons, dashboardYearTone, dashboardVmStatusVisual, dashboardVmEnvironmentVisual } from "@/components/dashboard/dashboard-category-visual";
 import { getSectorTone } from "@/components/stakeholders/sector-badge";
 import {
   visibleDashboardSectors,
@@ -21,8 +21,7 @@ import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboa
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
 import { formatJakartaDateTime } from "@/modules/activities/time";
-import { vmStatusLabel, vmStatusClass } from "@/components/infrastructure/vm-asset-types";
-import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
+import { vmStatusLabel } from "@/components/infrastructure/vm-asset-types";
 
 type DashboardResponse = { data: DashboardSummaryData };
 type StakeholderStatus = (typeof stakeholderStatuses)[number];
@@ -606,15 +605,19 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                   <div className="dashboard-vm-distributions">
                     <div>
                       <h3>Status</h3>
-                      {vmStatuses.length ? vmStatuses.map(({ status, count }) => (
-                        <p key={status}><span className={`status-chip vm-status-${vmStatusClass(status)}`}>{vmStatusLabel(status)}</span><strong>{numberFormat.format(count)}</strong></p>
-                      )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
+                      {vmStatuses.length ? <ul className="dashboard-ctis-label-bars dashboard-vm-bars">
+                        {vmStatuses.map(({ status, count }) => (
+                          <DashboardPastelBar key={status} name={vmStatusLabel(status)} count={count} maximum={summary.vm_inventory!.total} visual={dashboardVmStatusVisual(status)} unit="VM" />
+                        ))}
+                      </ul> : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
                     <div>
                       <h3>Environment</h3>
-                      {vmEnvironments.length ? vmEnvironments.map(({ environment, count, label, badge_tone }) => (
-                        <p key={environment ?? "unassigned"}><MasterDataBadge label={label ?? (environment ? "Referensi tidak tersedia" : "Belum ditetapkan")} tone={badge_tone} /><strong>{numberFormat.format(count)}</strong></p>
-                      )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
+                      {vmEnvironments.length ? <ul className="dashboard-ctis-label-bars dashboard-vm-bars">
+                        {vmEnvironments.map(({ environment, count, label, badge_tone }) => (
+                          <DashboardPastelBar key={environment ?? "unassigned"} name={label ?? (environment ? "Referensi tidak tersedia" : "Belum ditetapkan")} count={count} maximum={summary.vm_inventory!.total} visual={dashboardVmEnvironmentVisual(label, badge_tone)} unit="VM" />
+                        ))}
+                      </ul> : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
                   </div>
                 </>

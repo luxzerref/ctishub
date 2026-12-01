@@ -4565,3 +4565,15 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   :root[data-theme] .app-shell .ctis-operational-table td{padding-inline:12px}
   :root[data-theme] .app-shell [data-table-view="card"] .ctis-operational-table .td-primary{min-width:0;max-width:none}
 }
+
+/* Reuse the progress dashboard pastel chart grammar at operational widths. */
+:root[data-theme] .app-shell .dashboard-vm-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 16px}
+:root[data-theme] .app-shell .dashboard-vm-kpis>div{border:1px solid var(--ctis-neutral-border);border-radius:10px;padding:12px;background:var(--ctis-neutral-bg)}
+:root[data-theme] .app-shell .dashboard-vm-kpis>div:first-child{background:var(--ctis-save-bg);border-color:var(--ctis-save-border)}
+:root[data-theme] .app-shell .dashboard-vm-kpis>div:first-child strong{color:var(--ctis-save-fg)}
+:root[data-theme] .app-shell .dashboard-vm-kpis>div:last-child strong{color:var(--ctis-neutral-fg)}
+:root[data-theme] .app-shell .dashboard-vm-kpis span{color:var(--ink);font:600 12px var(--sans)}
+:root[data-theme] .app-shell .dashboard-vm-bars{padding:0;margin:0;list-style:none}
+:root[data-theme] .app-shell .dashboard-vm-bars li.dashboard-pastel-bar-row{grid-template-columns:minmax(72px,1.4fr) minmax(28px,1fr) 24px;gap:6px;min-width:0}
+:root[data-theme] .app-shell .dashboard-vm-bars .dashboard-pastel-bar-name{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1250px){:root[data-theme] .app-shell .dashboard-vm-distributions{grid-template-columns:minmax(0,1fr)}}

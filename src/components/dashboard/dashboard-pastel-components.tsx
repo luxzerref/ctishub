@@ -31,12 +31,13 @@ export function DashboardPastelPanelHeading({
 }
 
 export function DashboardPastelBar({
-  name, count, maximum, visual,
+  name, count, maximum, visual, unit = "stakeholder",
 }: {
   name: string;
   count: number;
   maximum: number;
   visual: DashboardCategoryVisual;
+  unit?: string;
 }) {
   const fraction = maximum > 0 ? Math.min(100, Math.max(0, count / maximum * 100)) : 0;
   return (
@@ -48,7 +49,7 @@ export function DashboardPastelBar({
         <span>{name}</span>
       </span>
       <span
-        aria-label={`${name}: ${numberFormat.format(count)} stakeholder`}
+        aria-label={`${name}: ${numberFormat.format(count)} ${unit}`}
         className="dashboard-pastel-bar-track" role="img"
       >
         <i style={{ width: `${fraction}%` }} />

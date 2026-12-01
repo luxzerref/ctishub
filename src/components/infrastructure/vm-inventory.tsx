@@ -115,7 +115,7 @@ export function VmInventory({
   const statistics = useMemo(
     () => ({
       total: activeAssets.length,
-      running: activeAssets.filter(({ status }) => status.toLowerCase() === "running").length,
+      running: activeAssets.filter(({ status }) => vmStatusClass(status) === "running").length,
       maintenance: activeAssets.filter(({ status }) => status.toLowerCase() === "maintenance")
         .length,
       stopped: activeAssets.filter(({ status }) => status.toLowerCase() === "stopped").length,
@@ -246,7 +246,7 @@ export function VmInventory({
             <strong>{statistics.total}</strong>
           </article>
           <article className="vm-summary-card vm-summary-running">
-            <span>Running</span>
+            <span>Running / Aktif</span>
             <strong>{statistics.running}</strong>
           </article>
           <article className="vm-summary-card vm-summary-maintenance">
@@ -503,13 +503,13 @@ export function VmInventory({
                     <td data-label="OS"><MasterDataBadge label={displayReferenceValue(asset.operatingSystem, osOptions)} tone={osOptions.find(row => row.code === asset.operatingSystem)?.badgeTone} /></td>
                     <td data-label="Hypervisor"><MasterDataBadge label={displayReferenceValue(asset.hypervisor, hypervisorOptions)} tone={hypervisorOptions.find(row => row.code === asset.hypervisor)?.badgeTone} /></td>
                     <td data-label="Environment"><MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions)} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} /></td>
-                    <td data-label="Spesifikasi">
+                    <td data-label="Spesifikasi"><div>
                       {asset.vCPU ? `${asset.vCPU} vCPU` : "—"}
                       <small>{asset.ramGB ? `${asset.ramGB} GB RAM` : "RAM —"}</small>
                       <small>
                         {asset.storageGB ? `${asset.storageGB} GB storage` : "Storage —"}
                       </small>
-                    </td>
+                    </div></td>
                     <td data-label="Status">
                       <span
                         className={`status-chip vm-status-${vmStatusClass(asset.archivedAt ? "archived" : asset.status)}`}
@@ -519,7 +519,7 @@ export function VmInventory({
                     </td>
                     <td data-label="Aksi">
                       <div className="stakeholder-row-actions">
-                        <Link aria-label={`Lihat VM ${asset.name}`} title="Lihat VM" className="stakeholder-action-icon stakeholder-action-view" href={`/infrastructure/${encodeURIComponent(asset.id)}`}><Icon name="eye" /></Link>
+                        {!asset.archivedAt ? <Link aria-label={`Lihat VM ${asset.name}`} title="Lihat VM" className="stakeholder-action-icon stakeholder-action-view" href={`/infrastructure/${encodeURIComponent(asset.id)}`}><Icon name="eye" /></Link> : null}
                         {asset.archivedAt ? (canRestore ? (
                           <button aria-label={`Pulihkan ${asset.name}`} title="Pulihkan" className="stakeholder-action-icon ctis-row-restore" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, false)} type="button"><Icon name="refresh-cw" /></button>
                         ) : null) : canArchive ? (
