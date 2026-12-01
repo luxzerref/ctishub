@@ -4393,7 +4393,7 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   :root[data-theme] .app-shell .table-wrap[data-table-view="card"]{
     display:block;min-width:0;max-width:100%;overflow-x:hidden;
   }
-  :root[data-theme] .app-shell :is(.stakeholder-panel,.documents-panel,.admin-console) [data-table-view="card"] table.ctis-mobile-card-table,
+  :root[data-theme] .app-shell :is(.stakeholder-panel,.documents-panel,.admin-console,.activity-panel,.vm-inventory-panel) [data-table-view="card"] table.ctis-mobile-card-table,
   :root[data-theme] .app-shell .admin-console [data-table-view="card"] .admin-table-reference.ctis-mobile-card-table,
   :root[data-theme] .app-shell .admin-console [data-table-view="card"] .admin-table-sector.ctis-mobile-card-table{
     display:block;width:100%;max-width:100%;min-width:0;
@@ -4536,3 +4536,32 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .master-badge-option[aria-pressed="true"]{border:2px solid var(--menu-accent);padding:4px 8px;background:var(--menu-tint);}
 .master-badge-option:focus-visible{outline:2px solid var(--menu-accent);outline-offset:2px;}
 .master-badge-preview{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;color:var(--secondary);}
+
+/* Operational tables follow the Stakeholder visual system in both themes. */
+:root[data-theme] .app-shell .ctis-operational-table th,
+:root[data-theme] .app-shell .ctis-operational-table td,
+:root[data-theme] .app-shell .vm-history-table th,
+:root[data-theme] .app-shell .vm-history-table td{padding:17px 15px;line-height:1.55;vertical-align:middle}
+:root[data-theme] .app-shell .ctis-operational-table .td-primary{min-width:210px;max-width:410px;white-space:normal;overflow-wrap:anywhere}
+:root[data-theme] .app-shell .ctis-operational-table .td-primary a{font-weight:650}
+:root[data-theme] .app-shell .ctis-operational-table .stakeholder-row-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+:root[data-theme] .app-shell .ctis-operational-table td a.stakeholder-action-view{color:var(--ctis-view-fg)}
+:root[data-theme] .app-shell .ctis-operational-table .stakeholder-action-archive{color:var(--ctis-danger-fg)}
+:root[data-theme] .app-shell .ctis-operational-table .ctis-row-edit{color:var(--ctis-edit-fg)}
+:root[data-theme] .app-shell .ctis-operational-table .ctis-row-cancel{color:var(--ctis-archive-fg)}
+:root[data-theme] .app-shell .ctis-operational-table .ctis-row-restore{color:var(--ctis-save-fg)}
+:root[data-theme] .app-shell :is(.status-chip.vm-status-running,.status-chip.activity-status-completed){color:var(--ctis-save-fg);background:var(--ctis-save-bg);border-color:var(--ctis-save-border)}
+:root[data-theme] .app-shell :is(.status-chip.vm-status-maintenance,.status-chip.activity-status-ongoing){color:var(--ctis-archive-fg);background:var(--ctis-archive-bg);border-color:var(--ctis-archive-border)}
+:root[data-theme] .app-shell :is(.status-chip.vm-status-stopped,.status-chip.activity-status-cancelled){color:var(--ctis-danger-fg);background:var(--ctis-danger-bg);border-color:var(--ctis-danger-border)}
+:root[data-theme] .app-shell .status-chip.activity-status-scheduled{color:var(--ctis-view-fg);background:var(--ctis-view-bg);border-color:var(--ctis-view-border)}
+:root[data-theme] .app-shell .status-chip.vm-status-unknown{color:var(--ctis-neutral-fg);background:var(--ctis-neutral-bg);border-color:var(--ctis-neutral-border)}
+:root[data-theme] .app-shell .dashboard-agenda-status{justify-self:end;width:fit-content}
+:root[data-theme] .app-shell .dashboard-vm-distributions p{align-items:center;font:inherit;font-size:12px;padding:8px 0;gap:12px}
+:root[data-theme] .app-shell .dashboard-vm-distributions p strong{font:650 13px var(--sans)}
+:root[data-theme] .app-shell .vm-history-table{min-width:650px}
+:root[data-theme] .app-shell .dashboard-operation-panel .panel-link{color:var(--ctis-view-fg)}
+@media(max-width:640px){
+  :root[data-theme] .app-shell .ctis-operational-table th,
+  :root[data-theme] .app-shell .ctis-operational-table td{padding-inline:12px}
+  :root[data-theme] .app-shell [data-table-view="card"] .ctis-operational-table .td-primary{min-width:0;max-width:none}
+}

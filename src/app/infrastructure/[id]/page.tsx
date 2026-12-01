@@ -15,6 +15,8 @@ export default async function VmAssetDetailPage({ params }: { params: Promise<{ 
     credentialReadAuthorization,
     credentialSetAuthorization,
     credentialRevealAuthorization,
+    auditAuthorization,
+    assetReadAuthorization,
   ] = await Promise.all([
     requireServerPermission("vm-assets:update"),
     requireServerPermission("vm-assets:archive"),
@@ -22,6 +24,8 @@ export default async function VmAssetDetailPage({ params }: { params: Promise<{ 
     requireServerPermission("vm-credentials:read"),
     requireServerPermission("vm-credentials:set"),
     requireServerPermission("vm-credentials:reveal"),
+    requireServerPermission("administration:audit-read"),
+    requireServerPermission("vm-assets:read"),
   ]);
 
   return (
@@ -30,6 +34,7 @@ export default async function VmAssetDetailPage({ params }: { params: Promise<{ 
       <VmAssetDetail
         canArchive={archiveAuthorization.ok}
         canReadCredentials={credentialReadAuthorization.ok}
+        canReadHistory={assetReadAuthorization.ok && credentialReadAuthorization.ok && auditAuthorization.ok}
         canRestore={restoreAuthorization.ok}
         canSetCredentials={credentialSetAuthorization.ok}
         canUpdate={updateAuthorization.ok}

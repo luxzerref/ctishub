@@ -195,7 +195,7 @@ export async function revealVmCredential(
         action: "vm_credential.reveal_failed",
         entityType: "vm_credential",
         entityId: credentialId,
-        details: { reason_code: "decryption_failed" },
+        details: { vm_asset_id: vmAssetId, reason_code: "decryption_failed" },
       },
     });
     throw error;

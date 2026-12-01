@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
 import { useCallback, useEffect, useState } from "react";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
@@ -49,6 +51,7 @@ export function ActivityList({
   const [sort, setSort] = useState<ActivitySortField>("starts_at");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -300,10 +303,14 @@ export function ActivityList({
       {!loading && !error && result && result.data.length > 0 ? (
         <section aria-labelledby="activity-table-title" className="panel activity-panel">
           <div className="panel-head">
-            <div><h2 id="activity-table-title">DAFTAR KEGIATAN</h2><p>{result.meta.total} data sesuai filter</p></div>
+            <div className="stakeholder-table-heading"><span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="activity" /></span><div><h2 id="activity-table-title">Daftar Kegiatan</h2><p>{result.meta.total} data sesuai filter</p></div></div>
           </div>
-          <div className="table-wrap">
-            <table className="data-table activity-table">
+          <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}
+            cardControls={<div className="ctis-table-view-sort" role="group" aria-label="Urutkan data">
+              <button type="button" aria-pressed={sort === "title"} onClick={() => setSortField("title")}>Nama</button>
+              <button type="button" aria-pressed={sort === "status"} onClick={() => setSortField("status")}>Status</button>
+            </div>}>
+            <table className="data-table activity-table ctis-operational-table ctis-mobile-card-table">
               <thead>
                 <tr>
                   <th scope="col">No.</th>
@@ -320,12 +327,12 @@ export function ActivityList({
               <tbody>
                 {result.data.map((activity, index) => (
                   <tr key={activity.id}>
-                    <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
-                    <td className="td-primary">
+                    <td className="text-muted" data-label="No.">{(page - 1) * pageSize + index + 1}</td>
+                    <td className="td-primary" data-label="Nama Kegiatan">
                       <Link href={`/activities/${encodeURIComponent(activity.id)}`}>{activity.title}</Link>
                     </td>
-                    <td><MasterDataBadge label={activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type} tone={activityTypeChoices.find(choice => choice.code === activity.activity_type)?.badgeTone} /></td>
-                    <td>
+                    <td data-label="Jenis"><MasterDataBadge label={activityTypeChoices.find((choice) => choice.code === activity.activity_type)?.label ?? activityTypeLabels[activity.activity_type as ActivityType] ?? activity.activity_type} tone={activityTypeChoices.find(choice => choice.code === activity.activity_type)?.badgeTone} /></td>
+                    <td data-label="Stakeholder">
                       {!result.access.stakeholders ? <span className="text-muted" title="Memerlukan stakeholders:read">Terbatas</span>
                         : activity.stakeholders.length === 0 ? <span className="activity-internal">Internal</span>
                           : <details className="activity-stakeholder-details">
@@ -336,30 +343,30 @@ export function ActivityList({
                               <ul>{activity.stakeholders.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
                             </details>}
                     </td>
-                    <td>
+                    <td data-label="Jadwal">
                       <time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time>
                       <small className="activity-end-time">{activity.ends_at ? "s.d. " + formatJakartaDateTime(activity.ends_at) : "Selesai: belum ditentukan"}</small>
                     </td>
-                    <td>{activity.pic_name ?? "—"}</td>
-                    <td>
+                    <td data-label="PIC">{activity.pic_name ?? "—"}</td>
+                    <td data-label="Lokasi / Media">
                       <span>{activity.method ?? "Belum ditentukan"}</span>
                       <small className="activity-end-time">
                         {activity.meeting_url ? <a href={activity.meeting_url} rel="noreferrer" target="_blank">Link meeting</a> : activity.location ?? "—"}
                       </small>
                     </td>
-                    <td><span className={`status-chip activity-status activity-status-${activity.status.toLowerCase()}`}>{activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}</span></td>
-                    <td>
-                      <div className="activity-row-actions">
-                        <Link href={`/activities/${encodeURIComponent(activity.id)}`}>Lihat</Link>
-                        {!includeArchived && canUpdate ? <Link href={`/activities/${encodeURIComponent(activity.id)}?edit=true`}>Edit</Link> : null}
+                    <td data-label="Status"><span className={`status-chip activity-status activity-status-${activity.status.toLowerCase()}`}>{activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}</span></td>
+                    <td data-label="Aksi">
+                      <div className="stakeholder-row-actions">
+                        <Link aria-label={`Lihat kegiatan ${activity.title}`} title="Lihat kegiatan" className="stakeholder-action-icon stakeholder-action-view" href={`/activities/${encodeURIComponent(activity.id)}`}><Icon name="eye" /></Link>
+                        {!includeArchived && canUpdate ? <Link aria-label={`Edit ${activity.title}`} title="Edit" className="stakeholder-action-icon ctis-row-edit" href={`/activities/${encodeURIComponent(activity.id)}?edit=true`}><Icon name="pencil" /></Link> : null}
                         {!includeArchived && canUpdate && activity.status !== "CANCELLED" ? (
-                          <button disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} type="button">Batalkan</button>
+                          <button aria-label={`Batalkan ${activity.title}`} title="Batalkan kegiatan" className="stakeholder-action-icon ctis-row-cancel" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} type="button"><Icon name="clock" /></button>
                         ) : null}
                         {!includeArchived && canArchive ? (
-                          <button disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "archive")} type="button">Arsip</button>
+                          <button aria-label={`Arsipkan ${activity.title} (bukan hapus permanen)`} title="Arsipkan (bukan hapus permanen)" className="stakeholder-action-icon stakeholder-action-archive" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "archive")} type="button"><Icon name="trash" /></button>
                         ) : null}
                         {includeArchived && canRestore ? (
-                          <button disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "restore")} type="button">Pulihkan</button>
+                          <button aria-label={`Pulihkan ${activity.title}`} title="Pulihkan" className="stakeholder-action-icon ctis-row-restore" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "restore")} type="button"><Icon name="refresh-cw" /></button>
                         ) : null}
                       </div>
                     </td>
@@ -367,7 +374,7 @@ export function ActivityList({
                 ))}
               </tbody>
             </table>
-          </div>
+          </CtisTableView>
           <nav aria-label="Halaman daftar kegiatan" className="stakeholder-pagination">
             <span>Halaman {page} dari {totalPages}</span>
             <div>

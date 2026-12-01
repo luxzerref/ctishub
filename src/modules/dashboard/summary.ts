@@ -68,7 +68,7 @@ export type DashboardVmSummary = {
   total: number;
   active_total: number;
   by_status: Array<{ status: string; count: number }>;
-  by_environment: Array<{ environment: string | null; count: number }>;
+  by_environment: Array<{ environment: string | null; count: number; label?: string; badge_tone?: string | null }>;
   data_updated_at: string | null;
 };
 
@@ -446,9 +446,9 @@ export async function getDashboardVmSummary(
   client: PrismaClient = prisma,
 ): Promise<DashboardVmSummary> {
   const where = { archivedAt: null };
-  const [total, activeTotal, statusGroups, environmentGroups, aggregate] = await client.$transaction([
+  const [total, activeTotal, statusGroups, environmentGroups, aggregate, environments] = await client.$transaction([
     client.vmAsset.count({ where }),
-    client.vmAsset.count({ where: { ...where, status: "active" } }),
+    client.vmAsset.count({ where: { ...where, status: { in: ["active", "running"], mode: "insensitive" } } }),
     client.vmAsset.groupBy({
       by: ["status"],
       orderBy: { status: "asc" },
@@ -462,19 +462,23 @@ export async function getDashboardVmSummary(
       _count: { _all: true },
     }),
     client.vmAsset.aggregate({ where, _max: { updatedAt: true } }),
+    client.referenceOption.findMany({ where: { category: "vm_environment" }, select: { code: true, label: true, badgeTone: true } }),
   ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   const byStatus = statusGroups.map(({ status, _count }) => ({
     status,
     count: readAggregateCount(_count),
   }));
-  const byEnvironment = environmentGroups.map(({ environment, _count }) => ({
-    environment,
-    count: readAggregateCount(_count),
-  }));
+  const byEnvironment = environmentGroups.map(({ environment, _count }) => {
+    const reference = environments.find(item => item.code === environment);
+    return { environment, count: readAggregateCount(_count),
+      label: reference?.label ?? (environment ? "Referensi tidak tersedia" : "Belum ditetapkan"),
+      badge_tone: reference?.badgeTone ?? null,
+    };
+  });
   if (
     sumCounts(byStatus) !== total ||
     sumCounts(byEnvironment) !== total ||
-    activeTotal !== (byStatus.find(({ status }) => status === "active")?.count ?? 0)
+    activeTotal !== sumCounts(byStatus.filter(({ status }) => ["active", "running"].includes(status.toLowerCase())))
   ) {
     throw new Error("Dashboard VM aggregates do not reconcile to the total.");
   }

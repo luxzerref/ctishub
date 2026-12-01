@@ -21,6 +21,8 @@ import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboa
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
 import { formatJakartaDateTime } from "@/modules/activities/time";
+import { vmStatusLabel, vmStatusClass } from "@/components/infrastructure/vm-asset-types";
+import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 
 type DashboardResponse = { data: DashboardSummaryData };
 type StakeholderStatus = (typeof stakeholderStatuses)[number];
@@ -570,7 +572,7 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                             : ""}
                         </span>
                         <span>PIC: {activity.pic_name ?? "Belum ditentukan"}</span>
-                        <span className="dashboard-agenda-status">
+                        <span className={`status-chip dashboard-agenda-status activity-status-${activity.status.toLowerCase()}`}>
                           {activityStatusLabel(activity.status)}
                         </span>
                       </Link>
@@ -598,20 +600,20 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
               ) : (
                 <>
                   <div className="dashboard-vm-kpis">
-                    <div><strong>{numberFormat.format(summary.vm_inventory.active_total)}</strong><span>VM aktif</span></div>
+                    <div><strong>{numberFormat.format(summary.vm_inventory.active_total)}</strong><span>VM aktif / Running</span></div>
                     <div><strong>{numberFormat.format(summary.vm_inventory.total)}</strong><span>Total non-arsip</span></div>
                   </div>
                   <div className="dashboard-vm-distributions">
                     <div>
                       <h3>Status</h3>
                       {vmStatuses.length ? vmStatuses.map(({ status, count }) => (
-                        <p key={status}><span>{status === "active" ? "Aktif" : status}</span><strong>{numberFormat.format(count)}</strong></p>
+                        <p key={status}><span className={`status-chip vm-status-${vmStatusClass(status)}`}>{vmStatusLabel(status)}</span><strong>{numberFormat.format(count)}</strong></p>
                       )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
                     <div>
                       <h3>Environment</h3>
-                      {vmEnvironments.length ? vmEnvironments.map(({ environment, count }) => (
-                        <p key={environment ?? "unassigned"}><span>{environment ?? "Belum ditetapkan"}</span><strong>{numberFormat.format(count)}</strong></p>
+                      {vmEnvironments.length ? vmEnvironments.map(({ environment, count, label, badge_tone }) => (
+                        <p key={environment ?? "unassigned"}><MasterDataBadge label={label ?? (environment ? "Referensi tidak tersedia" : "Belum ditetapkan")} tone={badge_tone} /><strong>{numberFormat.format(count)}</strong></p>
                       )) : <span className="dashboard-vm-empty">Belum ada data.</span>}
                     </div>
                   </div>

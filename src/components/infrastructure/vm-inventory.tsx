@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
+import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
@@ -64,6 +66,7 @@ export function VmInventory({
   const [sort, setSort] = useState<SortField>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
+  const [tableView, setTableView] = useState<CtisTableViewMode>("table");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -372,13 +375,17 @@ export function VmInventory({
       {!loading && !error && pageRows.length > 0 ? (
         <section aria-labelledby="vm-table-title" className="panel vm-inventory-panel">
           <div className="panel-head">
-            <div>
-              <h2 id="vm-table-title">DAFTAR VIRTUAL MACHINE</h2>
-              <p>{filtered.length} data sesuai filter</p>
+            <div className="stakeholder-table-heading">
+              <span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="monitor" /></span>
+              <div><h2 id="vm-table-title">Daftar Virtual Machine</h2><p>{filtered.length} data sesuai filter</p></div>
             </div>
           </div>
-          <div className="table-wrap">
-            <table className="data-table vm-table">
+          <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}
+            cardControls={<div className="ctis-table-view-sort" role="group" aria-label="Urutkan data">
+              <button type="button" aria-pressed={sort === "name"} onClick={() => setSortField("name")}>Nama</button>
+              <button type="button" aria-pressed={sort === "status"} onClick={() => setSortField("status")}>Status</button>
+            </div>}>
+            <table className="data-table vm-table ctis-operational-table ctis-mobile-card-table">
               <thead>
                 <tr>
                   <th scope="col">No.</th>
@@ -485,68 +492,46 @@ export function VmInventory({
               <tbody>
                 {pageRows.map((asset, index) => (
                   <tr key={asset.id}>
-                    <td className="text-muted">{(page - 1) * pageSize + index + 1}</td>
-                    <td className="td-primary">
+                    <td className="text-muted" data-label="No.">{(page - 1) * pageSize + index + 1}</td>
+                    <td className="td-primary" data-label="Nama VM / Hostname">
                       <Link href={`/infrastructure/${encodeURIComponent(asset.id)}`}>
                         {asset.name}
                       </Link>
                       <small>{asset.hostname ?? "—"}</small>
                     </td>
-                    <td>{asset.ipAddress ?? "—"}</td>
-                    <td><MasterDataBadge label={displayReferenceValue(asset.operatingSystem, osOptions)} tone={osOptions.find(row => row.code === asset.operatingSystem)?.badgeTone} /></td>
-                    <td><MasterDataBadge label={displayReferenceValue(asset.hypervisor, hypervisorOptions)} tone={hypervisorOptions.find(row => row.code === asset.hypervisor)?.badgeTone} /></td>
-                    <td><MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions)} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} /></td>
-                    <td>
+                    <td data-label="IP Address">{asset.ipAddress ?? "—"}</td>
+                    <td data-label="OS"><MasterDataBadge label={displayReferenceValue(asset.operatingSystem, osOptions)} tone={osOptions.find(row => row.code === asset.operatingSystem)?.badgeTone} /></td>
+                    <td data-label="Hypervisor"><MasterDataBadge label={displayReferenceValue(asset.hypervisor, hypervisorOptions)} tone={hypervisorOptions.find(row => row.code === asset.hypervisor)?.badgeTone} /></td>
+                    <td data-label="Environment"><MasterDataBadge label={displayReferenceValue(asset.environment, environmentOptions)} tone={environmentOptions.find(row => row.code === asset.environment)?.badgeTone} /></td>
+                    <td data-label="Spesifikasi">
                       {asset.vCPU ? `${asset.vCPU} vCPU` : "—"}
                       <small>{asset.ramGB ? `${asset.ramGB} GB RAM` : "RAM —"}</small>
                       <small>
                         {asset.storageGB ? `${asset.storageGB} GB storage` : "Storage —"}
                       </small>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={`status-chip vm-status-${vmStatusClass(asset.archivedAt ? "archived" : asset.status)}`}
                       >
                         {asset.archivedAt ? "Arsip" : vmStatusLabel(asset.status)}
                       </span>
                     </td>
-                    <td>
-                      <div className="vm-row-actions">
-                        {asset.archivedAt ? (
-                          canRestore ? (
-                            <button
-                              disabled={mutatingId === asset.id}
-                              onClick={() => void setArchived(asset, false)}
-                              type="button"
-                            >
-                              Pulihkan
-                            </button>
-                          ) : (
-                            "—"
-                          )
-                        ) : (
-                          <>
-                            <Link href={`/infrastructure/${encodeURIComponent(asset.id)}`}>
-                              Lihat
-                            </Link>
-                            {canArchive ? (
-                              <button
-                                disabled={mutatingId === asset.id}
-                                onClick={() => void setArchived(asset, true)}
-                                type="button"
-                              >
-                                Arsip
-                              </button>
-                            ) : null}
-                          </>
-                        )}
+                    <td data-label="Aksi">
+                      <div className="stakeholder-row-actions">
+                        <Link aria-label={`Lihat VM ${asset.name}`} title="Lihat VM" className="stakeholder-action-icon stakeholder-action-view" href={`/infrastructure/${encodeURIComponent(asset.id)}`}><Icon name="eye" /></Link>
+                        {asset.archivedAt ? (canRestore ? (
+                          <button aria-label={`Pulihkan ${asset.name}`} title="Pulihkan" className="stakeholder-action-icon ctis-row-restore" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, false)} type="button"><Icon name="refresh-cw" /></button>
+                        ) : null) : canArchive ? (
+                          <button aria-label={`Arsipkan ${asset.name} (bukan hapus permanen)`} title="Arsipkan (bukan hapus permanen)" className="stakeholder-action-icon stakeholder-action-archive" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, true)} type="button"><Icon name="trash" /></button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </CtisTableView>
           <nav aria-label="Halaman daftar VM" className="stakeholder-pagination">
             <span>
               Halaman {page} dari {totalPages}

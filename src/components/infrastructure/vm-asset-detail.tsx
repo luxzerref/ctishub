@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { VmAssetForm } from "@/components/infrastructure/vm-asset-form";
+import { VmCredentialHistory } from "@/components/infrastructure/vm-credential-history";
+import { vmVaultReadiness } from "@/components/infrastructure/vm-vault-readiness";
 import {
   formatVmDate,
   type VmAssetDto,
@@ -28,6 +30,7 @@ export function VmAssetDetail({
   canReadCredentials,
   canSetCredentials,
   canRevealCredentials,
+  canReadHistory,
 }: {
   id: string;
   canUpdate: boolean;
@@ -36,12 +39,24 @@ export function VmAssetDetail({
   canReadCredentials: boolean;
   canSetCredentials: boolean;
   canRevealCredentials: boolean;
+  canReadHistory: boolean;
 }) {
   const [asset, setAsset] = useState<VmAssetDto | null>(null);
   const { options: osOptions } = useReferenceOptions("vm_operating_system", undefined, true);
   const { options: hypervisorOptions } = useReferenceOptions("vm_hypervisor", undefined, true);
   const { options: environmentOptions } = useReferenceOptions("vm_environment", undefined, true);
   const [credentials, setCredentials] = useState<VmCredentialDto[]>([]);
+  const [vaultNotice, setVaultNotice] = useState("");
+  const [vaultChecking, setVaultChecking] = useState(false);
+  async function openVault(action: () => void) {
+    if (vaultChecking) return;
+    setVaultChecking(true);
+    try {
+      const reason = await vmVaultReadiness(id);
+      setVaultNotice(reason ?? "");
+      if (!reason) action();
+    } finally { setVaultChecking(false); }
+  }
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -359,13 +374,15 @@ export function VmAssetDetail({
                 {canSetCredentials && !asset.archivedAt ? (
                   <button
                     className="action-button"
-                    onClick={() => setEditor({ label: "", username: null })}
+                    disabled={vaultChecking}
+                    onClick={() => void openVault(() => setEditor({ label: "", username: null }))}
                     type="button"
                   >
                     + Set Credential
                   </button>
                 ) : null}
               </div>
+              {vaultNotice ? <p className="form-error" role="alert">{vaultNotice}</p> : null}
               {!canReadCredentials ? (
                 <p className="vm-inline-notice" role="status">
                   Permission vm-credentials:read diperlukan untuk melihat status credential.
@@ -405,19 +422,18 @@ export function VmAssetDetail({
                       </span>
                       <div className="vm-row-actions">
                         {canRevealCredentials ? (
-                          <button onClick={() => setReveal(credential)} type="button">
+                          <button disabled={vaultChecking || Boolean(asset.archivedAt)} onClick={() => void openVault(() => setReveal(credential))} type="button">
                             Reveal
                           </button>
                         ) : null}
                         {canSetCredentials && !asset.archivedAt ? (
                           <button
-                            onClick={() =>
-                              setEditor({
+                            disabled={vaultChecking}
+                            onClick={() => void openVault(() => setEditor({
                                 id: credential.id,
                                 label: credential.label,
                                 username: credential.username,
-                              })
-                            }
+                              }))}
                             type="button"
                           >
                             Rotasi
@@ -431,10 +447,7 @@ export function VmAssetDetail({
             </section>
           ) : null}
           {tab === "history" ? (
-            <EmptyState
-              description="Endpoint baca untuk riwayat akses credential belum tersedia. Aktivitas tidak ditampilkan atau direkonstruksi dari data lain."
-              title="Riwayat akses belum tersedia"
-            />
+            <VmCredentialHistory assetId={id} allowed={canReadHistory} />
           ) : null}
         </section>
       </section>
@@ -480,6 +493,8 @@ function CredentialEditor({
     setSaving(true);
     setError("");
     try {
+      const reason = await vmVaultReadiness(assetId);
+      if (reason) { setPassword(""); setError(reason); return; }
       const response = await fetch(
         `/api/v1/infrastructure/vm-assets/${encodeURIComponent(assetId)}/credentials${credential.id ? `/${encodeURIComponent(credential.id)}` : ""}`,
         {
@@ -628,6 +643,8 @@ function CredentialReveal({
     setError("");
     setLoading(true);
     try {
+      const reason = await vmVaultReadiness(assetId);
+      if (reason) { setReauthPassword(""); setError(reason); return; }
       const response = await fetch(
         `/api/v1/infrastructure/vm-assets/${encodeURIComponent(assetId)}/credentials/${encodeURIComponent(credential.id)}/reveal`,
         {
