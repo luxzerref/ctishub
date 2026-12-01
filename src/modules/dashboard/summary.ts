@@ -54,8 +54,8 @@ export type DashboardUpcomingActivity = {
   id: string;
   title: string;
   starts_at: string;
-  ends_at: string;
-  pic_name: string;
+  ends_at: string | null;
+  pic_name: string | null;
   status: string;
 };
 
@@ -434,7 +434,7 @@ export async function getDashboardActivitySummary(
       id: record.id,
       title: record.title,
       starts_at: record.startsAt.toISOString(),
-      ends_at: record.endsAt.toISOString(),
+      ends_at: record.endsAt?.toISOString() ?? null,
       pic_name: record.picName,
       status: record.status,
     })),

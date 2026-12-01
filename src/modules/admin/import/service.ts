@@ -45,9 +45,13 @@ export type ImportInspection = {
 type PreparedImport = ImportInspection & { candidates: Candidate[] };
 
 export function wibDateTimeToIso(value: string): string {
-  const matched = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(value);
-  if (!matched) throw new SpreadsheetImportError(400, "INVALID_WIB_TIME");
-  const utc = jakartaDateTimeToUtc(matched[1], matched[2]);
+  const text = value.trim();
+  const local = /^(\d{2})-(\d{2})-(\d{4}) (\d{2})\.(\d{2}) WIB$/i.exec(text);
+  const legacy = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(text);
+  const date = local ? local[3] + "-" + local[2] + "-" + local[1] : legacy?.[1];
+  const time = local ? local[4] + ":" + local[5] : legacy?.[2];
+  if (!date || !time) throw new SpreadsheetImportError(400, "INVALID_WIB_TIME");
+  const utc = jakartaDateTimeToUtc(date, time);
   if (!utc) throw new SpreadsheetImportError(400, "INVALID_WIB_TIME");
   return utc.toISOString();
 }
@@ -94,14 +98,14 @@ function stakeholderNames(value: string): string[] {
 }
 function activityNaturalKeyWhere(input: ActivityMutationInput): Prisma.CtisActivityWhereInput {
   return { title: { equals: input.title!, mode: "insensitive" }, startsAt: input.startsAt!,
-    endsAt: input.endsAt!, picName: { equals: input.picName!, mode: "insensitive" } };
+    endsAt: input.endsAt ?? null, picName: input.picName ? { equals: input.picName, mode: "insensitive" } : null };
 }
 
 function toActivityCandidate(row: SpreadsheetRow): ActivityCandidate {
   const v = row.values;
   const isoStart = wibDateTimeToIso(v.starts_at_wib || "");
-  const isoEnd = wibDateTimeToIso(v.ends_at_wib || "");
-  if (new Date(isoEnd) <= new Date(isoStart)) {
+  const isoEnd = optional(v.ends_at_wib) ? wibDateTimeToIso(v.ends_at_wib) : null;
+  if (isoEnd && new Date(isoEnd) <= new Date(isoStart)) {
     throw new SpreadsheetImportError(400, "INVALID_DATE_ORDER");
   }
   const input = parseActivityMutation({
@@ -109,8 +113,8 @@ function toActivityCandidate(row: SpreadsheetRow): ActivityCandidate {
     activity_type: v.activity_type || "",
     starts_at: isoStart,
     ends_at: isoEnd,
-    pic_name: v.pic_name || "",
-    method: v.method || "",
+    pic_name: optional(v.pic_name),
+    method: optional(v.method),
     status: v.status || "",
     description: optional(v.description),
     location: optional(v.location),
@@ -238,7 +242,7 @@ export async function prepareSpreadsheetImport(
     ...existingActivities.map(item => item.importCode?.toLowerCase() || ""),
     ...existingAssets.map(item => item.assetCode.toLowerCase()),
   ]);
-  const existingActivityKeys = new Set(existingActivities.filter(item => item.title && item.startsAt && item.endsAt && item.picName).map(activityImportKey));
+  const existingActivityKeys = new Set(existingActivities.filter(item => item.title && item.startsAt).map(activityImportKey));
   const normalize = (value: string | null | undefined) => value?.trim().toLocaleLowerCase("id-ID") || "";
   const existingVmHosts = new Set(existingAssets.map(item => normalize(item.hostname)));
   const existingVmNames = new Set(existingAssets.map(item => normalize(item.name)));

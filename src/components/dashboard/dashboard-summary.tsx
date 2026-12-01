@@ -20,6 +20,7 @@ import { selectedDashboardBreakdownRows } from "@/modules/dashboard/implementati
 import type { DashboardSummary as DashboardSummaryData } from "@/modules/dashboard/summary";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import { activityStatusLabels } from "@/modules/activities/contract";
+import { formatJakartaDateTime } from "@/modules/activities/time";
 
 type DashboardResponse = { data: DashboardSummaryData };
 type StakeholderStatus = (typeof stakeholderStatuses)[number];
@@ -563,12 +564,12 @@ export function DashboardSummary({ view = "progress" }: { view?: "progress" | "i
                       <Link href={`/activities/${encodeURIComponent(activity.id)}`}>
                         <strong>{activity.title}</strong>
                         <span>
-                          {formatDateTime(activity.starts_at)}
-                          {new Date(activity.starts_at).getTime() !== new Date(activity.ends_at).getTime()
-                            ? ` – ${formatDateTime(activity.ends_at)}`
+                          {formatJakartaDateTime(activity.starts_at)}
+                          {activity.ends_at
+                            ? ` – ${formatJakartaDateTime(activity.ends_at)}`
                             : ""}
                         </span>
-                        <span>PIC: {activity.pic_name}</span>
+                        <span>PIC: {activity.pic_name ?? "Belum ditentukan"}</span>
                         <span className="dashboard-agenda-status">
                           {activityStatusLabel(activity.status)}
                         </span>

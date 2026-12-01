@@ -14,8 +14,7 @@ export const importDefinitions = {
       "description", "location", "meeting_url", "result_notes", "row_type",
     ],
     required: [
-      "title", "activity_type", "starts_at_wib", "ends_at_wib",
-      "pic_name", "method", "status",
+      "title", "activity_type", "starts_at_wib", "status",
     ],
   },
   "vm-assets": {
@@ -53,7 +52,7 @@ function exampleRow(kind: ImportKind, choices: Record<string, string[]>): Record
   const exampleType = { row_type: "CONTOH" };
   return kind === "activities" ? {
     ...exampleType, title: exampleNames[kind], activity_type: choices.activity_type?.[0] ?? "",
-    starts_at_wib: "2026-12-15 09:00", ends_at_wib: "2026-12-15 10:30",
+    starts_at_wib: "15-12-2026 09.00 WIB", ends_at_wib: "15-12-2026 10.30 WIB",
     pic_name: "PIC Contoh", method: "OFFLINE", status: "SCHEDULED",
     description: "Contoh pengisian; baris ini tidak diimpor.", location: "Ruang Rapat Contoh",
   } : {
@@ -228,12 +227,15 @@ export async function createImportSpreadsheetTemplate(
       ["activity_type", "operating_system", "hypervisor", "environment", "stakeholder_names", "description", "notes"].includes(header)
         ? 29 : Math.max(19, header.length + 4);
     if (["starts_at_wib", "ends_at_wib", "ip_address", "hostname", "row_type"].includes(header)) column.numFmt = "@";
-    sheet.getCell(1, index + 1).fill = {
-      type: "pattern", pattern: "solid", fgColor: { argb: "FFDBE9E4" },
+    const mandatory = importDefinitions[kind].required.some(field => field === header);
+    const cell = sheet.getCell(1, index + 1);
+    cell.fill = {
+      type: "pattern", pattern: "solid", fgColor: { argb: mandatory ? "FFF5DCE0" : "FFDBE9E4" },
     };
-    sheet.getCell(1, index + 1).font = {
-      bold: true, color: { argb: "FF254536" },
-    };
+    cell.font = { bold: true, color: { argb: mandatory ? "FF9A4054" : "FF254536" } };
+    cell.note = (mandatory ? "WAJIB DIISI. " : "Opsional. ") +
+      (["starts_at_wib", "ends_at_wib"].includes(header) ? "Format: DD-MM-YYYY HH.mm WIB. Contoh: 15-12-2026 09.00 WIB." :
+        header === "row_type" ? "Kosongkan untuk data asli; CONTOH hanya untuk baris dummy." : "Lihat sheet Panduan.");
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
 
@@ -267,10 +269,18 @@ export async function createImportSpreadsheetTemplate(
   const readme = workbook.addWorksheet("Panduan");
   const messages = kind === "activities"
     ? [
-      "Wajib: title, activity_type, starts_at_wib, ends_at_wib, pic_name, method, status.",
-      "Waktu WIB: YYYY-MM-DD HH:mm. Contoh: 2026-11-19 09:30.",
+      "Wajib: title (Nama Kegiatan), activity_type (Jenis Kegiatan), starts_at_wib (Waktu Mulai), status (Status).",
+      "Opsional: ends_at_wib, pic_name, method, stakeholder_ids, stakeholder_names, description, location, meeting_url, result_notes.",
+      "Waktu WIB: DD-MM-YYYY HH.mm WIB. Contoh: 15-12-2026 09.00 WIB. Format lama YYYY-MM-DD HH:mm tetap diterima.",
+      "Waktu selesai boleh kosong; jika diisi harus setelah waktu mulai. Jika kosong, Kalender menampilkan kegiatan pada tanggal mulai saja.",
+      "PIC dan metode boleh kosong. Sistem tidak menetapkan PIC atau metode secara otomatis.",
       "activity_type: gunakan nama unik atau ID pilihan aktif pada Administrasi > Master Data.",
-      "method: ONLINE / OFFLINE / HYBRID; status: SCHEDULED / ONGOING / COMPLETED / CANCELLED.",
+      "method: ONLINE = daring; OFFLINE = tatap muka; HYBRID = gabungan daring dan tatap muka.",
+      "status: SCHEDULED (Terjadwal) — kegiatan sudah direncanakan dan belum dimulai.",
+      "status: ONGOING (Berlangsung) — kegiatan sedang dilaksanakan dan belum selesai.",
+      "status: COMPLETED (Selesai) — kegiatan sudah selesai dilaksanakan.",
+      "status: CANCELLED (Dibatalkan) — kegiatan dibatalkan atau tidak jadi dilaksanakan.",
+      "Status dipilih sesuai kondisi kegiatan, bukan otomatis ditentukan dari tanggal.",
       "stakeholder_ids atau stakeholder_names: pilih salah satu kolom; pisahkan beberapa nilai dengan titik koma (;).",
       "Identitas sumber otomatis dari judul, waktu mulai/selesai dan PIC. source_code eksternal pada file lama tetap didukung.",
     ] : [
@@ -284,6 +294,7 @@ export async function createImportSpreadsheetTemplate(
   readme.addRow(["Petunjuk Pengisian Template JUSTCTIS HUB"]);
   readme.getCell("A1").font = { bold: true, size: 15 };
   for (const line of [
+    "Header merah muda = wajib; header hijau muda = opsional.",
     "Baris 2 (kuning) adalah CONTOH: tidak dihitung dalam preview dan tidak masuk database.",
     "Isi data asli mulai baris 3. Biarkan row_type kosong (atau DATA). Jangan mengubah sebagian penanda contoh.",
     "Jika memakai baris contoh untuk data asli, ganti nama/judul contoh DAN kosongkan row_type.",

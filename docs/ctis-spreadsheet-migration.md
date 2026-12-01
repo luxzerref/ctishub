@@ -12,7 +12,7 @@ Import yang didukung oleh UI Administrasi > Migrasi Excel:
 | Modul | Wajib | Kunci idempoten | Keterangan |
 | --- | --- | --- | --- |
 | Stakeholder | code, name, status | code | Menggunakan importer yang sudah ada; kode sektor dan jenis organisasi harus aktif di Master Data |
-| Kegiatan | source_code, title, activity_type, starts_at_wib, ends_at_wib, pic_name, method, status | source_code | Relasi opsional stakeholder_codes memakai kode Stakeholder yang sudah diimpor |
+| Kegiatan | title, activity_type, starts_at_wib, status | Identitas otomatis atau source_code lama | Waktu selesai, PIC, metode dan relasi stakeholder opsional |
 | Inventaris VM | asset_code, name | asset_code | Kolom OS, hypervisor, environment memakai kode Master Data |
 
 **Jangan unggah** password VM, token API, rahasia Telegram, private key, atau
@@ -78,10 +78,9 @@ administrator sistem untuk impor.
 ## Struktur file
 
 - Jenis Kegiatan `activity_type`: kode Master Data aktif; contoh `BIMTEK`.
-- Status Kegiatan: `SCHEDULED`, `ONGOING`, `COMPLETED`, `CANCELLED`.
+- Status Kegiatan: `SCHEDULED` (Terjadwal/belum mulai), `ONGOING` (sedang berlangsung), `COMPLETED` (selesai), `CANCELLED` (dibatalkan). Status tidak otomatis berubah berdasarkan tanggal.
 - Metode Kegiatan: `ONLINE`, `OFFLINE`, `HYBRID`.
-- Tanggal/jam kegiatan: `YYYY-MM-DD HH:mm` WIB tanpa konversi manual ke UTC.
-  Contoh: `2026-11-19 09:30`.
+- Tanggal/jam kegiatan: `DD-MM-YYYY HH.mm WIB`, contoh `15-12-2026 09.00 WIB`. Format lama `YYYY-MM-DD HH:mm` tetap diterima. Waktu selesai opsional, tetapi bila diisi harus sesudah mulai. PIC dan metode kosong disimpan sebagai NULL, bukan nilai buatan. Kalender menampilkan kegiatan tanpa waktu selesai hanya pada tanggal mulai.
 - Kode Stakeholder pada Kegiatan: `stakeholder_codes` dipisahkan titik koma
   (`STK-001;STK-002`), dan harus mengacu ke stakeholder aktif.
 - OS / hypervisor / lingkungan VM: masukkan kode **Master Data** (mis.

@@ -29,7 +29,7 @@ export function ActivityForm({
 }) {
   const router = useRouter();
   const initialStart = activity ? utcToJakartaDateTime(activity.starts_at) : { date: "", time: "" };
-  const initialEnd = activity ? utcToJakartaDateTime(activity.ends_at) : { date: "", time: "" };
+  const initialEnd = activity?.ends_at ? utcToJakartaDateTime(activity.ends_at) : { date: "", time: "" };
   const [title, setTitle] = useState(activity?.title ?? "");
   const [activityType, setActivityType] = useState(activity?.activity_type ?? "BIMTEK");
   const {
@@ -49,7 +49,7 @@ export function ActivityForm({
   const [endsDate, setEndsDate] = useState(initialEnd.date);
   const [endsTime, setEndsTime] = useState(initialEnd.time);
   const [picName, setPicName] = useState(activity?.pic_name ?? "");
-  const [method, setMethod] = useState(activity?.method ?? "OFFLINE");
+  const [method, setMethod] = useState(activity?.method ?? "");
   const [location, setLocation] = useState(activity?.location ?? "");
   const [meetingUrl, setMeetingUrl] = useState(activity?.meeting_url ?? "");
   const [status, setStatus] = useState(activity?.status ?? "SCHEDULED");
@@ -99,12 +99,13 @@ export function ActivityForm({
     if (saving) return;
     setError("");
     const startsAt = jakartaDateTimeToUtc(startsDate, startsTime);
-    const endsAt = jakartaDateTimeToUtc(endsDate, endsTime);
-    if (!startsAt || !endsAt) {
+    const hasEnd = Boolean(endsDate || endsTime);
+    const endsAt = hasEnd ? jakartaDateTimeToUtc(endsDate, endsTime) : null;
+    if (!startsAt || (hasEnd && !endsAt)) {
       setError("Tanggal atau waktu tidak valid dalam zona waktu WIB.");
       return;
     }
-    if (endsAt <= startsAt) {
+    if (endsAt && endsAt <= startsAt) {
       setError("Waktu selesai harus lebih besar dari waktu mulai.");
       return;
     }
@@ -114,9 +115,9 @@ export function ActivityForm({
       activity_type: activityType,
       description: description || null,
       starts_at: startsAt.toISOString(),
-      ends_at: endsAt.toISOString(),
-      pic_name: picName,
-      method,
+      ends_at: endsAt?.toISOString() ?? null,
+      pic_name: picName.trim() || null,
+      method: method || null,
       location: location || null,
       meeting_url: meetingUrl || null,
       status,
@@ -209,20 +210,21 @@ export function ActivityForm({
           <input onChange={(event) => setStartsTime(event.target.value)} required type="time" value={startsTime} />
         </label>
         <label className="field">
-          Tanggal Selesai (WIB)
-          <input onChange={(event) => setEndsDate(event.target.value)} required type="date" value={endsDate} />
+          Tanggal Selesai (WIB, opsional)
+          <input onChange={(event) => setEndsDate(event.target.value)} type="date" value={endsDate} />
         </label>
         <label className="field">
-          Waktu Selesai (WIB)
-          <input onChange={(event) => setEndsTime(event.target.value)} required type="time" value={endsTime} />
+          Waktu Selesai (WIB, opsional)
+          <input onChange={(event) => setEndsTime(event.target.value)} type="time" value={endsTime} />
         </label>
         <label className="field">
-          PIC Internal
-          <input autoComplete="name" maxLength={160} onChange={(event) => setPicName(event.target.value)} required value={picName} />
+          PIC Internal (opsional)
+          <input autoComplete="name" maxLength={160} onChange={(event) => setPicName(event.target.value)} value={picName} />
         </label>
         <label className="field">
-          Metode
-          <select onChange={(event) => setMethod(event.target.value)} required value={method}>
+          Metode (opsional)
+          <select onChange={(event) => setMethod(event.target.value)} value={method}>
+            <option value="">Belum ditentukan</option>
             {activityMethods.map((item) => <option key={item} value={item}>{activityMethodLabels[item]}</option>)}
           </select>
         </label>

@@ -35,9 +35,9 @@ export type ActivityDto = {
   activity_type: string;
   description: string | null;
   starts_at: string;
-  ends_at: string;
-  pic_name: string;
-  method: string;
+  ends_at: string | null;
+  pic_name: string | null;
+  method: string | null;
   location: string | null;
   meeting_url: string | null;
   status: string;
@@ -279,7 +279,7 @@ export function toActivityDto(
     activity_type: record.activityType,
     description: record.description,
     starts_at: record.startsAt.toISOString(),
-    ends_at: record.endsAt.toISOString(),
+    ends_at: record.endsAt?.toISOString() ?? null,
     pic_name: record.picName,
     method: record.method,
     location: record.location,
@@ -361,9 +361,14 @@ export async function listCalendarActivities(
 ): Promise<ActivityDto[]> {
   const records = await prisma.ctisActivity.findMany({
     where: {
-      ...whereForFilters({ ...filters, from: null, to: null }, false),
-      startsAt: { lt: filters.to! },
-      endsAt: { gt: filters.from! },
+      AND: [
+        whereForFilters({ ...filters, from: null, to: null }, false),
+        { startsAt: { lt: filters.to! } },
+        { OR: [
+          { endsAt: { gt: filters.from! } },
+          { endsAt: null, startsAt: { gte: filters.from! } },
+        ] },
+      ],
     },
     include: access.stakeholders ? activityInclude : undefined,
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],

@@ -31,9 +31,9 @@ export type ActivityMutationInput = {
   activityType?: ActivityType;
   description?: string | null;
   startsAt?: Date;
-  endsAt?: Date;
-  picName?: string;
-  method?: ActivityMethod;
+  endsAt?: Date | null;
+  picName?: string | null;
+  method?: ActivityMethod | null;
   location?: string | null;
   meetingUrl?: string | null;
   status?: ActivityStatus;
@@ -110,7 +110,7 @@ export function parseActivityMutation(value: unknown, partial = false): Activity
   for (const key of Object.keys(value)) {
     if (!allowedFields.has(key)) throw new ActivityMutationError(400, "INVALID_FIELD", key);
   }
-  const required = ["title", "activity_type", "starts_at", "ends_at", "pic_name", "method", "status"];
+  const required = ["title", "activity_type", "starts_at", "status"];
   if (!partial && required.some((field) => !(field in value))) {
     throw new ActivityMutationError(400, "REQUIRED_FIELD");
   }
@@ -129,9 +129,9 @@ export function parseActivityMutation(value: unknown, partial = false): Activity
   }
   if ("description" in value) input.description = readText(value.description, "description", 8000, true);
   if ("starts_at" in value) input.startsAt = readDateTime(value.starts_at, "starts_at");
-  if ("ends_at" in value) input.endsAt = readDateTime(value.ends_at, "ends_at");
-  if ("pic_name" in value) input.picName = readText(value.pic_name, "pic_name", 160) ?? undefined;
-  if ("method" in value) input.method = readEnum(value.method, "method", activityMethods) as ActivityMethod;
+  if ("ends_at" in value) input.endsAt = value.ends_at === null || value.ends_at === "" ? null : readDateTime(value.ends_at, "ends_at");
+  if ("pic_name" in value) input.picName = readText(value.pic_name, "pic_name", 160, true);
+  if ("method" in value) input.method = value.method === null || value.method === "" ? null : readEnum(value.method, "method", activityMethods);
   if ("location" in value) input.location = readText(value.location, "location", 300, true);
   if ("meeting_url" in value) {
     const meetingUrl = readText(value.meeting_url, "meeting_url", 2048, true);
@@ -157,8 +157,8 @@ export function parseActivityMutation(value: unknown, partial = false): Activity
   return input;
 }
 
-function ensureDateOrder(startsAt: Date, endsAt: Date): void {
-  if (endsAt <= startsAt) {
+function ensureDateOrder(startsAt: Date, endsAt: Date | null | undefined): void {
+  if (endsAt && endsAt <= startsAt) {
     throw new ActivityMutationError(400, "INVALID_DATE_ORDER", "ends_at");
   }
 }
@@ -189,7 +189,7 @@ export async function createActivity(
   importCode?: string,
 ): Promise<string> {
   const { title, activityType, startsAt, endsAt, picName, method, status } = input;
-  if (!title || !activityType || !startsAt || !endsAt || !picName || !method || !status) {
+  if (!title || !activityType || !startsAt || !status) {
     throw new ActivityMutationError(400, "REQUIRED_FIELD");
   }
   ensureDateOrder(startsAt, endsAt);
@@ -212,9 +212,9 @@ export async function createActivity(
         activityType,
         description: input.description ?? null,
         startsAt,
-        endsAt,
-        picName,
-        method,
+        endsAt: endsAt ?? null,
+        picName: picName ?? null,
+        method: method ?? null,
         location: input.location ?? null,
         meetingUrl: input.meetingUrl ?? null,
         status,
@@ -272,7 +272,7 @@ export async function updateActivity(
       throw new ActivityMutationError(400, "INVALID_FIELD", "activity_type");
     }
     const startsAt = input.startsAt ?? existing.startsAt;
-    const endsAt = input.endsAt ?? existing.endsAt;
+    const endsAt = input.endsAt === undefined ? existing.endsAt : input.endsAt;
     ensureDateOrder(startsAt, endsAt);
     if (input.stakeholderIds !== undefined) {
       await assertStakeholdersExist(transaction, input.stakeholderIds);

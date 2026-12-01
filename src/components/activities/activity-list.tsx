@@ -338,11 +338,11 @@ export function ActivityList({
                     </td>
                     <td>
                       <time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time>
-                      <small className="activity-end-time">s.d. {formatJakartaDateTime(activity.ends_at)}</small>
+                      <small className="activity-end-time">{activity.ends_at ? "s.d. " + formatJakartaDateTime(activity.ends_at) : "Selesai: belum ditentukan"}</small>
                     </td>
-                    <td>{activity.pic_name}</td>
+                    <td>{activity.pic_name ?? "—"}</td>
                     <td>
-                      <span>{activity.method}</span>
+                      <span>{activity.method ?? "Belum ditentukan"}</span>
                       <small className="activity-end-time">
                         {activity.meeting_url ? <a href={activity.meeting_url} rel="noreferrer" target="_blank">Link meeting</a> : activity.location ?? "—"}
                       </small>

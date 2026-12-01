@@ -132,7 +132,7 @@ function safeActivity(value: {
   title: string;
   activity_type: string;
   starts_at: string;
-  ends_at: string;
+  ends_at: string | null;
   status: string;
 }) {
   return {

@@ -380,9 +380,9 @@ model CtisActivity {
   activityType String
   description  String?
   startsAt     DateTime  @db.Timestamptz(6)
-  endsAt       DateTime  @db.Timestamptz(6)
-  picName      String
-  method       String
+  endsAt       DateTime? @db.Timestamptz(6)
+  picName      String?
+  method       String?
   location     String?
   meetingUrl   String?
   status       String   @default("SCHEDULED")

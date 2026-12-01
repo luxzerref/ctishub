@@ -38,7 +38,8 @@ const messages: Record<string, string> = {
   UNKNOWN_ACTIVITY_TYPE: "Jenis kegiatan belum aktif di Master Data.",
   UNKNOWN_REFERENCE: "Kode lingkungan, OS, atau hypervisor belum aktif.",
   INVALID_FIELD: "Data tidak sesuai validasi kolom.",
-  INVALID_WIB_TIME: "Gunakan waktu WIB YYYY-MM-DD HH:mm.",
+  INVALID_WIB_TIME: "Gunakan DD-MM-YYYY HH.mm WIB, misalnya 15-12-2026 09.00 WIB. Format lama tetap diterima.",
+  REQUIRED_FIELD: "Isi seluruh kolom wajib sesuai template.",
   INVALID_DATE_ORDER: "Waktu selesai harus setelah waktu mulai.",
   INVALID_VCPU: "vCPU harus bilangan bulat positif.",
   INVALID_SOURCE_CODE: "Kode sumber wajib unik dan terdiri dari huruf/angka, titik, garis bawah atau minus.",
@@ -122,9 +123,10 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
         <p>Template XLSX: baris 2 berwarna kuning adalah CONTOH dan tidak diimpor. Isi data asli mulai baris 3; biarkan row_type kosong. Gunakan dropdown untuk pilihan tetap dan Master Data. Unduh ulang template jika Master Data berubah.</p>
         <p>
           {isActivity
-            ? "Gunakan waktu WIB YYYY-MM-DD HH:mm, nama jenis kegiatan, dan ID atau nama stakeholder terdaftar; pisahkan dengan titik koma. Identitas impor otomatis."
+            ? "Wajib: nama kegiatan, jenis kegiatan, waktu mulai (DD-MM-YYYY HH.mm WIB), dan status. Waktu selesai, PIC, metode dan relasi stakeholder opsional. Gunakan nama/ID stakeholder terdaftar dipisahkan titik koma bila diperlukan."
             : "Isi nama VM, hostname bila ada, dan nama pilihan Master Data OS, hypervisor, lingkungan. Kode inventaris opsional; jangan unggah kredensial."}
         </p>
+        {isActivity ? <p>Status: SCHEDULED = Terjadwal; ONGOING = Sedang berlangsung; COMPLETED = Selesai; CANCELLED = Dibatalkan. Status mengikuti kondisi kegiatan, bukan otomatis berdasarkan waktu.</p> : null}
       </details>
       <div className="stakeholder-import-templates">
         <a className="action-button secondary" href={url + "?format=xlsx"}>Unduh template XLSX</a>

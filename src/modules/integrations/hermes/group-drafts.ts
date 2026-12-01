@@ -151,9 +151,10 @@ async function execute(tx: Prisma.TransactionClient, draft: {
     if (!id || v === null) return fail(409, 'VERSION_CONFLICT');
     if (op === 'update' && (p.starts_at || p.ends_at)) {
       const current = await tx.ctisActivity.findUnique({ where: { id }, select: { startsAt: true, endsAt: true } });
-      if (!current || new Date(p.starts_at ?? current.startsAt) >= new Date(p.ends_at ?? current.endsAt)) {
-        return fail(400, 'INVALID_FIELD');
-      }
+      if (!current) return fail(400, 'INVALID_FIELD');
+      const start = p.starts_at ? new Date(p.starts_at) : current.startsAt;
+      const end = p.ends_at ? new Date(p.ends_at) : current.endsAt;
+      if (end && start >= end) return fail(400, 'INVALID_FIELD');
     }
     const changed = await tx.ctisActivity.updateMany({
       where: { id, version: v, archivedAt: op === 'restore' ? { not: null } : null },

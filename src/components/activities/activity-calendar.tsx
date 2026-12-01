@@ -14,7 +14,7 @@ import {
   type ActivityStatus,
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
-import { addCalendarDays, formatJakartaDateTime, getJakartaToday, jakartaDateToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
+import { activityCoversJakartaDate, addCalendarDays, formatJakartaDateTime, getJakartaToday, jakartaDateToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
 
 type CalendarView = "month" | "week";
 
@@ -31,10 +31,7 @@ function monthRange(date: string): string[] {
 }
 
 function eventCoversDate(activity: ActivityDto, date: string): boolean {
-  const start = jakartaDateToUtc(date);
-  const nextDay = jakartaDateToUtc(addCalendarDays(date, 1));
-  if (!start || !nextDay) return false;
-  return new Date(activity.starts_at) < nextDay && new Date(activity.ends_at) > start;
+  return activityCoversJakartaDate(activity.starts_at, activity.ends_at, date);
 }
 
 export function ActivityCalendar({ canReadStakeholders = false }: { canReadStakeholders?: boolean }) {
@@ -219,7 +216,7 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
                           key={activity.id}
                           title={`${activity.title} — ${activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}`}
                         >
-                          <time dateTime={activity.starts_at}>{startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) : "Berlanjut"}</time>
+                          <time dateTime={activity.starts_at}>{startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) + " WIB" : "Berlanjut"}</time>
                           <span>{activity.title}</span>
                         </Link>
                       );

@@ -52,6 +52,11 @@ describe("CTIS secure bulk import", () => {
 
   it("converts strict WIB date-times to UTC, including date boundaries", () => {
     expect(wibDateTimeToIso("2026-11-19 09:30")).toBe("2026-11-19T02:30:00.000Z");
+    expect(wibDateTimeToIso("15-12-2026 09.00 WIB")).toBe("2026-12-15T02:00:00.000Z");
+    expect(wibDateTimeToIso("15-12-2026 02.00 WIB")).toBe("2026-12-14T19:00:00.000Z");
+    expect(() => wibDateTimeToIso("30-02-2026 09.00 WIB")).toThrow(SpreadsheetImportError);
+    expect(() => wibDateTimeToIso("15-12-2026 25.00 WIB")).toThrow(SpreadsheetImportError);
+    expect(() => wibDateTimeToIso("15-12-2026 09.00 WITA")).toThrow(SpreadsheetImportError);
     expect(wibDateTimeToIso("2026-11-19 02:00")).toBe("2026-11-18T19:00:00.000Z");
     expect(() => wibDateTimeToIso("2026-02-30 09:00")).toThrow(SpreadsheetImportError);
     expect(() => wibDateTimeToIso("19/11/2026 09:00")).toThrow(SpreadsheetImportError);
@@ -117,6 +122,14 @@ describe("CTIS secure bulk import", () => {
         throw new Error("Missing column: " + field);
       };
       expect(sheet.getCell("A2").value).toBe(exampleNames[kind]);
+      if (kind === "activities") {
+        expect(sheet.getCell(2, column("starts_at_wib")).value).toBe("15-12-2026 09.00 WIB");
+        expect(sheet.getCell(3, column("method")).dataValidation.allowBlank).toBe(true);
+        expect(sheet.getCell(3, column("status")).dataValidation.allowBlank).toBe(false);
+        const guide = wb.getWorksheet("Panduan");
+        const guidance = (guide?.getColumn(1).values ?? []).toString();
+        for (const status of ["SCHEDULED (Terjadwal)", "ONGOING (Berlangsung)", "COMPLETED (Selesai)", "CANCELLED (Dibatalkan)"]) expect(guidance).toContain(status);
+      }
       expect(sheet.getCell(2, column("row_type")).value).toBe("CONTOH");
       const fields = kind === "activities" ? ["activity_type", "method", "status"] :
         ["operating_system", "hypervisor", "environment", "status"];
@@ -249,6 +262,34 @@ describe("CTIS secure bulk import", () => {
     expect(result.rows[0].errors).toContain("DUPLICATE_CODE");
     expect(result.rows[1].errors).toContain("DUPLICATE_FILE_CODE");
     expect(result.rows[1].errors).toContain("UNKNOWN_REFERENCE");
+  });
+
+  it("requires only the four activity fields and preserves absent planning details as null", async () => {
+    db.referenceOption.findMany.mockResolvedValue([{ category: "activity_type", code: "BIMTEK", label: "Bimbingan Teknis" }]);
+    const bytes = Buffer.from("title,activity_type,starts_at_wib,status\nKoordinasi,Bimbingan Teknis,15-12-2026 09.00 WIB,SCHEDULED\n");
+    const rows = await readImportSpreadsheet(bytes, "minimum.csv", "activities");
+    const report = await prepareSpreadsheetImport("activities", rows);
+    expect(report).toMatchObject({ valid: 1, invalid: 0 });
+    expect(report.candidates[0]).toMatchObject({ input: {
+      title: "Koordinasi", activityType: "BIMTEK", startsAt: new Date("2026-12-15T02:00:00Z"),
+      endsAt: null, picName: null, method: null, status: "SCHEDULED",
+    } });
+    const oldFormat = await prepareSpreadsheetImport("activities", [{ row: 2, values: {
+      ...rows[0].values, starts_at_wib: "2026-12-15 09:00",
+    } }]);
+    expect(oldFormat.candidates[0].code).toBe(report.candidates[0].code);
+    db.ctisActivity.findMany.mockResolvedValue([{ importCode: null, title: "Koordinasi",
+      startsAt: new Date("2026-12-15T02:00:00Z"), endsAt: null, picName: null }]);
+    const duplicate = await prepareSpreadsheetImport("activities", rows);
+    expect(duplicate.rows[0].errors).toContain("DUPLICATE_CODE");
+    db.ctisActivity.findMany.mockResolvedValue([]);
+    for (const override of [{ status: "" }, { title: "" }, { activity_type: "" }, { starts_at_wib: "" },
+      { ends_at_wib: "15-12-2026 08.00 WIB" }, { method: "OTHER" }]) {
+      const invalid = await prepareSpreadsheetImport("activities", [{ row: 2, values: { ...rows[0].values, ...override } }]);
+      expect(invalid).toMatchObject({ valid: 0, invalid: 1 });
+    }
+    await expect(readImportSpreadsheet(Buffer.from("title,activity_type,starts_at_wib\nKoordinasi,BIMTEK,15-12-2026 09.00 WIB\n"), "missing.csv", "activities"))
+      .rejects.toMatchObject({ code: "REQUIRED_COLUMN_MISSING" });
   });
 
   it("resolves activity stakeholder codes to existing active IDs", async () => {

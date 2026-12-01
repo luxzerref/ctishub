@@ -72,12 +72,25 @@ export function addCalendarDays(date: string, amount: number): string {
 }
 
 export function formatJakartaDateTime(value: string, options: Intl.DateTimeFormatOptions = {}): string {
-  const formatOptions: Intl.DateTimeFormatOptions = Object.keys(options).length > 0
-    ? { timeZone: jakartaTimeZone, ...options }
-    : { timeZone: jakartaTimeZone, dateStyle: "medium", timeStyle: "short" };
-  return new Intl.DateTimeFormat("id-ID", formatOptions).format(new Date(value));
+  const instant = new Date(value);
+  if (Object.keys(options).length > 0) {
+    return new Intl.DateTimeFormat("id-ID", { timeZone: jakartaTimeZone, ...options }).format(instant);
+  }
+  const parts = dateTimeParts(instant);
+  const pad = (number: number) => String(number).padStart(2, "0");
+  return `${pad(parts.day)}-${pad(parts.month)}-${String(parts.year).padStart(4, "0")} ${pad(parts.hour)}.${pad(parts.minute)} WIB`;
 }
 
 export function getJakartaToday(): string {
   return dateFormatter.format(new Date());
+}
+
+/** An activity with no end is a point event on its start date, not an
+ * indefinite multi-day activity. Ended intervals retain exclusive end. */
+export function activityCoversJakartaDate(startsAt: string, endsAt: string | null, date: string): boolean {
+  const start = jakartaDateToUtc(date);
+  const nextDay = jakartaDateToUtc(addCalendarDays(date, 1));
+  if (!start || !nextDay) return false;
+  const begins = new Date(startsAt);
+  return begins < nextDay && (endsAt ? new Date(endsAt) > start : begins >= start);
 }

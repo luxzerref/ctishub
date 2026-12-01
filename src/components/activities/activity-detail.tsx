@@ -174,14 +174,14 @@ export function ActivityDetail({
               </div>
             </div>
             <dl className="stakeholder-detail-grid activity-detail-grid">
-              <div><dt>Mulai</dt><dd><time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time> WIB</dd></div>
-              <div><dt>Selesai</dt><dd><time dateTime={activity.ends_at}>{formatJakartaDateTime(activity.ends_at)}</time> WIB</dd></div>
-              <div><dt>PIC</dt><dd>{activity.pic_name}</dd></div>
-              <div><dt>Metode</dt><dd>{activityMethodLabels[activity.method as keyof typeof activityMethodLabels] ?? activity.method}</dd></div>
+              <div><dt>Mulai</dt><dd><time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time></dd></div>
+              <div><dt>Selesai</dt><dd>{activity.ends_at ? <time dateTime={activity.ends_at}>{formatJakartaDateTime(activity.ends_at)}</time> : "Belum ditentukan"}</dd></div>
+              <div><dt>PIC</dt><dd>{activity.pic_name ?? "Belum ditentukan"}</dd></div>
+              <div><dt>Metode</dt><dd>{activity.method ? (activityMethodLabels[activity.method as keyof typeof activityMethodLabels] ?? activity.method) : "Belum ditentukan"}</dd></div>
               <div><dt>Lokasi</dt><dd>{activity.location ?? "—"}</dd></div>
               <div><dt>Link meeting</dt><dd>{activity.meeting_url ? <a href={activity.meeting_url} rel="noreferrer" target="_blank">{activity.meeting_url}</a> : "—"}</dd></div>
-              <div><dt>Dibuat</dt><dd><time dateTime={activity.created_at}>{formatJakartaDateTime(activity.created_at)}</time> WIB</dd></div>
-              <div><dt>Diperbarui</dt><dd><time dateTime={activity.updated_at}>{formatJakartaDateTime(activity.updated_at)}</time> WIB</dd></div>
+              <div><dt>Dibuat</dt><dd><time dateTime={activity.created_at}>{formatJakartaDateTime(activity.created_at)}</time></dd></div>
+              <div><dt>Diperbarui</dt><dd><time dateTime={activity.updated_at}>{formatJakartaDateTime(activity.updated_at)}</time></dd></div>
             </dl>
           </section>
           <div className="activity-detail-sections">
