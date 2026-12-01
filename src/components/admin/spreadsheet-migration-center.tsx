@@ -21,6 +21,10 @@ const messages: Record<string, string> = {
   IMPORT_DIMENSIONS_EXCEEDED: "File berisi terlalu banyak baris atau kolom.",
   INVALID_FILE: "File tidak dapat dibaca. Coba unduh template baru.",
   EMPTY_FILE: "Spreadsheet tidak mengandung data.",
+  ONLY_EXAMPLE_ROWS: "File hanya berisi contoh. Isi data asli mulai baris 3.",
+  EXAMPLE_MARKER_MISMATCH: "Penanda contoh berubah sebagian. Biarkan baris contoh utuh, atau ganti judul/nama dan kosongkan row_type untuk data asli.",
+  INVALID_ROW_TYPE: "row_type harus kosong atau DATA untuk data asli. CONTOH khusus baris contoh.",
+  INVALID_VM_STATUS: "Pilih status VM: running, maintenance, stopped, atau active.",
   FORMULAS_NOT_ALLOWED: "Rumus Excel tidak diperbolehkan; tempel sebagai nilai.",
   INVALID_CELL_VALUE: "Sel mengandung nilai atau tautan yang tidak didukung.",
   UNSUPPORTED_FILE: "Gunakan file XLSX atau CSV.",
@@ -115,6 +119,7 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
       </div>
       <details className="admin-import-help">
         <summary><Icon name="file" /> Petunjuk kolom & batasan</summary>
+        <p>Template XLSX: baris 2 berwarna kuning adalah CONTOH dan tidak diimpor. Isi data asli mulai baris 3; biarkan row_type kosong. Gunakan dropdown untuk pilihan tetap dan Master Data. Unduh ulang template jika Master Data berubah.</p>
         <p>
           {isActivity
             ? "Gunakan waktu WIB YYYY-MM-DD HH:mm, nama jenis kegiatan, dan ID atau nama stakeholder terdaftar; pisahkan dengan titik koma. Identitas impor otomatis."
@@ -156,7 +161,7 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
             <p role="status">
               {report.created !== undefined
                 ? report.created + " data berhasil diimpor. Tidak ada baris yang ditimpa."
-                : "Hasil preview. Impor hanya tersedia ketika seluruh baris valid."}
+                : "Hasil preview (baris CONTOH tidak dihitung). Impor hanya tersedia ketika seluruh baris data valid."}
             </p>
             <div className="admin-import-result-counts" aria-label="Hasil validasi">
               <span className="admin-import-valid">{report.valid} valid</span>

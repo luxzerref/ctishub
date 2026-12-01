@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import {
-  createImportSpreadsheetTemplate, type ImportKind,
+  createImportSpreadsheetTemplate as buildImportSpreadsheetTemplate, vmImportStatuses, type ImportKind,
   type SpreadsheetRow, type SpreadsheetRowResult, SpreadsheetImportError,
 } from "@/modules/admin/import/spreadsheet";
 import { parseActivityMutation, createActivity, type ActivityMutationInput } from "@/modules/activities/mutations";
@@ -13,7 +13,19 @@ import { createVmAsset } from "@/modules/infrastructure/vm-assets/mutations";
 import { vmImportConflictWhere, vmImportIdentity } from "@/modules/infrastructure/vm-assets/import-identity";
 import { resolveReferenceAlias } from "@/modules/reference/resolve";
 
-export { createImportSpreadsheetTemplate };
+export async function createImportSpreadsheetTemplate(kind: ImportKind, format: "csv" | "xlsx"): Promise<Buffer> {
+  if (format === "csv") return buildImportSpreadsheetTemplate(kind, format);
+  const references = await prisma.referenceOption.findMany({
+    where: {
+      category: { in: kind === "activities" ? ["activity_type"] :
+        ["vm_operating_system", "vm_hypervisor", "vm_environment"] },
+      isActive: true,
+    },
+    select: { id: true, category: true, code: true, label: true, importAlias: true,
+      importAliases: { select: { alias: true } } },
+  });
+  return buildImportSpreadsheetTemplate(kind, format, references);
+}
 
 type ActivityCandidate = {
   kind: "activities"; sourceRow: number; code: string;
@@ -125,6 +137,10 @@ function toVmCandidate(row: SpreadsheetRow): VmCandidate {
   if (cpu && !/^\d+$/.test(cpu)) {
     throw new SpreadsheetImportError(400, "INVALID_VCPU");
   }
+  const status = (v.status || "active").toLowerCase();
+  if (!vmImportStatuses.some(value => value === status)) {
+    throw new SpreadsheetImportError(400, "INVALID_VM_STATUS");
+  }
   const input = parseVmAssetMutation({
     ...(legacyCode ? { asset_code: legacyCode } : {}),
     name: v.name || "",
@@ -137,7 +153,7 @@ function toVmCandidate(row: SpreadsheetRow): VmCandidate {
     v_cpu: cpu === null ? null : Number(cpu),
     ram_gb: optional(v.ram_gb),
     storage_gb: optional(v.storage_gb),
-    status: v.status || "active",
+    status,
     location: optional(v.location),
     owner: optional(v.owner),
     notes: optional(v.notes),

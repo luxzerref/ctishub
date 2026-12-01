@@ -58,6 +58,23 @@ Permission. CLI **tidak** memberikan kedua permission tersebut otomatis
 kepada administrator sistem. Jangan menggunakan akun pribadi dengan hak
 administrator sistem untuk impor.
 
+## Template XLSX dengan contoh dan dropdown
+
+- Berlaku pada template Kegiatan dan Inventaris VM di Administrasi > Migrasi Excel.
+- Baris 1 adalah header, baris 2 berwarna kuning adalah contoh. Parser mengabaikan
+  contoh hanya jika penanda row_type CONTOH dan judul/nama khusus contoh cocok.
+  Data asli dimulai di baris 3, dengan row_type kosong atau DATA.
+- Jika contoh dipindah karena sort, penanda tetap berlaku; template lama tanpa
+  row_type tetap dapat digunakan dan baris 2 data asli tetap diimpor.
+- Jika hanya satu penanda contoh berubah, preview ditolak agar data tidak terlewat.
+- Dropdown memakai named range dari sheet Pilihan Master Data. Pilihan jenis
+  kegiatan, OS, hypervisor, dan lingkungan mengikuti Master Data aktif saat
+  unduh. Metode/status kegiatan serta status VM menggunakan nilai pilihan tetap.
+- Maksimum 500 baris data asli; contoh tidak dihitung. Template yang hanya
+  mengandung contoh tidak dapat diimpor. CSV tetap tanpa contoh/dropdown.
+- Pilihan Excel bukan pengganti validasi server. Unduh ulang setelah Master Data
+  berubah. Stakeholder dapat diisi beberapa nama/ID dipisahkan titik koma.
+
 ## Struktur file
 
 - Jenis Kegiatan `activity_type`: kode Master Data aktif; contoh `BIMTEK`.

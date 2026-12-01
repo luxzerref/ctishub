@@ -1,5 +1,7 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
+import { activityMethods, activityStatuses } from "@/modules/activities/contract";
+import { resolveReferenceAlias, type ReferenceLookupChoice } from "@/modules/reference/resolve";
 
 export type ImportKind = "activities" | "vm-assets";
 
@@ -9,7 +11,7 @@ export const importDefinitions = {
     headers: [
       "source_code", "title", "activity_type", "starts_at_wib", "ends_at_wib",
       "pic_name", "method", "status", "stakeholder_codes", "stakeholder_ids", "stakeholder_names",
-      "description", "location", "meeting_url", "result_notes",
+      "description", "location", "meeting_url", "result_notes", "row_type",
     ],
     required: [
       "title", "activity_type", "starts_at_wib", "ends_at_wib",
@@ -21,7 +23,7 @@ export const importDefinitions = {
     headers: [
       "asset_code", "name", "hostname", "ip_address", "username",
       "operating_system", "hypervisor", "environment",
-      "v_cpu", "ram_gb", "storage_gb", "status", "location", "owner", "notes",
+      "v_cpu", "ram_gb", "storage_gb", "status", "location", "owner", "notes", "row_type",
     ],
     required: ["name"],
   },
@@ -29,6 +31,40 @@ export const importDefinitions = {
 
 export const maxImportFileBytes = 2 * 1024 * 1024;
 export const maxImportRows = 500;
+export const vmImportStatuses = ["running", "maintenance", "stopped", "active"] as const;
+export const exampleNames: Record<ImportKind, string> = {
+  activities: "[CONTOH - DIABAIKAN] Koordinasi CTIS",
+  "vm-assets": "[CONTOH - DIABAIKAN] VM CTIS",
+};
+export type TemplateReference = ReferenceLookupChoice & { category: string };
+
+// Prefer a unique human-readable name; use a preferred alias or canonical
+// reference only when necessary to resolve an ambiguous name.
+function templateChoices(references: readonly TemplateReference[], category: string): string[] {
+  const choices = references.filter(row => row.category === category && row.isActive !== false);
+  return choices.flatMap(row => {
+    const value = [row.label, row.importAlias, row.code, row.id]
+      .find(candidate => candidate && resolveReferenceAlias(candidate, choices) === row.code);
+    return value ? [value] : [];
+  }).sort((a, b) => a.localeCompare(b, "id-ID"));
+}
+
+function exampleRow(kind: ImportKind, choices: Record<string, string[]>): Record<string, string> {
+  const exampleType = { row_type: "CONTOH" };
+  return kind === "activities" ? {
+    ...exampleType, title: exampleNames[kind], activity_type: choices.activity_type?.[0] ?? "",
+    starts_at_wib: "2026-12-15 09:00", ends_at_wib: "2026-12-15 10:30",
+    pic_name: "PIC Contoh", method: "OFFLINE", status: "SCHEDULED",
+    description: "Contoh pengisian; baris ini tidak diimpor.", location: "Ruang Rapat Contoh",
+  } : {
+    ...exampleType, name: exampleNames[kind], hostname: "vm-contoh-01",
+    ip_address: "192.0.2.10", username: "demo-user",
+    operating_system: choices.operating_system?.[0] ?? "",
+    hypervisor: choices.hypervisor?.[0] ?? "", environment: choices.environment?.[0] ?? "",
+    v_cpu: "4", ram_gb: "8", storage_gb: "100", status: "running",
+    location: "Lokasi Contoh", owner: "Tim Contoh", notes: "Contoh pengisian; baris ini tidak diimpor.",
+  };
+}
 
 export class SpreadsheetImportError extends Error {
   constructor(
@@ -93,7 +129,7 @@ export async function readImportSpreadsheet(
   if (!sheet) throw new SpreadsheetImportError(400, "EMPTY_FILE");
 
   const definition = importDefinitions[kind];
-  if (sheet.rowCount > maxImportRows + 1 || sheet.columnCount > definition.headers.length) {
+  if (sheet.rowCount > maxImportRows + 2 || sheet.columnCount > definition.headers.length) {
     throw new SpreadsheetImportError(413, "IMPORT_DIMENSIONS_EXCEEDED");
   }
   const firstRow = sheet.getRow(1);
@@ -118,6 +154,7 @@ export async function readImportSpreadsheet(
 
   const dateFields = new Set<string>(["starts_at_wib", "ends_at_wib"]);
   const rows: SpreadsheetRow[] = [];
+  let examples = 0;
   for (let line = 2; line <= sheet.rowCount; line += 1) {
     const row = sheet.getRow(line);
     const values: Record<string, string> = {};
@@ -131,27 +168,66 @@ export async function readImportSpreadsheet(
       );
     }
     if (Object.values(values).every((value) => !value)) continue;
+    // Never use the row number alone: sorting or deleting the example must
+    // not discard a genuine record. Both markers must agree.
+    const marker = (values.row_type || "").toUpperCase();
+    const name = values[kind === "activities" ? "title" : "name"];
+    const exampleName = name?.toLowerCase() === exampleNames[kind].toLowerCase();
+    if (marker === "CONTOH" && exampleName) {
+      examples += 1;
+      continue;
+    }
+    if (marker === "CONTOH" || exampleName) {
+      throw new SpreadsheetImportError(400, "EXAMPLE_MARKER_MISMATCH");
+    }
+    if (marker && marker !== "DATA") {
+      throw new SpreadsheetImportError(400, "INVALID_ROW_TYPE");
+    }
     rows.push({ row: line, values });
     if (rows.length > maxImportRows) throw new SpreadsheetImportError(413, "TOO_MANY_ROWS");
   }
-  if (!rows.length) throw new SpreadsheetImportError(400, "EMPTY_FILE");
+  if (!rows.length) throw new SpreadsheetImportError(400, examples ? "ONLY_EXAMPLE_ROWS" : "EMPTY_FILE");
   return rows;
 }
 
 export async function createImportSpreadsheetTemplate(
   kind: ImportKind,
   format: "csv" | "xlsx",
+  references: readonly TemplateReference[] = [],
 ): Promise<Buffer> {
   // New templates have no manually assigned identity codes. Old files remain valid.
   const headers = importDefinitions[kind].headers.filter(header => header !== "source_code" && header !== "asset_code" && header !== "stakeholder_codes");
-  if (format === "csv") return Buffer.from(headers.join(",") + "\r\n", "utf8");
+  // CSV remains a plain legacy-compatible template; only XLSX has the example
+  // and Excel validation lists.
+  if (format === "csv") return Buffer.from(headers.filter(header => header !== "row_type").join(",") + "\r\n", "utf8");
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(importDefinitions[kind].title);
   sheet.addRow([...headers]);
+  const choices: Record<string, string[]> = kind === "activities" ? {
+    activity_type: templateChoices(references, "activity_type"),
+    method: [...activityMethods], status: [...activityStatuses],
+  } : {
+    operating_system: templateChoices(references, "vm_operating_system"),
+    hypervisor: templateChoices(references, "vm_hypervisor"),
+    environment: templateChoices(references, "vm_environment"),
+    status: [...vmImportStatuses],
+  };
+  const example = exampleRow(kind, choices);
+  const dummy = sheet.addRow(headers.map(header => example[header] ?? ""));
+  dummy.height = 32;
+  for (let col = 1; col <= headers.length; col++) {
+    const cell = dummy.getCell(col);
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF1CE" } };
+    cell.font = { italic: true, color: { argb: "FF835D21" }, bold: col === 1 || headers[col - 1] === "row_type" };
+    cell.alignment = { vertical: "middle", wrapText: true };
+  }
   sheet.views = [{ state: "frozen", ySplit: 1 }];
   for (const [index, header] of headers.entries()) {
     const column = sheet.getColumn(index + 1);
-    column.width = Math.max(19, header.length + 4);
+    column.width = header === "title" || header === "name" ? 46 :
+      ["activity_type", "operating_system", "hypervisor", "environment", "stakeholder_names", "description", "notes"].includes(header)
+        ? 29 : Math.max(19, header.length + 4);
+    if (["starts_at_wib", "ends_at_wib", "ip_address", "hostname", "row_type"].includes(header)) column.numFmt = "@";
     sheet.getCell(1, index + 1).fill = {
       type: "pattern", pattern: "solid", fgColor: { argb: "FFDBE9E4" },
     };
@@ -160,6 +236,33 @@ export async function createImportSpreadsheetTemplate(
     };
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+
+  // Named ranges avoid Excel's 255-character inline list limit. The source
+  // sheet contains a snapshot of the active choices at download time.
+  const lists = workbook.addWorksheet("Pilihan Master Data");
+  for (const [index, [field, values]] of Object.entries(choices).entries()) {
+    const sourceColumn = lists.getColumn(index + 1);
+    sourceColumn.width = 32;
+    lists.getCell(1, index + 1).value = field;
+    lists.getCell(1, index + 1).font = { bold: true, color: { argb: "FF254536" } };
+    lists.getCell(1, index + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBE9E4" } };
+    if (!values.length) continue;
+    for (const [valueIndex, value] of values.entries()) lists.getCell(valueIndex + 2, index + 1).value = value;
+    const rangeName = "CTIS_" + field;
+    const letter = sourceColumn.letter;
+    workbook.definedNames.add("'Pilihan Master Data'!$" + letter + "$2:$" + letter + "$" + (values.length + 1), rangeName);
+    const inputColumn = headers.findIndex(header => header === field) + 1;
+    if (!inputColumn) continue;
+    // Apply to all 500 possible data rows, without restricting the example row.
+    for (let row = 3; row <= maxImportRows + 2; row++) {
+      sheet.getCell(row, inputColumn).dataValidation = {
+        type: "list", allowBlank: !importDefinitions[kind].required.some(header => header === field),
+        formulae: [rangeName], showErrorMessage: true, errorStyle: "stop",
+        errorTitle: "Pilihan tidak valid", error: "Pilih nilai dari daftar yang tersedia.",
+      };
+    }
+  }
+  lists.views = [{ state: "frozen", ySplit: 1 }];
 
   const readme = workbook.addWorksheet("Panduan");
   const messages = kind === "activities"
@@ -180,6 +283,18 @@ export async function createImportSpreadsheetTemplate(
   readme.getColumn(1).width = 112;
   readme.addRow(["Petunjuk Pengisian Template JUSTCTIS HUB"]);
   readme.getCell("A1").font = { bold: true, size: 15 };
-  for (const line of messages) readme.addRow([line]);
+  for (const line of [
+    "Baris 2 (kuning) adalah CONTOH: tidak dihitung dalam preview dan tidak masuk database.",
+    "Isi data asli mulai baris 3. Biarkan row_type kosong (atau DATA). Jangan mengubah sebagian penanda contoh.",
+    "Jika memakai baris contoh untuk data asli, ganti nama/judul contoh DAN kosongkan row_type.",
+    "Dropdown berasal dari Master Data aktif saat template diunduh. Unduh ulang setelah Master Data berubah.",
+    "Jika daftar kosong, lengkapi Master Data terlebih dahulu. Server tetap memvalidasi semua data saat preview dan impor.",
+    ...messages,
+    ...(kind === "vm-assets" ? ["status: running / maintenance / stopped / active. Jika kosong, default impor tetap active."] : []),
+  ]) {
+    const row = readme.addRow([line]);
+    row.getCell(1).alignment = { wrapText: true, vertical: "middle" };
+    row.height = 30;
+  }
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

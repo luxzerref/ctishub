@@ -15,7 +15,7 @@ vi.mock("@/modules/auth/authorization", () => ({ requireServerPermission: vi.fn(
 
 import { requireServerPermission } from "@/modules/auth/authorization";
 import {
-  createImportSpreadsheetTemplate, readImportSpreadsheet, SpreadsheetImportError,
+  createImportSpreadsheetTemplate, readImportSpreadsheet, SpreadsheetImportError, exampleNames, maxImportRows,
 } from "@/modules/admin/import/spreadsheet";
 import { createImportPreviewTicket, assertImportPreviewTicket } from "@/modules/admin/import/preview-ticket";
 import { wibDateTimeToIso, prepareSpreadsheetImport, commitSpreadsheetImport } from "@/modules/admin/import/service";
@@ -89,6 +89,93 @@ describe("CTIS secure bulk import", () => {
     expect(sheet.getCell("A1").value).toBe("name");
     expect(sheet.getCell("B1").value).toBe("hostname");
     expect(wb.getWorksheet("Panduan")).toBeTruthy();
+  });
+
+  it("downloads live Master Data dropdowns, fixed enums, and a marked example in both XLSX templates", async () => {
+    vi.mocked(requireServerPermission).mockResolvedValue({ ok: true, actor: {
+      id: "admin-1", email: "admin@example.invalid", fullName: "Admin", permissions: new Set<string>(),
+    } });
+    for (const kind of ["activities", "vm-assets"] as const) {
+      db.referenceOption.findMany.mockResolvedValue(kind === "activities" ? [
+        { category: "activity_type", id: "activity-1", code: "BIMTEK", label: "Bimbingan Teknis" },
+      ] : [
+        { category: "vm_operating_system", id: "os-1", code: "LINUX", label: "Linux" },
+        { category: "vm_hypervisor", id: "hv-1", code: "PROXMOX", label: "Proxmox" },
+        { category: "vm_environment", id: "env-1", code: "PRODUCTION", label: "Production" },
+      ]);
+      const response = await GET(new Request("http://localhost/api/v1/admin/import/" + kind + "?format=xlsx"),
+        { params: Promise.resolve({ kind }) });
+      expect(response.status).toBe(200);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.read(Readable.from([bytes]));
+      const sheet = wb.worksheets[0];
+      const column = (field: string) => {
+        for (let i = 1; i <= sheet.getRow(1).cellCount; i++) {
+          if (sheet.getCell(1, i).value === field) return i;
+        }
+        throw new Error("Missing column: " + field);
+      };
+      expect(sheet.getCell("A2").value).toBe(exampleNames[kind]);
+      expect(sheet.getCell(2, column("row_type")).value).toBe("CONTOH");
+      const fields = kind === "activities" ? ["activity_type", "method", "status"] :
+        ["operating_system", "hypervisor", "environment", "status"];
+      for (const field of fields) {
+        expect(sheet.getCell(3, column(field)).dataValidation).toMatchObject({ type: "list", formulae: ["CTIS_" + field], showErrorMessage: true });
+        expect(sheet.getCell(maxImportRows + 2, column(field)).dataValidation.type).toBe("list");
+      }
+      expect(wb.getWorksheet("Pilihan Master Data")?.getCell("A2").value)
+        .toBe(kind === "activities" ? "Bimbingan Teknis" : "Linux");
+      await expect(readImportSpreadsheet(bytes, "template.xlsx", kind)).rejects.toMatchObject({ code: "ONLY_EXAMPLE_ROWS" });
+      // Fill an actual row without touching the sample. The parser keeps the
+      // genuine row number, and the service never receives the sample.
+      sheet.getCell("A3").value = "Data nyata";
+      if (kind === "activities") {
+        for (const field of ["activity_type", "starts_at_wib", "ends_at_wib", "pic_name", "method", "status"]) {
+          sheet.getCell(3, column(field)).value = sheet.getCell(2, column(field)).value;
+        }
+      }
+      const filled = Buffer.from(await wb.xlsx.writeBuffer());
+      const rows = await readImportSpreadsheet(filled, "filled.xlsx", kind);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].row).toBe(3);
+      expect(rows[0].values[kind === "activities" ? "title" : "name"]).toBe("Data nyata");
+      const prepared = await prepareSpreadsheetImport(kind, rows);
+      expect(prepared).toMatchObject({ valid: 1, invalid: 0 });
+      expect(prepared.candidates).toHaveLength(1);
+      expect(prepared.rows[0].row).toBe(3);
+
+      sheet.getCell("A2").value = "Edited example";
+      await expect(readImportSpreadsheet(Buffer.from(await wb.xlsx.writeBuffer()), "edited.xlsx", kind))
+        .rejects.toMatchObject({ code: "EXAMPLE_MARKER_MISMATCH" });
+    }
+  });
+
+  it("keeps real data on row 2 of old templates and ignores examples moved by sorting", async () => {
+    const legacy = await readImportSpreadsheet(Buffer.from("name,hostname\nReal VM,real-host\n"), "vm.csv", "vm-assets");
+    expect(legacy).toMatchObject([{ row: 2, values: { name: "Real VM" } }]);
+    const marked = Buffer.from("name,hostname,row_type\nReal VM,real-host,\n" + exampleNames["vm-assets"] + ",vm-contoh-01,CONTOH\n");
+    const rows = await readImportSpreadsheet(marked, "vm.csv", "vm-assets");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].row).toBe(2);
+    await expect(readImportSpreadsheet(Buffer.from("name,row_type\nReal VM,CONTOH\n"), "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ code: "EXAMPLE_MARKER_MISMATCH" });
+    await expect(readImportSpreadsheet(Buffer.from("name,row_type\n" + exampleNames["vm-assets"] + ",\n"), "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ code: "EXAMPLE_MARKER_MISMATCH" });
+  });
+
+  it("allows 500 actual data rows plus the example, not 501 actual records", async () => {
+    const header = "name,row_type\n" + exampleNames["vm-assets"] + ",CONTOH\n";
+    const real = Array.from({ length: maxImportRows }, (_, i) => "VM " + (i + 1) + ",").join("\n") + "\n";
+    expect(await readImportSpreadsheet(Buffer.from(header + real), "vm.csv", "vm-assets")).toHaveLength(maxImportRows);
+    await expect(readImportSpreadsheet(Buffer.from(header + real + "Extra,\n"), "vm.csv", "vm-assets"))
+      .rejects.toMatchObject({ status: 413 });
+  });
+
+  it("revalidates pasted VM statuses on the server", async () => {
+    const report = await prepareSpreadsheetImport("vm-assets", [{ row: 3, values: { name: "VM A", status: "invalid-status" } }]);
+    expect(report).toMatchObject({ valid: 0, invalid: 1 });
+    expect(report.rows[0].errors).toContain("INVALID_VM_STATUS");
   });
 
   it("signs preview for the exact file, module and actor with an expiration", () => {
