@@ -8,15 +8,14 @@ const css = readFileSync(resolve("src/app/globals.css"), "utf8");
 
 describe("Stakeholder directory polish without fabricated data", () => {
   it("keeps actions permission-gated with familiar icons", () => {
-    expect(list).toContain("{canCreate || canImport || canBulkUpdate ? (");
+    expect(list).toContain("{canCreate || canBulkUpdate ? (");
     expect(list).toContain("{canCreate ? (");
-    expect(list).toContain("{canImport ? (");
+    expect(list).not.toContain("<StakeholderImportForm");
     expect(list).toContain("{canBulkUpdate ? (");
     expect(list).toContain("{bulkOpen && canBulkUpdate ? (");
     expect(list).toContain('icon={createOpen ? "arrow-left" : "plus"}');
-    expect(list).toContain('icon={importOpen ? "arrow-left" : "upload"}');
     expect(list).toContain('<CtisButton intent={createOpen ? "neutral" : "save"}');
-    expect(list).toContain('<CtisButton intent={importOpen ? "neutral" : "import"}');
+    expect(list).toContain('<CtisButton intent={bulkOpen ? "neutral" : "edit"}');
     expect(icons).toContain('plus: "M12 5v14M5 12h14"');
     expect(icons).toContain('upload: "M12 16V3');
   });

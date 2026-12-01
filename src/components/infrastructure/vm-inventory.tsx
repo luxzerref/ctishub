@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { VmCsvImport } from "@/components/infrastructure/vm-csv-import";
 
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
@@ -229,16 +228,13 @@ export function VmInventory({
 
   return (
     <>
-      <div className="vm-inventory-actions">
-        {canCreate ? (
-          <>
-            <VmCsvImport onImported={() => setRetry(current => current + 1)} />
-            <Link className="action-button" href="/infrastructure/new">
-              + Tambah VM
-            </Link>
-          </>
-        ) : null}
-      </div>
+      {canCreate ? (
+        <div className="vm-inventory-actions">
+          <Link className="action-button" href="/infrastructure/new">
+            + Tambah VM
+          </Link>
+        </div>
+      ) : null}
 
       {!loading && !error ? (
         <section aria-label="Statistik inventaris VM" className="vm-summary">

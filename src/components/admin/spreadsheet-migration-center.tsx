@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { CtisActionLink } from "@/components/ui/ctis-actions";
 
 type Kind = "activities" | "vm-assets";
 type Module = "stakeholders" | Kind;
@@ -62,6 +63,7 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
 
   const url = "/api/v1/admin/import/" + kind;
   const isActivity = kind === "activities";
+  const destination = isActivity ? "/activities" : "/infrastructure";
   async function submit(preview: boolean) {
     if (!file) {
       setError("Pilih file XLSX atau CSV terlebih dahulu.");
@@ -161,6 +163,13 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
               <span className={report.invalid ? "admin-import-invalid" : "admin-import-valid"}>{report.invalid} perlu diperbaiki</span>
             </div>
           </div>
+          {(report.created ?? 0) > 0 ? (
+            <div className="form-actions admin-import-destination">
+              <CtisActionLink href={destination} intent="view" icon="eye">
+                {isActivity ? "Buka Daftar Kegiatan" : "Buka Inventaris VM"}
+              </CtisActionLink>
+            </div>
+          ) : null}
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr>
@@ -210,7 +219,7 @@ export function SpreadsheetMigrationCenter({
         <div className="panel-head">
           <div>
             <h2>Migrasi Spreadsheet</h2>
-            <p>Gunakan template, preview, lalu konfirmasi impor.</p>
+            <p>Pusat impor data baru untuk Stakeholder, Kegiatan, dan Inventaris VM. Gunakan template, preview, lalu konfirmasi impor.</p>
           </div>
         </div>
         <nav aria-label="Pilih jenis impor" className="admin-import-tabs">
@@ -233,6 +242,7 @@ export function SpreadsheetMigrationCenter({
         <details className="admin-import-help admin-import-center-help">
           <summary><Icon name="file" /> Keamanan & prasyarat</summary>
           <p>
+            Data yang berhasil diimpor langsung tersedia di menu operasional terkait saat dimuat ulang.
             Data demo tidak dihapus otomatis. Lakukan backup dan uji staging.
             Impor Kegiatan dan VM memerlukan aktivasi eksplisit operator server.
           </p>

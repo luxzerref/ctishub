@@ -20,7 +20,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderCreateForm } from "@/components/stakeholders/stakeholder-create-form";
-import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
 import { StakeholderBulkUpdateForm } from "@/components/stakeholders/stakeholder-bulk-update-form";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import type { CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
@@ -84,7 +83,6 @@ export function StakeholderList({
   canCreate = false,
   canArchive = false,
   canRestore = false,
-  canImport = false,
   canBulkUpdate = false,
   initialSectorId = "",
   initialStatus = "",
@@ -92,7 +90,6 @@ export function StakeholderList({
   canCreate?: boolean;
   canArchive?: boolean;
   canRestore?: boolean;
-  canImport?: boolean;
   canBulkUpdate?: boolean;
   initialSectorId?: string;
   initialStatus?: StakeholderStatusFilter | "";
@@ -124,7 +121,6 @@ export function StakeholderList({
   const [createOpen, setCreateOpen] = useState(false);
   const [sectorsExpanded, setSectorsExpanded] = useState(true);
   const [createdStakeholder, setCreatedStakeholder] = useState<CreatedStakeholderNotice | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
@@ -253,7 +249,7 @@ export function StakeholderList({
 
   return (
     <>
-      {canCreate || canImport || canBulkUpdate ? (
+      {canCreate || canBulkUpdate ? (
         <div className="stakeholder-create-action">
           {canCreate ? (
             <CtisButton intent={createOpen ? "neutral" : "save"}
@@ -264,14 +260,6 @@ export function StakeholderList({
                 setCreateOpen((current) => !current);
               }}>
               {createOpen ? "Tutup form" : "Tambah Stakeholder"}
-            </CtisButton>
-          ) : null}
-          {canImport ? (
-            <CtisButton intent={importOpen ? "neutral" : "import"}
-              icon={importOpen ? "arrow-left" : "upload"}
-              aria-expanded={importOpen}
-              onClick={() => setImportOpen((current) => !current)}>
-              {importOpen ? "Tutup import" : "Import CSV/XLSX"}
             </CtisButton>
           ) : null}
           {canBulkUpdate ? (
@@ -314,9 +302,6 @@ export function StakeholderList({
             Tutup
           </button>
         </div>
-      ) : null}
-      {importOpen && canImport ? (
-        <StakeholderImportForm onImported={() => setRetry((current) => current + 1)} />
       ) : null}
       {bulkOpen && canBulkUpdate ? (
         <StakeholderBulkUpdateForm onUpdated={() => setRetry((current) => current + 1)} />

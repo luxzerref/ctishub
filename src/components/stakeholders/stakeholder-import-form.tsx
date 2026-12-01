@@ -78,7 +78,10 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
         return;
       }
       setReport(body.data);
-      if (!dryRun) onImported();
+      if (!dryRun) {
+        setFile(null);
+        onImported();
+      }
     } catch {
       setError("Layanan tidak dapat dijangkau. Coba kembali.");
     } finally {
@@ -135,6 +138,11 @@ export function StakeholderImportForm({ onImported }: { onImported: () => void }
               ? `${report.created} stakeholder dibuat; ${report.skipped ?? 0} baris dilewati.`
               : `Dry-run: ${report.valid} baris valid, ${report.invalid} baris perlu diperbaiki atau duplikat.`}
           </p>
+          {(report.created ?? 0) > 0 ? (
+            <div className="form-actions admin-import-destination">
+              <CtisActionLink href="/stakeholders" intent="view" icon="eye">Buka Daftar Stakeholder</CtisActionLink>
+            </div>
+          ) : null}
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr><th scope="col">Baris</th><th scope="col">Nama</th><th scope="col">Hasil validasi</th></tr></thead>

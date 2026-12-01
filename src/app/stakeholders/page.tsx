@@ -33,7 +33,6 @@ export default async function StakeholdersPage({
       <StakeholderList
         canArchive={archiveAuthorization.ok}
         canCreate={createAuthorization.ok}
-        canImport={importAuthorization.ok}
         canBulkUpdate={importAuthorization.ok && updateAuthorization.ok &&
           importAuthorization.actor.id === updateAuthorization.actor.id}
         canRestore={restoreAuthorization.ok}
