@@ -1,0 +1,40 @@
+/* JUSTCTIS Design System V3 — foundation.
+ * Alias the existing theme, semantic and density sources; do not define a
+ * second light/dark palette or override existing modules at this stage.
+ * Existing globals.css remains the compatibility layer until each module
+ * is migrated and browser-regression tested.
+ */
+:root {
+  --ctis-ui-surface: var(--panel);
+  --ctis-ui-surface-raised: var(--panel2);
+  --ctis-ui-text: var(--ink);
+  --ctis-ui-secondary: var(--secondary);
+  --ctis-ui-muted: var(--muted);
+  --ctis-ui-border: var(--edge);
+  --ctis-ui-divider: var(--line);
+  --ctis-ui-accent: var(--menu-accent);
+  --ctis-ui-accent-tint: var(--menu-tint);
+  --ctis-ui-font-body: var(--sans);
+  --ctis-ui-font-heading: var(--tech);
+  --ctis-ui-font-code: var(--mono);
+  --ctis-ui-text-body: 14px;
+  --ctis-ui-text-label: 12px;
+  --ctis-ui-text-panel: 17px;
+  --ctis-ui-text-page: clamp(28px, 3vw, 36px);
+  --ctis-ui-space-1: 4px;
+  --ctis-ui-space-2: 8px;
+  --ctis-ui-space-3: 12px;
+  --ctis-ui-space-4: 16px;
+  --ctis-ui-space-5: 20px;
+  --ctis-ui-space-6: 24px;
+  --ctis-ui-radius-control: 8px;
+  --ctis-ui-radius-panel: 12px;
+  --ctis-ui-radius-dialog: 16px;
+  --ctis-ui-icon-size: 18px;
+  --ctis-ui-icon-action-size: 36px;
+  --ctis-ui-touch-target: 44px;
+  --ctis-ui-control-height: var(--ctis-density-control, 42px);
+  --ctis-ui-button-height: var(--ctis-density-button, 42px);
+  --ctis-ui-row-padding: var(--ctis-density-row-block, 12px);
+  --ctis-ui-gap: var(--ctis-density-gap, 14px);
+}

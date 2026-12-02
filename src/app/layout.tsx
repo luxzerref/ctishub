@@ -6,6 +6,8 @@ import { SessionLock } from "@/components/auth/session-lock";
 import { AppShell } from "@/components/layout/app-shell";
 
 import "./globals.css";
+import "../styles/tokens.css";
+import "../styles/ctis-primitives.css";
 
 export const metadata: Metadata = {
   title: "JUSTCTIS HUB",

@@ -1,0 +1,36 @@
+/* Shared V3 primitives, opt-in. Existing actions keep their legacy sizes
+ * until their page adopts the new components. */
+:root[data-theme] .app-shell .action-button.ctis-action.ctis-icon-action {
+  position: relative;
+  width: var(--ctis-ui-icon-action-size);
+  min-width: var(--ctis-ui-icon-action-size);
+  height: var(--ctis-ui-icon-action-size);
+  min-height: var(--ctis-ui-icon-action-size);
+  flex: 0 0 var(--ctis-ui-icon-action-size);
+  padding: 0;
+  border-radius: var(--ctis-ui-radius-control);
+}
+:root[data-theme] .app-shell .ctis-icon-action > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+:root[data-theme] .app-shell .ctis-icon-action .ui-icon {
+  width: var(--ctis-ui-icon-size);
+  height: var(--ctis-ui-icon-size);
+}
+@media (max-width: 840px), (pointer: coarse) {
+  :root[data-theme] .app-shell .action-button.ctis-action.ctis-icon-action {
+    width: var(--ctis-ui-touch-target);
+    min-width: var(--ctis-ui-touch-target);
+    height: var(--ctis-ui-touch-target);
+    min-height: var(--ctis-ui-touch-target);
+    flex-basis: var(--ctis-ui-touch-target);
+  }
+}

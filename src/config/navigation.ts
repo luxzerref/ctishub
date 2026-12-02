@@ -116,6 +116,6 @@ export function getBreadcrumbItems(pathname: string): BreadcrumbItem[] {
 
   return [
     { label: activeItem.label, href: activeItem.href, current: false },
-    { label: "Detail", current: true },
+    { label: currentPath === "/admin/ui-style-guide" ? "UI Style Guide" : "Detail", current: true },
   ];
 }

@@ -39,6 +39,21 @@ export function CtisButton({
   );
 }
 
+/** Icon-only row action: the accessible name, tooltip and safe button
+ * semantics are mandatory. Use the same intent palette as full buttons. */
+export function CtisIconButton({
+  label, icon, intent = "neutral", className, ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color" | "children" | "aria-label" | "title"> & {
+  label: string; icon: IconName; intent?: CtisActionIntent; busy?: boolean;
+}) {
+  return (
+    <CtisButton {...rest} intent={intent} icon={icon} aria-label={label} title={label}
+      className={["ctis-icon-action", className].filter(Boolean).join(" ")}>
+      {label}
+    </CtisButton>
+  );
+}
+
 /** Native anchor keeps download links and the existing browser behavior. */
 export function CtisActionLink({
   intent = "view", icon, children, className, ...rest

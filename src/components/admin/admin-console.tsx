@@ -173,6 +173,14 @@ export function AdminConsole({
             </span>
           </button>
         ))}
+        {canRoles ? (
+          <Link className="admin-menu-item" href="/admin/ui-style-guide">
+            <Icon name="grid" />
+            <span className="admin-menu-copy">
+              <strong>UI Style Guide</strong><small>Standar komponen &amp; tema</small>
+            </span>
+          </Link>
+        ) : null}
       </nav>
       {!available.length ? <p className="admin-hint" role="status">Tidak ada submenu Administrasi yang tersedia untuk akun ini.</p> : null}
       {section === "sectors" && canMasterData ? (
