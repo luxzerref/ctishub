@@ -4,7 +4,10 @@ import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-tabl
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { CtisButton } from "@/components/ui/ctis-actions";
+import { CtisButton, CtisIconButton, CtisIconLink } from "@/components/ui/ctis-actions";
+import { CtisPagination } from "@/components/ui/ctis-pagination";
+import { CtisRowActions } from "@/components/ui/ctis-row-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
@@ -218,9 +221,6 @@ export function StakeholderList({
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
   const ndaReminders = result?.access.nda ? result.summary.nda_reminders : null;
   const sectorTotal = Math.max(1, result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0);
-  const paginationPages = Array.from(new Set([
-    1, Math.max(1, page - 1), page, Math.min(totalPages, page + 1), totalPages,
-  ])).sort((a, b) => a - b);
 
   async function changeArchiveState(id: string, archived: boolean) {
     const confirmation = archived
@@ -478,7 +478,7 @@ export function StakeholderList({
           Buka tab NDA & Persetujuan pada stakeholder terkait untuk meninjau tanggalnya.
         </p>
       ) : null}
-      {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
+      {mutationError ? <CtisNotice tone="error">{mutationError}</CtisNotice> : null}
       {loading ? <LoadingState label="Memuat daftar stakeholder" lines={5} /> : null}
       {error ? (
         <ErrorState description="Daftar stakeholder tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} />
@@ -578,64 +578,19 @@ export function StakeholderList({
                     {visibleColumns.has("implemented") ? <td data-label="Tahun implementasi">{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
                     {visibleColumns.has("status") ? <td data-label="Status"><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
                     <td data-label="Aksi">
-                      <div className="stakeholder-row-actions">
-                        <Link
-                          aria-label={`Lihat profil ${stakeholder.name}`}
-                          className="stakeholder-action-icon stakeholder-action-view"
-                          href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`}
-                          title="Lihat Profil"
-                        ><Icon name="eye" /></Link>
-                        {!includeArchived && canArchive ? (
-                          <button
-                            aria-label={`Arsipkan ${stakeholder.name} (bukan hapus permanen)`}
-                            className="stakeholder-action-icon stakeholder-action-archive"
-                            disabled={mutatingId === stakeholder.id}
-                            onClick={() => void changeArchiveState(stakeholder.id, true)}
-                            title="Arsipkan (bukan hapus permanen)"
-                            type="button"
-                          ><Icon name="trash" /></button>
-                        ) : null}
-                        {includeArchived && canRestore ? (
-                          <button
-                            aria-label={`Pulihkan ${stakeholder.name}`}
-                            className="stakeholder-row-action-button"
-                            disabled={mutatingId === stakeholder.id}
-                            onClick={() => void changeArchiveState(stakeholder.id, false)}
-                            type="button"
-                          >
-                            Pulihkan
-                          </button>
-                        ) : null}
-                      </div>
+                      <CtisRowActions label={`Aksi ${stakeholder.name}`}>
+                        <CtisIconLink label={`Lihat stakeholder ${stakeholder.name}`} icon="eye" intent="view" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`} />
+                        {!includeArchived && canArchive ? <CtisIconButton label={`Arsipkan ${stakeholder.name} (bukan hapus permanen)`} tooltip="Arsipkan (bukan hapus permanen)" icon="archive" intent="archive" disabled={mutatingId === stakeholder.id} onClick={() => void changeArchiveState(stakeholder.id, true)} /> : null}
+                        {includeArchived && canRestore ? <CtisIconButton label={`Pulihkan ${stakeholder.name}`} icon="refresh-cw" intent="save" disabled={mutatingId === stakeholder.id} onClick={() => void changeArchiveState(stakeholder.id, false)} /> : null}
+                      </CtisRowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </CtisTableView>
-          <nav aria-label="Halaman daftar stakeholder" className="stakeholder-pagination">
-            <span>Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, result.meta.total)} dari {result.meta.total} data · Halaman {page} dari {totalPages}</span>
-            <div className="stakeholder-pagination-controls">
-              <button aria-label="Halaman sebelumnya" className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">
-                <Icon name="arrow-left" />
-              </button>
-              {paginationPages.map((number, index) => (
-                <span className="stakeholder-pagination-item" key={number}>
-                  {index > 0 && number - (paginationPages[index - 1] ?? number) > 1 ? <span aria-hidden="true">…</span> : null}
-                  <button
-                    aria-current={page === number ? "page" : undefined}
-                    aria-label={`Halaman ${number}`}
-                    className={page === number ? "tiny-button selected" : "tiny-button"}
-                    onClick={() => setPage(number)}
-                    type="button"
-                  >{number}</button>
-                </span>
-              ))}
-              <button aria-label="Halaman berikutnya" className="tiny-button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} type="button">
-                <Icon name="arrow-right" />
-              </button>
-            </div>
-          </nav>
+          <CtisPagination label="Halaman daftar stakeholder" page={page} totalPages={totalPages} onPageChange={setPage}
+            summary={`Menampilkan ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, result.meta.total)} dari ${result.meta.total} data · Halaman ${page} dari ${totalPages}`} />
         </section>
       ) : null}
     </>

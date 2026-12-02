@@ -1,6 +1,7 @@
 import type {
-  AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode,
+  AnchorHTMLAttributes, ButtonHTMLAttributes, ComponentProps, ReactNode,
 } from "react";
+import Link from "next/link";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 
@@ -42,12 +43,12 @@ export function CtisButton({
 /** Icon-only row action: the accessible name, tooltip and safe button
  * semantics are mandatory. Use the same intent palette as full buttons. */
 export function CtisIconButton({
-  label, icon, intent = "neutral", className, ...rest
+  label, tooltip, icon, intent = "neutral", className, ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color" | "children" | "aria-label" | "title"> & {
-  label: string; icon: IconName; intent?: CtisActionIntent; busy?: boolean;
+  label: string; tooltip?: string; icon: IconName; intent?: CtisActionIntent; busy?: boolean;
 }) {
   return (
-    <CtisButton {...rest} intent={intent} icon={icon} aria-label={label} title={label}
+    <CtisButton {...rest} intent={intent} icon={icon} aria-label={label} title={tooltip ?? label}
       className={["ctis-icon-action", className].filter(Boolean).join(" ")}>
       {label}
     </CtisButton>
@@ -64,6 +65,24 @@ export function CtisActionLink({
       <span>{children}</span>
     </a>
   );
+}
+
+/** Navigation uses Next Link; file downloads continue to use native anchors. */
+export function CtisNavLink({
+  intent = "view", icon, children, className, ...rest
+}: CommonActionProps & Omit<ComponentProps<typeof Link>, "color" | "children" | "className">) {
+  return <Link {...rest} className={actionClass(intent, className)}>
+    {icon ? <Icon name={icon} /> : null}<span>{children}</span>
+  </Link>;
+}
+
+export function CtisIconLink({
+  label, tooltip, icon, intent = "view", className, ...rest
+}: Omit<ComponentProps<typeof Link>, "color" | "children" | "aria-label" | "title" | "className"> & {
+  label: string; tooltip?: string; icon: IconName; intent?: CtisActionIntent; className?: string;
+}) {
+  return <CtisNavLink {...rest} intent={intent} icon={icon} aria-label={label} title={tooltip ?? label}
+    className={["ctis-icon-action", className].filter(Boolean).join(" ")}>{label}</CtisNavLink>;
 }
 
 /** Shared form section heading used without changing FormData field names. */

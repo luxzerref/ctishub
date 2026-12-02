@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { CtisButton, CtisIconButton, CtisIconLink, CtisNavLink } from "@/components/ui/ctis-actions";
+import { CtisPagination } from "@/components/ui/ctis-pagination";
+import { CtisRowActions } from "@/components/ui/ctis-row-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -233,9 +237,7 @@ export function VmInventory({
     <>
       {canCreate ? (
         <div className="vm-inventory-actions">
-          <Link className="action-button" href="/infrastructure/new">
-            + Tambah VM
-          </Link>
+          <CtisNavLink intent="save" icon="plus" href="/infrastructure/new">Tambah VM</CtisNavLink>
         </div>
       ) : null}
 
@@ -346,16 +348,12 @@ export function VmInventory({
           </label>
         ) : null}
         {hasFilters ? (
-          <button className="action-button secondary" onClick={resetFilters} type="button">
-            Reset filter
-          </button>
+          <CtisButton intent="neutral" icon="refresh-cw" onClick={resetFilters}>Reset filter</CtisButton>
         ) : null}
       </section>
 
       {mutationMessage ? (
-        <p className="form-error" role="alert">
-          {mutationMessage}
-        </p>
+        <CtisNotice tone="error">{mutationMessage}</CtisNotice>
       ) : null}
       {loading ? <LoadingState label="Memuat inventaris VM" lines={5} /> : null}
       {error ? (
@@ -518,43 +516,17 @@ export function VmInventory({
                       </span>
                     </td>
                     <td data-label="Aksi">
-                      <div className="stakeholder-row-actions">
-                        {!asset.archivedAt ? <Link aria-label={`Lihat VM ${asset.name}`} title="Lihat VM" className="stakeholder-action-icon stakeholder-action-view" href={`/infrastructure/${encodeURIComponent(asset.id)}`}><Icon name="eye" /></Link> : null}
-                        {asset.archivedAt ? (canRestore ? (
-                          <button aria-label={`Pulihkan ${asset.name}`} title="Pulihkan" className="stakeholder-action-icon ctis-row-restore" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, false)} type="button"><Icon name="refresh-cw" /></button>
-                        ) : null) : canArchive ? (
-                          <button aria-label={`Arsipkan ${asset.name} (bukan hapus permanen)`} title="Arsipkan (bukan hapus permanen)" className="stakeholder-action-icon stakeholder-action-archive" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, true)} type="button"><Icon name="trash" /></button>
-                        ) : null}
-                      </div>
+                      <CtisRowActions label={`Aksi ${asset.name}`}>
+                        {!asset.archivedAt ? <CtisIconLink label={`Lihat VM ${asset.name}`} icon="eye" intent="view" href={`/infrastructure/${encodeURIComponent(asset.id)}`} /> : null}
+                        {asset.archivedAt ? (canRestore ? <CtisIconButton label={`Pulihkan ${asset.name}`} icon="refresh-cw" intent="save" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, false)} /> : null) : canArchive ? <CtisIconButton label={`Arsipkan ${asset.name} (bukan hapus permanen)`} tooltip="Arsipkan (bukan hapus permanen)" icon="archive" intent="archive" disabled={mutatingId === asset.id} onClick={() => void setArchived(asset, true)} /> : null}
+                      </CtisRowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </CtisTableView>
-          <nav aria-label="Halaman daftar VM" className="stakeholder-pagination">
-            <span>
-              Halaman {page} dari {totalPages}
-            </span>
-            <div>
-              <button
-                className="tiny-button"
-                disabled={page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                type="button"
-              >
-                Sebelumnya
-              </button>
-              <button
-                className="tiny-button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                type="button"
-              >
-                Berikutnya
-              </button>
-            </div>
-          </nav>
+          <CtisPagination label="Halaman daftar VM" page={page} totalPages={totalPages} onPageChange={setPage} />
         </section>
       ) : null}
     </>

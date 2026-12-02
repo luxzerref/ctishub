@@ -34,3 +34,51 @@
     flex-basis: var(--ctis-ui-touch-target);
   }
 }
+
+/* V3 shared operational row actions and pagination. */
+:root[data-theme] .app-shell .ctis-row-actions {
+  display:flex; flex-wrap:wrap; align-items:center; gap:var(--ctis-ui-space-2); min-width:0;
+}
+:root[data-theme] .app-shell .ctis-row-actions .action-button.ctis-action,
+:root[data-theme] .app-shell .ctis-row-actions .action-button.ctis-action:hover:not(:disabled) {
+  color:var(--ctis-button-fg); text-decoration:none;
+}
+:root[data-theme] .app-shell .ctis-pagination {
+  font:500 var(--ctis-ui-text-label)/1.5 var(--ctis-ui-font-body);
+  color:var(--ctis-ui-secondary); gap:var(--ctis-ui-space-3);
+}
+:root[data-theme] .app-shell .ctis-pagination-controls {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+}
+:root[data-theme] .app-shell .ctis-pagination-item {
+  display:inline-flex; align-items:center; gap:6px;
+}
+:root[data-theme] .app-shell .ctis-pagination .action-button.ctis-pagination-page {
+  min-width:var(--ctis-ui-icon-action-size); min-height:var(--ctis-ui-icon-action-size);
+  padding:6px 10px; border-radius:var(--ctis-ui-radius-control); font-variant-numeric:tabular-nums;
+}
+:root[data-theme] .app-shell .ctis-pagination .ctis-pagination-page[aria-current="page"] {
+  color:var(--ctis-ui-text); background:var(--ctis-ui-accent-tint);
+  border-color:var(--ctis-ui-accent); font-weight:700;
+}
+@media(max-width:840px), (pointer:coarse) {
+  :root[data-theme] .app-shell .ctis-pagination .action-button.ctis-pagination-page {
+    min-width:var(--ctis-ui-touch-target); min-height:var(--ctis-ui-touch-target);
+  }
+}
+:root[data-theme] .app-shell .ctis-notice {
+  display:flex; align-items:flex-start; gap:var(--ctis-ui-space-3);
+  padding:var(--ctis-ui-space-3) var(--ctis-ui-space-4);
+  border:1px solid var(--notice-border); border-radius:var(--ctis-ui-radius-control);
+  background:var(--notice-bg); color:var(--notice-fg);
+  min-width:0; font:500 13px/1.6 var(--ctis-ui-font-body);
+}
+:root[data-theme] .app-shell .ctis-notice > .ui-icon {
+  width:var(--ctis-ui-icon-size); height:var(--ctis-ui-icon-size); flex-shrink:0; margin-top:2px;
+}
+:root[data-theme] .app-shell .ctis-notice > div { min-width:0; overflow-wrap:anywhere; }
+:root[data-theme] .app-shell .ctis-notice strong { display:block; color:inherit; font-weight:700; }
+.ctis-notice--success { --notice-bg:var(--ctis-save-bg); --notice-fg:var(--ctis-save-fg); --notice-border:var(--ctis-save-border); }
+.ctis-notice--warning { --notice-bg:var(--ctis-archive-bg); --notice-fg:var(--ctis-archive-fg); --notice-border:var(--ctis-archive-border); }
+.ctis-notice--error { --notice-bg:var(--ctis-danger-bg); --notice-fg:var(--ctis-danger-fg); --notice-border:var(--ctis-danger-border); }
+.ctis-notice--info { --notice-bg:var(--ctis-view-bg); --notice-fg:var(--ctis-view-fg); --notice-border:var(--ctis-view-border); }

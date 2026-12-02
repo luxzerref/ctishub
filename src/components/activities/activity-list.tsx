@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { CtisButton, CtisIconButton, CtisIconLink, CtisNavLink } from "@/components/ui/ctis-actions";
+import { CtisPagination } from "@/components/ui/ctis-pagination";
+import { CtisRowActions } from "@/components/ui/ctis-row-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
 import { useCallback, useEffect, useState } from "react";
 
@@ -196,7 +200,7 @@ export function ActivityList({
     <>
       {canCreate ? (
         <div className="activity-create-action">
-          <Link className="action-button ctis-action ctis-action--save" href="/activities/new">+ Tambah Kegiatan</Link>
+          <CtisNavLink intent="save" icon="plus" href="/activities/new">Tambah Kegiatan</CtisNavLink>
         </div>
       ) : null}
       {result ? (
@@ -284,11 +288,11 @@ export function ActivityList({
             <span>Tampilkan arsip</span>
           </label>
         ) : null}
-        {hasFilters ? <button className="action-button secondary" onClick={resetFilters} type="button">Reset filter</button> : null}
+        {hasFilters ? <CtisButton intent="neutral" icon="refresh-cw" onClick={resetFilters}>Reset filter</CtisButton> : null}
       </section>
 
-      {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
-      {mutationSuccess ? <p className="activity-success" role="status">{mutationSuccess}</p> : null}
+      {mutationError ? <CtisNotice tone="error">{mutationError}</CtisNotice> : null}
+      {mutationSuccess ? <CtisNotice tone="success">{mutationSuccess}</CtisNotice> : null}
       {loading ? <LoadingState label="Memuat daftar kegiatan" lines={5} /> : null}
       {error ? (
         <ErrorState description="Daftar kegiatan tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} />
@@ -356,32 +360,20 @@ export function ActivityList({
                     </div></td>
                     <td data-label="Status"><span className={`status-chip activity-status activity-status-${activity.status.toLowerCase()}`}>{activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}</span></td>
                     <td data-label="Aksi">
-                      <div className="stakeholder-row-actions">
-                        <Link aria-label={`Lihat kegiatan ${activity.title}`} title="Lihat kegiatan" className="stakeholder-action-icon stakeholder-action-view" href={`/activities/${encodeURIComponent(activity.id)}`}><Icon name="eye" /></Link>
-                        {!includeArchived && canUpdate ? <Link aria-label={`Edit ${activity.title}`} title="Edit" className="stakeholder-action-icon ctis-row-edit" href={`/activities/${encodeURIComponent(activity.id)}?edit=true`}><Icon name="pencil" /></Link> : null}
-                        {!includeArchived && canUpdate && activity.status !== "CANCELLED" ? (
-                          <button aria-label={`Batalkan ${activity.title}`} title="Batalkan kegiatan" className="stakeholder-action-icon ctis-row-cancel" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} type="button"><Icon name="ban" /></button>
-                        ) : null}
-                        {!includeArchived && canArchive ? (
-                          <button aria-label={`Arsipkan ${activity.title} (bukan hapus permanen)`} title="Arsipkan (bukan hapus permanen)" className="stakeholder-action-icon stakeholder-action-archive" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "archive")} type="button"><Icon name="trash" /></button>
-                        ) : null}
-                        {includeArchived && canRestore ? (
-                          <button aria-label={`Pulihkan ${activity.title}`} title="Pulihkan" className="stakeholder-action-icon ctis-row-restore" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "restore")} type="button"><Icon name="refresh-cw" /></button>
-                        ) : null}
-                      </div>
+                      <CtisRowActions label={`Aksi ${activity.title}`}>
+                        <CtisIconLink label={`Lihat kegiatan ${activity.title}`} icon="eye" intent="view" href={`/activities/${encodeURIComponent(activity.id)}`} />
+                        {!includeArchived && canUpdate ? <CtisIconLink label={`Edit ${activity.title}`} icon="pencil" intent="edit" href={`/activities/${encodeURIComponent(activity.id)}?edit=true`} /> : null}
+                        {!includeArchived && canUpdate && activity.status !== "CANCELLED" ? <CtisIconButton label={`Batalkan ${activity.title}`} icon="ban" intent="archive" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "cancel")} /> : null}
+                        {!includeArchived && canArchive ? <CtisIconButton label={`Arsipkan ${activity.title} (bukan hapus permanen)`} tooltip="Arsipkan (bukan hapus permanen)" icon="archive" intent="archive" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "archive")} /> : null}
+                        {includeArchived && canRestore ? <CtisIconButton label={`Pulihkan ${activity.title}`} icon="refresh-cw" intent="save" disabled={mutatingId === activity.id} onClick={() => void updateActivityState(activity, "restore")} /> : null}
+                      </CtisRowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </CtisTableView>
-          <nav aria-label="Halaman daftar kegiatan" className="stakeholder-pagination">
-            <span>Halaman {page} dari {totalPages}</span>
-            <div>
-              <button className="tiny-button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} type="button">Sebelumnya</button>
-              <button className="tiny-button" disabled={page >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} type="button">Berikutnya</button>
-            </div>
-          </nav>
+          <CtisPagination label="Halaman daftar kegiatan" page={page} totalPages={totalPages} onPageChange={setPage} />
         </section>
       ) : null}
     </>

@@ -9,6 +9,9 @@ import { accentOptions, densityOptions, defaultAppearance, parseAppearance } fro
 import { masterBadgeTones } from "@/modules/reference/master-data-style";
 import { CtisActionLink, CtisButton, CtisFormSection, CtisIconButton, type CtisActionIntent } from "@/components/ui/ctis-actions";
 import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
+import { CtisPagination } from "@/components/ui/ctis-pagination";
+import { CtisRowActions } from "@/components/ui/ctis-row-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -182,22 +185,16 @@ function TableSample({ notify }: { notify: (message: string) => void }) {
           <td data-label="Nama" className="td-primary"><strong>{row.name}</strong><small>Data simulasi</small></td>
           <td data-label="Kategori"><MasterDataBadge label={row.category} tone={row.tone} /></td>
           <td data-label="Status"><span className={`status-chip stakeholder-badge stakeholder-badge-${row.status}`}>{row.label}</span></td>
-          <td data-label="Aksi"><div className="stakeholder-row-actions">
+          <td data-label="Aksi"><CtisRowActions label={"Aksi " + row.name}>
             <CtisIconButton label={"Lihat " + row.name} intent="view" icon="eye" onClick={() => notify("Simulasi Lihat: " + row.name)} />
             <CtisIconButton label={"Edit " + row.name} intent="edit" icon="pencil" onClick={() => notify("Simulasi Edit: " + row.name)} />
             <CtisIconButton label={"Arsipkan " + row.name} intent="archive" icon="archive" onClick={() => notify("Simulasi Arsip: tidak ada perubahan data.")} />
-          </div></td>
+          </CtisRowActions></td>
         </tr>)}</tbody>
       </table>
     </CtisTableView>
     {!visible.length ? <EmptyState title="Tidak ada data yang sesuai" description="Ubah pencarian atau filter status." /> : null}
-    <nav className="stakeholder-pagination guide-pagination" aria-label="Halaman data dummy">
-      <span>Halaman {shownPage} dari {pages}</span>
-      <div className="stakeholder-pagination-controls">
-        <CtisButton disabled={shownPage <= 1} intent="neutral" icon="arrow-left" onClick={() => setPage(shownPage - 1)}>Sebelumnya</CtisButton>
-        <CtisButton disabled={shownPage >= pages} intent="neutral" icon="arrow-right" onClick={() => setPage(shownPage + 1)}>Berikutnya</CtisButton>
-      </div>
-    </nav>
+    <CtisPagination label="Halaman data dummy" page={shownPage} totalPages={pages} onPageChange={setPage} />
   </section>;
 }
 
@@ -264,7 +261,7 @@ export function UiStyleGuide() {
   };
   return <div className="ui-style-guide">
     <div className="guide-intro">
-      <div><strong>V3 · FOUNDATION / COMPONENT CATALOG</strong><p>Seluruh data adalah ilustrasi. Tombol, filter, kartu, validasi, dan modal hanya simulasi lokal. Tidak ada pembacaan data operasional, pengiriman file, atau perubahan database.</p></div>
+      <div><strong>V3 · SHARED COMPONENTS / INTERNAL CATALOG</strong><p>Seluruh data adalah ilustrasi. Tombol, filter, kartu, validasi, dan modal hanya simulasi lokal. Tidak ada pembacaan data operasional, pengiriman file, atau perubahan database.</p></div>
       <CtisActionLink href="/admin" icon="arrow-left" intent="view">Kembali ke Administrasi</CtisActionLink>
     </div>
     <nav className="guide-nav" aria-label="Bagian UI Style Guide">
@@ -303,10 +300,10 @@ export function UiStyleGuide() {
     <FormSample notify={notify} />
     <SamplePanel id="guide-dialogs" title="08 / Dialog & notifikasi" description="Konfirmasi harus menjelaskan dampak. Semua tindakan di sini simulasi." icon="bell">
       <div className="guide-notices">
-        <div className="guide-notice guide-notice--save"><Icon name="check-circle" /><div><strong>Berhasil</strong><p>Contoh pemberitahuan berhasil menyimpan.</p></div></div>
-        <div className="guide-notice guide-notice--archive"><Icon name="clock" /><div><strong>Perhatian</strong><p>Periksa data sebelum melanjutkan.</p></div></div>
-        <div className="guide-notice guide-notice--danger"><Icon name="ban" /><div><strong>Gagal</strong><p>Contoh kesalahan validasi.</p></div></div>
-        <div className="guide-notice guide-notice--view"><Icon name="file" /><div><strong>Informasi</strong><p>Tidak ada data operasional yang diproses.</p></div></div>
+        <CtisNotice tone="success">Contoh pemberitahuan berhasil menyimpan.</CtisNotice>
+        <CtisNotice tone="warning">Periksa data sebelum melanjutkan.</CtisNotice>
+        <CtisNotice tone="error">Contoh kesalahan validasi.</CtisNotice>
+        <CtisNotice tone="info">Tidak ada data operasional yang diproses.</CtisNotice>
       </div>
       <div className="guide-flow">
         <CtisButton intent="save" icon="check-circle" onClick={() => notify("Contoh dialog berhasil.")}>Dialog berhasil</CtisButton>
