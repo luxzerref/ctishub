@@ -5,7 +5,8 @@ import { useState } from "react";
 
 import { StakeholderImportForm } from "@/components/stakeholders/stakeholder-import-form";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { CtisActionLink } from "@/components/ui/ctis-actions";
+import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 
 type Kind = "activities" | "vm-assets";
 type Module = "stakeholders" | Kind;
@@ -129,8 +130,8 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
         {isActivity ? <p>Status: SCHEDULED = Terjadwal; ONGOING = Sedang berlangsung; COMPLETED = Selesai; CANCELLED = Dibatalkan. Status mengikuti kondisi kegiatan, bukan otomatis berdasarkan waktu.</p> : null}
       </details>
       <div className="stakeholder-import-templates">
-        <a className="action-button secondary" href={url + "?format=xlsx"}>Unduh template XLSX</a>
-        <a className="action-button secondary" href={url + "?format=csv"}>Unduh template CSV</a>
+        <CtisActionLink intent="view" icon="download" href={url + "?format=xlsx"}>Unduh template XLSX</CtisActionLink>
+        <CtisActionLink intent="view" icon="download" href={url + "?format=csv"}>Unduh template CSV</CtisActionLink>
       </div>
       <label className="field">
         File impor
@@ -146,17 +147,17 @@ function SpreadsheetImportPanel({ kind }: { kind: Kind }) {
         />
       </label>
       <div className="form-actions">
-        <button className="action-button secondary" disabled={!file || busy !== null}
-          onClick={() => void submit(true)} type="button">
+        <CtisButton intent="view" icon="eye" busy={busy === "preview"} disabled={!file || busy !== null}
+          onClick={() => void submit(true)}>
           {busy === "preview" ? "Memvalidasi..." : "Preview / Validasi"}
-        </button>
-        <button className="action-button" disabled={!file || busy !== null ||
+        </CtisButton>
+        <CtisButton intent="import" icon="upload" busy={busy === "import"} disabled={!file || busy !== null ||
           !report || report.valid < 1 || report.invalid !== 0 || !approvedToken}
-          onClick={() => void submit(false)} type="button">
+          onClick={() => void submit(false)}>
           {busy === "import" ? "Mengimpor..." : "Impor " + (report?.valid ?? 0) + " Baris Valid"}
-        </button>
+        </CtisButton>
       </div>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? <CtisNotice tone="error">{error}</CtisNotice> : null}
       {report ? (
         <div aria-live="polite" className="stakeholder-import-report">
           <div className="admin-import-result-header">

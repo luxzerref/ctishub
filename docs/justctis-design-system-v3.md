@@ -1,7 +1,7 @@
 # JUSTCTIS Design System V3 — Retro Pastel Workspace
 
-Status: Foundation / component catalogue. This is the proposed UI standard;
-legacy modules have not yet been fully migrated.
+Status: Foundation + shared components, first operational rollout.
+Legacy modules are not yet fully migrated.
 
 ## Visual references and existing foundation
 
@@ -28,6 +28,9 @@ src/styles/tokens.css                   V3 token aliases, dimensions and spacing
 src/styles/ctis-primitives.css          opt-in shared primitive styles
 src/components/ui/ctis-actions.tsx      semantic action/link/icon action
 src/components/ui/ctis-table-view.tsx   shared table/card toggle
+src/components/ui/ctis-pagination.tsx   common pagination
+src/components/ui/ctis-row-actions.tsx  common row action layout
+src/components/ui/ctis-notice.tsx       semantic inline feedback
 src/components/layout/section-hero.tsx  page heading
 src/components/dashboard/              actual chart primitives
 src/components/stakeholders/           current master badge primitive
@@ -45,8 +48,10 @@ describe layout and domain-specific presentation, not duplicate color policy.
 
 | Element | Standard |
 | --- | --- |
-| Button/link | CtisButton/CtisActionLink; label + icon, visible focus, disabled/busy |
-| Row action | CtisIconButton; required accessible label, tooltip, 36px, 44px touch |
+| Button/link | CtisButton, CtisNavLink for pages, CtisActionLink for downloads; label + icon, visible focus, disabled/busy |
+| Row action | CtisRowActions, CtisIconButton/CtisIconLink; accessible label, tooltip, 36px, 44px touch |
+| Pagination | CtisPagination; bounded number controls, page owned by caller |
+| Inline feedback | CtisNotice; success, warning, error, info with icon and text |
 | Save/create/restore | save (green), no double submit |
 | View/download | view (blue) |
 | Edit | edit (lavender) |
@@ -69,13 +74,23 @@ actual contrast and responsive behavior still require browser QA.
 
 ## Catalogue usage
 
-Administrasi > UI Style Guide (/admin/ui-style-guide) requires
+The internal catalogue is no longer linked from the operational Administration menu.
+For developer QA, open /admin/ui-style-guide directly. It requires
 administration:read and administration:manage-roles. This reuses current RBAC
 without adding a permission or granting any new access. All examples are
 synthetic. Demonstration controls operate only in browser-local component
 state; file selection does not read or upload contents; no module data APIs or
 database writes. Use existing topbar appearance controls for the live preview.
 The guide observes active root attributes, never modifies saved preferences.
+
+## First operational rollout
+
+Stakeholder, Kegiatan and VM lists now use the same row actions, pagination and
+feedback. Archive uses an archive icon and amber intent, separate from permanent
+deletion. The activity detail and Excel migration controls use shared actions.
+No queries, mutation handlers, import checks, permissions or status mappings changed.
+The catalogue uses the same components. Other module-specific styles remain for
+subsequent incremental migration.
 
 ## Rollout after design approval
 

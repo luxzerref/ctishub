@@ -41,8 +41,12 @@ describe("Operational dashboard and unified table UI", () => {
     for (const path of ["src/components/infrastructure/vm-inventory.tsx", "src/components/activities/activity-list.tsx"]) {
       const source = readFileSync(path, "utf8");
       expect(source).toContain("<CtisTableView");
-      expect(source).toContain('className="stakeholder-action-icon stakeholder-action-view"');
-      expect(source).toContain('className="stakeholder-action-icon stakeholder-action-archive"');
+      expect(source).toContain("<CtisRowActions");
+      expect(source).toContain("<CtisIconLink");
+      expect(source).toContain('icon="eye" intent="view"');
+      expect(source).toContain('icon="archive" intent="archive"');
+      expect(source).toContain("<CtisPagination");
+      expect(source).toContain("onPageChange={setPage}");
       expect(source).toContain("bukan hapus permanen");
       expect(source).toContain('data-label="Aksi"');
     }

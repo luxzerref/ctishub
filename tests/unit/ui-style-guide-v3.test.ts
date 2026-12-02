@@ -39,9 +39,9 @@ describe("JUSTCTIS Design System V3 foundation", () => {
     expect(html).toContain("Instansi Contoh A");
     expect(html).toContain("Tidak ada data operasional");
   });
-  it("links from Administration only for the same existing management grant", () => {
+  it("keeps the internal catalogue out of the operational Administration menu", () => {
     expect(renderToStaticMarkup(createElement(AdminConsole, adminProps))).not.toContain("/admin/ui-style-guide");
-    expect(renderToStaticMarkup(createElement(AdminConsole, { ...adminProps, canRoles: true }))).toContain('href="/admin/ui-style-guide"');
+    expect(renderToStaticMarkup(createElement(AdminConsole, { ...adminProps, canRoles: true }))).not.toContain('href="/admin/ui-style-guide"');
     expect(getBreadcrumbItems("/admin/ui-style-guide")).toEqual([{ label: "Administrasi", href: "/admin", current: false }, { label: "UI Style Guide", current: true }]);
   });
   it("renders every live specimen, using semantic shared components and fake data only", () => {

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { ActivityForm } from "@/components/activities/activity-form";
+import { CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import {
@@ -143,9 +145,9 @@ export function ActivityDetail({
       ) : (
         <>
           {activity.archived_at ? <p className="stakeholder-archive-notice">Kegiatan ini berada di arsip dan tidak muncul pada agenda aktif.</p> : null}
-          {mutationError ? <p className="form-error" role="alert">{mutationError}</p> : null}
-          {saveSuccess ? <p className="activity-success" role="status">Kegiatan berhasil disimpan.</p> : null}
-          {mutationSuccess ? <p className="activity-success" role="status">{mutationSuccess}</p> : null}
+          {mutationError ? <CtisNotice tone="error">{mutationError}</CtisNotice> : null}
+          {saveSuccess ? <CtisNotice tone="success">Kegiatan berhasil disimpan.</CtisNotice> : null}
+          {mutationSuccess ? <CtisNotice tone="success">{mutationSuccess}</CtisNotice> : null}
           <section aria-labelledby="activity-detail-title" className="panel activity-detail-panel">
             <div className="panel-head activity-detail-heading">
               <div>
@@ -159,17 +161,17 @@ export function ActivityDetail({
                 </span>
                 {!activity.archived_at && canUpdate ? (
                   <>
-                    <button className="action-button secondary" onClick={() => { setSaveSuccess(false); setEditing(true); }} type="button">Edit</button>
+                    <CtisButton intent="edit" icon="pencil" onClick={() => { setSaveSuccess(false); setEditing(true); }}>Edit</CtisButton>
                     {activity.status !== "CANCELLED" ? (
-                      <button className="action-button secondary" disabled={mutating} onClick={() => void mutate("cancel")} type="button">Batalkan</button>
+                      <CtisButton intent="archive" icon="ban" disabled={mutating} onClick={() => void mutate("cancel")}>Batalkan</CtisButton>
                     ) : null}
                   </>
                 ) : null}
                 {!activity.archived_at && canArchive ? (
-                  <button className="action-button danger" disabled={mutating} onClick={() => void mutate("archive")} type="button">Arsip</button>
+                  <CtisButton intent="archive" icon="archive" disabled={mutating} onClick={() => void mutate("archive")}>Arsip</CtisButton>
                 ) : null}
                 {activity.archived_at && canRestore ? (
-                  <button className="action-button" disabled={mutating} onClick={() => void mutate("restore")} type="button">Pulihkan</button>
+                  <CtisButton intent="save" icon="refresh-cw" disabled={mutating} onClick={() => void mutate("restore")}>Pulihkan</CtisButton>
                 ) : null}
               </div>
             </div>

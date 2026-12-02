@@ -55,8 +55,8 @@ describe("Stakeholder-friendly UI display", () => {
       expect(source).not.toContain('form.get("code")');
       expect(source).toContain('name="name"');
     }
-    expect(list).toContain('<Icon name="eye" />');
-    expect(list).toContain('<Icon name="trash" />');
+    expect(list).toContain('icon="eye" intent="view"');
+    expect(list).toContain('icon="archive" intent="archive"');
     expect(list).toContain("Arsipkan (bukan hapus permanen)");
     expect(icons).toContain('eye: "M2 12');
   });

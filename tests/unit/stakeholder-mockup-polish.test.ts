@@ -26,16 +26,18 @@ describe("Stakeholder directory polish without fabricated data", () => {
     expect(list).toContain('className="stakeholder-sector-stack"');
     expect(list).toContain('className="stakeholder-sector-legend"');
     expect(list).toContain("result.meta.total");
-    expect(list).toContain("paginationPages.map((number, index)");
-    expect(list).toContain("setPage(number)");
-    expect(list).toContain("aria-current={page === number");
+    expect(list).toContain("<CtisPagination");
+    expect(list).toContain("onPageChange={setPage}");
+    const pagination = readFileSync(resolve("src/components/ui/ctis-pagination.tsx"), "utf8");
+    expect(pagination).toContain("onPageChange(number)");
+    expect(pagination).toContain("aria-current={number === page");
     expect(list).not.toContain("156 stakeholder");
   });
 
   it("keeps the two-line identity and soft archive controls", () => {
     expect(list).toContain("<StakeholderNameCell");
     expect(list).toContain("<SectorBadge sector={stakeholder.sector} />");
-    expect(list).toContain('aria-label={`Arsipkan ${stakeholder.name} (bukan hapus permanen)`}');
+    expect(list).toContain('label={`Arsipkan ${stakeholder.name} (bukan hapus permanen)`}');
     expect(css).toContain("PR-G: visual polish for Stakeholder");
     expect(css).toContain(".stakeholder-sector-legend");
   });
