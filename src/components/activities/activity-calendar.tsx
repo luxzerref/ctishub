@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { CtisButton } from "@/components/ui/ctis-actions";
+import { CalendarIcsImport } from "@/components/activities/calendar-ics-import";
 import {
   activityStatusLabels,
   activityStatuses,
@@ -34,7 +35,7 @@ function eventCoversDate(activity: ActivityDto, date: string): boolean {
   return activityCoversJakartaDate(activity.starts_at, activity.ends_at, date);
 }
 
-export function ActivityCalendar({ canReadStakeholders = false }: { canReadStakeholders?: boolean }) {
+export function ActivityCalendar({ canReadStakeholders = false, canImport = false }: { canReadStakeholders?: boolean; canImport?: boolean }) {
   const [view, setView] = useState<CalendarView>("month");
   const [selectedDate, setSelectedDate] = useState(getJakartaToday);
   const [activities, setActivities] = useState<ActivityDto[]>([]);
@@ -131,6 +132,10 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
 
   return (
     <>
+      {canImport ? <CalendarIcsImport onImported={(date) => {
+        setSelectedDate(date);
+        setRetry(value => value + 1);
+      }} /> : null}
       <section aria-label="Filter kalender kegiatan" className="page-tools activity-tools activity-calendar-tools">
         <label className="activity-filter">
           <span className="visually-hidden">Jenis kegiatan</span>
@@ -216,7 +221,7 @@ export function ActivityCalendar({ canReadStakeholders = false }: { canReadStake
                           key={activity.id}
                           title={`${activity.title} — ${activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}`}
                         >
-                          <time dateTime={activity.starts_at}>{startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) + " WIB" : "Berlanjut"}</time>
+                          <time dateTime={activity.starts_at}>{activity.all_day ? "Seharian" : startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) + " WIB" : "Berlanjut"}</time>
                           <span>{activity.title}</span>
                         </Link>
                       );

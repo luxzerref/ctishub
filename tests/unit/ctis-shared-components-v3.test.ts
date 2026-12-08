@@ -17,10 +17,10 @@ describe("V3 shared operational components", () => {
   });
   it("keeps archive amber with its own icon and preserves disabled state", () => {
     const html = renderToStaticMarkup(createElement(CtisRowActions, {
-      label: "Aksi demo", children: createElement(CtisIconButton, {
+      label: "Aksi demo" } as Parameters<typeof CtisRowActions>[0], createElement(CtisIconButton, {
         label: "Arsipkan demo", tooltip: "Bukan hapus permanen", intent: "archive", icon: "archive", disabled: true,
       }),
-    }));
+    ));
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Aksi demo"');
     expect(html).toContain('title="Bukan hapus permanen"');
@@ -45,7 +45,7 @@ describe("V3 shared operational components", () => {
     expect(onPageChange).not.toHaveBeenCalled();
   });
   it.each(["success", "warning", "error", "info"] as CtisNoticeTone[])("uses readable semantics for %s feedback", tone => {
-    const html = renderToStaticMarkup(createElement(CtisNotice, { tone, children: "Pesan uji" }));
+    const html = renderToStaticMarkup(createElement(CtisNotice, { tone } as Parameters<typeof CtisNotice>[0], "Pesan uji"));
     expect(html).toContain("ctis-notice--" + tone);
     expect(html).toContain(tone === "error" ? 'role="alert"' : 'role="status"');
     expect(html).toContain("Pesan uji");

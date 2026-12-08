@@ -102,9 +102,23 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(manager).toContain("setSelected(event.target.value)");
     expect(manager).toContain('<CtisButton intent="view"');
     expect(manager).toContain('<CtisButton intent="import"');
-    expect(manager).toContain("ctis-action--view documents-view-button");
+    expect(manager).toContain('<CtisNavLink intent="view" icon="eye" className="documents-view-button"');
+    expect(read("src/components/ui/ctis-actions.tsx")).toContain('`ctis-action--${intent}`');
     expect(css).toContain(".documents-mobile-folder-select{display:none;");
     expect(css).toContain(".documents-tree{display:none;");
+  });
+
+  it("keeps the full activity list outside the fixed-height dashboard panel and preserves both views", () => {
+    const list = read("src/components/activities/activity-list.tsx");
+    const dashboard = read("src/components/dashboard/visual-preview.tsx");
+    expect(list).toContain('className="panel activity-list-panel"');
+    expect(list).not.toContain('className="panel activity-panel"');
+    expect(dashboard).toContain('className="panel activity-panel"');
+    expect(css).toContain(".activity-list-panel{height:auto;min-height:0}");
+    expect(css).toContain('.activity-list-panel,.vm-inventory-panel) [data-table-view="card"]');
+    expect(css).toContain(".map-panel,.activity-panel,.team-panel{height:266px}");
+    expect(list).toContain("<CtisTableView");
+    expect(list).toContain("<CtisPagination");
   });
 
   it("contains seven-day calendar scrolling and preserves month/week navigation", () => {

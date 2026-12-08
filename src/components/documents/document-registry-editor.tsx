@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import type {
   DocumentActivityLink, DocumentManagedFile, DocumentStakeholderLink,
 } from "@/modules/documents/registry-types";
@@ -139,8 +140,8 @@ export function DocumentRegistryEditor({
               <input aria-label="Cari stakeholder" value={stakeholderSearch}
                 onChange={event => setStakeholderSearch(event.target.value)}
                 placeholder="Nama atau kode stakeholder" maxLength={100} />
-              <button type="button" className="action-button secondary" disabled={searching}
-                onClick={() => void searchLinks("stakeholder")}>Cari</button>
+              <CtisButton intent="view" icon="search" disabled={searching}
+                onClick={() => void searchLinks("stakeholder")}>Cari</CtisButton>
             </div>
             {stakeholderOptions.length ? <div className="documents-link-options">
               {stakeholderOptions.map(item => <button type="button" key={item.id}
@@ -166,8 +167,8 @@ export function DocumentRegistryEditor({
               <input aria-label="Cari kegiatan" value={activitySearch}
                 onChange={event => setActivitySearch(event.target.value)}
                 placeholder="Cari judul kegiatan" maxLength={100} />
-              <button type="button" className="action-button secondary" disabled={searching}
-                onClick={() => void searchLinks("activity")}>Cari</button>
+              <CtisButton intent="view" icon="search" disabled={searching}
+                onClick={() => void searchLinks("activity")}>Cari</CtisButton>
             </div>
             {activityOptions.length ? <div className="documents-link-options">
               {activityOptions.map(item => <button type="button" key={item.id}
@@ -186,7 +187,7 @@ export function DocumentRegistryEditor({
             </div>
           </div>
         </div>
-        {error ? <p className="documents-error" role="alert">{error}</p> : null}
+        {error ? <CtisNotice tone="error">{error}</CtisNotice> : null}
         <p className="documents-registry-footnote">
           Perubahan ini hanya menyimpan metadata dan hubungan di database CTIS.
           File asli tetap berada di Nextcloud; tidak ada pemindahan atau penghapusan.

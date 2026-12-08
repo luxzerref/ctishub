@@ -2,9 +2,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import { type ImportKind, SpreadsheetImportError } from "@/modules/admin/import/spreadsheet";
 
+type PreviewKind = ImportKind | "calendar-ics";
+
 type TicketPayload = {
   v: 1;
-  kind: ImportKind;
+  kind: PreviewKind;
   actor: string;
   sha256: string;
   at: number;
@@ -28,7 +30,7 @@ function signature(raw: string): Buffer {
   return createHmac("sha256", getSigningSecret()).update(raw).digest();
 }
 
-export function createImportPreviewTicket(kind: ImportKind, actor: string, bytes: Buffer): string {
+export function createImportPreviewTicket(kind: PreviewKind, actor: string, bytes: Buffer): string {
   const payload: TicketPayload = {
     v: 1, kind, actor, sha256: digest(bytes), at: Math.floor(Date.now() / 1000),
   };
@@ -38,7 +40,7 @@ export function createImportPreviewTicket(kind: ImportKind, actor: string, bytes
 
 export function assertImportPreviewTicket(
   ticket: string,
-  kind: ImportKind,
+  kind: PreviewKind,
   actor: string,
   bytes: Buffer,
 ): void {

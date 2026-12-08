@@ -23,6 +23,7 @@ import {
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityListResult, ActivitySortField, ActivityStakeholderDto } from "@/modules/activities/read";
 import { formatJakartaDateTime } from "@/modules/activities/time";
+import { formatIcsDay } from "@/modules/activities/ics-import-shared";
 
 const pageSize = 20;
 type StakeholderResponse = { data: ActivityStakeholderDto[] };
@@ -305,7 +306,7 @@ export function ActivityList({
       ) : null}
 
       {!loading && !error && result && result.data.length > 0 ? (
-        <section aria-labelledby="activity-table-title" className="panel activity-panel">
+        <section aria-labelledby="activity-table-title" className="panel activity-list-panel">
           <div className="panel-head">
             <div className="stakeholder-table-heading"><span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="activity" /></span><div><h2 id="activity-table-title">Daftar Kegiatan</h2><p>{result.meta.total} data sesuai filter</p></div></div>
           </div>
@@ -348,8 +349,8 @@ export function ActivityList({
                             </details>}
                     </td>
                     <td data-label="Jadwal"><div>
-                      <time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time>
-                      <small className="activity-end-time">{activity.ends_at ? "s.d. " + formatJakartaDateTime(activity.ends_at) : "Selesai: belum ditentukan"}</small>
+                      <time dateTime={activity.starts_at}>{activity.all_day ? formatIcsDay(activity.starts_at) + " · Seharian" : formatJakartaDateTime(activity.starts_at)}</time>
+                      <small className="activity-end-time">{activity.ends_at ? "s.d. " + (activity.all_day ? formatIcsDay(activity.ends_at, true) : formatJakartaDateTime(activity.ends_at)) : "Selesai: belum ditentukan"}</small>
                     </div></td>
                     <td data-label="PIC">{activity.pic_name ?? "—"}</td>
                     <td data-label="Lokasi / Media"><div>
