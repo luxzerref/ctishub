@@ -2,12 +2,12 @@
 
 import { CtisTableView, type CtisTableViewMode } from "@/components/ui/ctis-table-view";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import { CtisButton } from "@/components/ui/ctis-actions";
+import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { documentDetailHref } from "@/modules/documents/detail-links";
 import { documentGroups, resolveDocumentFolder, type DocumentFile } from "@/modules/documents/catalog";
@@ -243,9 +243,9 @@ export function DocumentFileManager({
               </span>
             </div>
           ) : null}
-          {syncError ? <p className="documents-error" role="alert">{syncError}</p> : null}
-          {syncFeedback ? <p className="documents-success" role="status">{syncFeedback}</p> : null}
-          {error ? <p className="documents-error" role="alert">{error}</p> : null}
+          {syncError ? <CtisNotice tone="error">{syncError}</CtisNotice> : null}
+          {syncFeedback ? <CtisNotice tone="success">{syncFeedback}</CtisNotice> : null}
+          {error ? <CtisNotice tone="error">{error}</CtisNotice> : null}
           <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}>
             <table className="data-table documents-table ctis-mobile-card-table">
               <thead><tr>
@@ -271,10 +271,8 @@ export function DocumentFileManager({
                       </span>
                     ) : "—"}</td> : null}
                     <td data-label="Aksi">{file.kind === "file" ? (
-                      <Link className="action-button secondary ctis-action ctis-action--view documents-view-button"
-                        href={documentDetailHref(selected, file.name)}>
-                        <Icon name="eye" />Lihat
-                      </Link>
+                      <CtisActionLink intent="view" icon="eye" className="documents-view-button"
+                        href={documentDetailHref(selected, file.name)}>Lihat</CtisActionLink>
                     ) : "—"}</td>
                   </tr>
                 ))}
