@@ -8,3 +8,7 @@
 - Tidak ada migrasi schema, dependency baru, perubahan kegiatan lama, atau integrasi kalender eksternal. File riwayat internal tidak dimasukkan ke GitHub.
 
 QA: gunakan fixture sintetis 174 VEVENT tanggal seharian; uji file asli di lingkungan yang disetujui. Tinjau jenis/status, filter tahun, pagination, pilihan lintas halaman, tanggal akhir eksklusif, duplikat UID/judul pada hari yang sama dengan kegiatan berjam, konfirmasi batch, permission, audit, dan Light/Dark/mobile. Jangan pilih semua sebagai Selesai tanpa bukti pelaksanaan. Jika terdapat duplikat potensial, periksa catatan yang sudah ada secara manual. Uji rollback transaksi, perubahan file/token, jenis nonaktif dan batas ukuran.
+
+## Klasifikasi dari file ICS
+
+`X-CTIS-ACTIVITY-TYPE` dan `CATEGORIES` dibaca sebagai metadata klasifikasi, dicocokkan dengan kode, label, alias aktif dan nama ekuivalen yang terbatas. Kode yang dipakai adalah kode Master Data aktual. Metadata konflik atau tidak cocok memerlukan pilihan eksplisit; tidak membuat Master Data baru. Pratinjau menunjukkan jumlah jenis kosong, filter jenis kosong, dan pengisian massal hanya untuk pilihan yang belum memiliki jenis aktif. Validasi jenis saat commit, RBAC, duplikat, UID, dan status awal tidak berubah. Gunakan fixture sintetis tanpa memasukkan file kalender internal ke repo.

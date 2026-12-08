@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCalendarIcs, maxIcsBytes, maxIcsEvents } from "@/modules/activities/ics-import";
 import { activityCoversJakartaDate } from "@/modules/activities/time";
+import { resolveIcsActivityType } from "@/modules/activities/ics-import-shared";
 
 function calendar(...events: string[]) {
   return new TextEncoder().encode(["BEGIN:VCALENDAR", "VERSION:2.0", ...events, "END:VCALENDAR"].join("\r\n"));
@@ -58,6 +59,35 @@ describe("Calendar ICS import", () => {
     const rows = parseCalendarIcs(calendar(...Array.from({ length: 174 }, (_, i) => event("history-" + i, "SUMMARY:Kegiatan " + i, "DTSTART;VALUE=DATE:20240212", "DTEND;VALUE=DATE:20240213"))));
     expect(rows).toHaveLength(174);
     expect(rows.every(row => row.status === "ready" && row.all_day)).toBe(true);
+  });
+  it("reads explicit CTIS categories and resolves current codes instead of guessing from titles", () => {
+    const [row] = parseCalendarIcs(calendar(event("classified", "SUMMARY:Agenda tanpa kata kunci", "DTSTART;VALUE=DATE:20240212", "CATEGORIES:Rapat Koordinasi", "X-CTIS-ACTIVITY-TYPE:RAPAT_KOORDINASI")));
+    expect(row.activity_type_hint).toBe("RAPAT_KOORDINASI");
+    expect(row.category_hints).toEqual(["Rapat Koordinasi"]);
+    expect(resolveIcsActivityType(row, [{ code: "GIAT_002", label: "Rapat Koordinasi" }]).code).toBe("GIAT_002");
+  });
+  it("recognizes retained aliases and equivalent current labels", () => {
+    const [row] = parseCalendarIcs(calendar(event("classified", "SUMMARY:Agenda", "DTSTART;VALUE=DATE:20240212", "CATEGORIES:Onboarding", "X-CTIS-ACTIVITY-TYPE:ONBOARDING")));
+    expect(resolveIcsActivityType(row, [{ code: "GIAT_004", label: "Pertemuan Awal", importAliases: [{ alias: "ONBOARDING" }] }]).code).toBe("GIAT_004");
+    expect(resolveIcsActivityType(row, [{ code: "GIAT_005", label: "Kickoff Meeting" }]).code).toBe("GIAT_005");
+  });
+  it("does not invent a type for conflicting or unavailable explicit categories", () => {
+    const [row] = parseCalendarIcs(calendar(event("classified", "SUMMARY:Bimtek", "DTSTART;VALUE=DATE:20240212", "CATEGORIES:Rapat Koordinasi", "X-CTIS-ACTIVITY-TYPE:BIMTEK")));
+    expect(resolveIcsActivityType(row, [{ code: "BIMTEK", label: "Bimbingan Teknis" }, { code: "RAPAT_KOORDINASI", label: "Rapat Koordinasi" }]).code).toBeNull();
+    expect(resolveIcsActivityType(row, [{ code: "BIMTEK", isActive: false }, { code: "LAINNYA", label: "Lainnya" }]).code).toBeNull();
+  });
+  it("preserves escaped category commas and recognizes repeated category properties", () => {
+    const [row] = parseCalendarIcs(calendar(event("classified", "SUMMARY:Agenda", "DTSTART;VALUE=DATE:20240212", "CATEGORIES:Unit\\, A,Bimtek", "CATEGORIES:Unit\\, A")));
+    expect(row.category_hints).toEqual(["Unit, A", "Bimtek"]);
+  });
+  it("maps all 174 synthetic classified agendas using renamed active Master Data codes", () => {
+    const categories = [["BIMTEK", "Bimbingan Teknis"], ["RAPAT_KOORDINASI", "Rapat Koordinasi"], ["ONBOARDING", "Onboarding"], ["SOSIALISASI", "Sosialisasi"], ["ASISTENSI", "Asistensi"], ["LAINNYA", "Lainnya"]];
+    const choices = categories.map(([, label], index) => ({ code: "GIAT_" + (index + 1), label }));
+    const rows = parseCalendarIcs(calendar(...Array.from({ length: 174 }, (_, i) => {
+      const [code, label] = categories[i % categories.length];
+      return event("classified-" + i, "SUMMARY:Agenda " + i, "DTSTART;VALUE=DATE:20240212", "CATEGORIES:" + label, "X-CTIS-ACTIVITY-TYPE:" + code);
+    })));
+    expect(rows.every((row, i) => row.status === "ready" && resolveIcsActivityType(row, choices).code === choices[i % choices.length].code)).toBe(true);
   });
   it("rejects incomplete files and bounds file/event sizes", () => {
     expect(() => parseCalendarIcs(new TextEncoder().encode("not calendar"))).toThrow();

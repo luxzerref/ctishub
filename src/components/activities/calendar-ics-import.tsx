@@ -7,7 +7,7 @@ import { CtisPagination } from "@/components/ui/ctis-pagination";
 import { useReferenceOptions } from "@/components/ui/reference-select";
 import { formatJakartaDateTime, utcToJakartaDateTime } from "@/modules/activities/time";
 import { activityStatuses, activityStatusLabels, type ActivityStatus } from "@/modules/activities/contract";
-import { formatIcsDay, maxIcsBytes, maxIcsEvents, maxIcsSelections, suggestIcsActivityType, type IcsSelection } from "@/modules/activities/ics-import-shared";
+import { formatIcsDay, maxIcsBytes, maxIcsEvents, maxIcsSelections, type IcsSelection } from "@/modules/activities/ics-import-shared";
 import type { IcsPreviewRow } from "@/modules/activities/ics-import";
 
 type Preview = { rows: IcsPreviewRow[]; preview_token: string };
@@ -26,6 +26,7 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
   const [bulkType, setBulkType] = useState("");
   const [bulkStatus, setBulkStatus] = useState<ActivityStatus | "">("");
   const [year, setYear] = useState("");
+  const [unclassifiedOnly, setUnclassifiedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<"preview" | "commit" | null>(null);
   const [error, setError] = useState("");
@@ -33,9 +34,11 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
   const { options, loading, error: optionsError } = useReferenceOptions("activity_type");
   const activeOptions = options.filter(option => option.isActive !== false);
   const isActive = (type: string) => activeOptions.some(option => option.code === type);
-  const allClassified = selected.every(row => classes[row] && isActive(classes[row].activity_type));
+  const missingType = (row: number) => !classes[row] || !isActive(classes[row].activity_type);
+  const missingSelected = selected.filter(missingType);
+  const allClassified = missingSelected.length === 0;
   function clearPreview() {
-    setPreview(null); setSelected([]); setClasses({}); setError(""); setSuccess(""); setYear(""); setPage(1);
+    setPreview(null); setSelected([]); setClasses({}); setError(""); setSuccess(""); setYear(""); setUnclassifiedOnly(false); setPage(1);
     setBulkType(""); setBulkStatus("");
   }
   function classify(row: number, change: Partial<Classification>) {
@@ -75,8 +78,8 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
         if (!response.ok || !result.data) throw new Error(result.error?.message ?? "Pratinjau gagal.");
         setPreview(result.data);
         setClasses(Object.fromEntries(result.data.rows.filter(row => row.status === "ready").map(row => {
-          const suggestion = suggestIcsActivityType(row.title);
-          const activity_type = isActive(suggestion) ? suggestion : isActive("LAINNYA") ? "LAINNYA" : "";
+          const suggestion = row.suggested_activity_type ?? "";
+          const activity_type = isActive(suggestion) ? suggestion : "";
           return [row.row, { activity_type, status: "SCHEDULED" as const }];
         })));
       } else {
@@ -95,8 +98,10 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
   const duplicates = preview?.rows.filter(row => row.status === "duplicate").length ?? 0;
   const invalid = preview?.rows.filter(row => row.status === "invalid").length ?? 0;
   const years = [...new Set((preview?.rows ?? []).map(yearOf).filter(Boolean))].sort();
-  const filtered = (preview?.rows ?? []).filter(row => !year || yearOf(row) === year);
-  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const unclassifiedCount = ready.filter(row => missingType(row.row)).length;
+  const filtered = (preview?.rows ?? []).filter(row => (!year || yearOf(row) === year) && (!unclassifiedOnly || (row.status === "ready" && missingType(row.row))));
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const selectedLimit = selected.length > maxIcsSelections;
   return (
     <section className="panel calendar-ics-panel" aria-labelledby="calendar-ics-title">
@@ -124,7 +129,7 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
         {error ? <CtisNotice tone="error">{error}</CtisNotice> : null}
         {success ? <CtisNotice tone="success">{success}</CtisNotice> : null}
         {preview ? <>
-          <CtisNotice tone="info">{preview.rows.length} agenda: {ready.length} siap, {duplicates} duplikat/perlu diperiksa, {invalid} tidak valid. Jenis kegiatan adalah saran dari judul; periksa sebelum impor. Status awal Terjadwal, termasuk tanggal lampau. Pilih Selesai hanya jika pelaksanaan sudah dipastikan. PIC, metode dan stakeholder tidak ditebak.</CtisNotice>
+          <CtisNotice tone="info">{preview.rows.length} agenda: {ready.length} siap, {duplicates} duplikat/perlu diperiksa, {invalid} tidak valid. Jenis kegiatan dicocokkan dari metadata ICS atau saran judul dengan Master Data aktif. {ready.length - unclassifiedCount} jenis terisi, {unclassifiedCount} perlu dipilih. Periksa sebelum impor. Status awal Terjadwal, termasuk tanggal lampau. Pilih Selesai hanya jika pelaksanaan sudah dipastikan. PIC, metode dan stakeholder tidak ditebak.</CtisNotice>
           <div className="calendar-ics-fields">
             <label className="field">Tahun agenda
               <select value={year} disabled={busy !== null} onChange={event => { setYear(event.target.value); setPage(1); }}>
@@ -154,12 +159,23 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
               onClick={applyBulk}>Terapkan ke {selected.length} pilihan</CtisButton>
             <span role="status">{selected.length} dipilih (seluruh halaman dan tahun)</span>
           </div>
+          <div className="calendar-ics-actions">
+            <CtisButton intent="view" disabled={busy !== null} onClick={() => { setUnclassifiedOnly(value => !value); setYear(""); setPage(1); }}>
+              {unclassifiedOnly ? "Tampilkan seluruh agenda" : "Tampilkan yang belum memiliki jenis (" + unclassifiedCount + ")"}
+            </CtisButton>
+            <CtisButton intent="edit" disabled={busy !== null || !bulkType || !isActive(bulkType) || !missingSelected.length}
+              onClick={() => setClasses(current => {
+                const next = { ...current };
+                for (const row of missingSelected) next[row] = { activity_type: bulkType, status: current[row]?.status ?? "SCHEDULED" };
+                return next;
+              })}>Isi jenis kosong pada pilihan ({missingSelected.length})</CtisButton>
+          </div>
           {selectedLimit ? <CtisNotice tone="warning">Kurangi pilihan menjadi maksimal {maxIcsSelections} agenda per konfirmasi.</CtisNotice> : null}
-          {selected.length > 0 && !allClassified ? <CtisNotice tone="warning">Lengkapi jenis aktif pada setiap kegiatan terpilih.</CtisNotice> : null}
+          {selected.length > 0 && !allClassified ? <CtisNotice tone="warning">{missingSelected.length} dari {selected.length} agenda terpilih belum memiliki jenis aktif. Gunakan filter jenis kosong atau pilih jenis untuk mengisi bagian yang kosong.</CtisNotice> : null}
           <div className="table-wrap" role="region" aria-label="Pratinjau agenda ICS" tabIndex={0}>
             <table className="data-table calendar-ics-table">
               <thead><tr><th scope="col">Pilih</th><th scope="col">Agenda</th><th scope="col">Mulai (WIB)</th><th scope="col">Selesai (WIB)</th><th scope="col">Jenis kegiatan</th><th scope="col">Status kegiatan</th><th scope="col">Validasi</th></tr></thead>
-              <tbody>{visible.map(row => (
+              <tbody>{visible.length === 0 ? <tr><td colSpan={7}>Tidak ada agenda dalam filter ini.</td></tr> : null}{visible.map(row => (
                 <tr key={row.row}>
                   <td><input type="checkbox" aria-label={"Pilih agenda " + row.row + ": " + row.title}
                     checked={selected.includes(row.row)} disabled={row.status !== "ready" || busy !== null}
@@ -169,11 +185,11 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
                     {row.description ? <details className="calendar-ics-description"><summary>Deskripsi</summary><small>{row.description}</small></details> : null}</td>
                   <td>{row.starts_at ? row.all_day ? formatIcsDay(row.starts_at) : formatJakartaDateTime(row.starts_at) : "—"}</td>
                   <td>{row.ends_at ? row.all_day ? formatIcsDay(row.ends_at, true) : formatJakartaDateTime(row.ends_at) : "—"}</td>
-                  <td>{row.status === "ready" ? <select aria-label={"Jenis agenda " + row.row} value={classes[row.row]?.activity_type ?? ""}
+                  <td>{row.status === "ready" ? <><select aria-label={"Jenis agenda " + row.row} value={classes[row.row]?.activity_type ?? ""}
                     disabled={busy !== null} onChange={event => classify(row.row, { activity_type: event.target.value })}>
                     <option value="">Pilih jenis</option>
                     {activeOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
-                  </select> : "—"}</td>
+                  </select>{missingType(row.row) ? <small>{row.classification_message || "Pilih jenis kegiatan aktif."}</small> : null}</> : "—"}</td>
                   <td>{row.status === "ready" ? <select aria-label={"Status agenda " + row.row} value={classes[row.row]?.status ?? "SCHEDULED"}
                     disabled={busy !== null} onChange={event => classify(row.row, { status: event.target.value as ActivityStatus })}>
                     {activityStatuses.map(value => <option key={value} value={value}>{activityStatusLabels[value]}</option>)}
@@ -183,10 +199,11 @@ export function CalendarIcsImport({ onImported }: { onImported: (date: string) =
               ))}</tbody>
             </table>
           </div>
-          <CtisPagination label="Halaman pratinjau ICS" page={page} totalPages={Math.max(1, Math.ceil(filtered.length / pageSize))} onPageChange={setPage} />
+          <CtisPagination label="Halaman pratinjau ICS" page={currentPage} totalPages={Math.max(1, Math.ceil(filtered.length / pageSize))} onPageChange={setPage} />
           <div className="calendar-ics-actions">
             <CtisButton intent="import" icon="check-circle" disabled={busy !== null || !selected.length || selectedLimit || !allClassified}
               busy={busy === "commit"} onClick={() => void send("commit")}>Impor {selected.length} kegiatan terpilih</CtisButton>
+            {missingSelected.length > 0 ? <span role="status">{missingSelected.length} pilihan masih perlu jenis kegiatan.</span> : null}
           </div>
         </> : null}
       </div> : null}

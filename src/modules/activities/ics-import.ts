@@ -13,8 +13,10 @@ export type IcsPreviewRow = {
   location: string | null;
   status: IcsStatus;
   message: string;
+  suggested_activity_type?: string | null;
+  classification_message?: string;
 };
-export type IcsCandidate = IcsPreviewRow & { code: string | null };
+export type IcsCandidate = IcsPreviewRow & { code: string | null; activity_type_hint: string | null; category_hints: string[] };
 
 export class IcsImportError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -72,6 +74,32 @@ function text(event: Event, name: string, max: number): string | null {
   const value = decodeText(prop.value);
   if (value.length > max) issue(name + " melebihi batas " + max + " karakter.");
   return value || null;
+}
+
+// iCalendar CATEGORIES may repeat and contain escaped commas.
+function readCategories(event: Event): string[] {
+  const categories = new Set<string>();
+  for (const prop of event.get("CATEGORIES") ?? []) {
+    const valueType = prop.params.get("VALUE")?.toUpperCase();
+    if (valueType && valueType !== "TEXT") issue("Tipe nilai CATEGORIES belum didukung.");
+    let part = "";
+    for (let i = 0; i < prop.value.length; i++) {
+      const character = prop.value[i];
+      if (character === "\\" && i + 1 < prop.value.length) {
+        part += character + prop.value[++i];
+      } else if (character === ",") {
+        const decoded = decodeText(part);
+        if (decoded) categories.add(decoded);
+        part = "";
+      } else { part += character; }
+    }
+    const decoded = decodeText(part);
+    if (decoded) categories.add(decoded);
+  }
+  if (categories.size > 16 || [...categories].some(value => value.length > 200)) {
+    issue("Kategori kalender terlalu banyak atau terlalu panjang.");
+  }
+  return [...categories];
 }
 
 function localEpoch(formatter: Intl.DateTimeFormat, timestamp: number): number {
@@ -183,7 +211,7 @@ export function parseCalendarIcs(bytes: Uint8Array): IcsCandidate[] {
     const result: IcsCandidate = {
       row: index + 1, code: null, title: "Agenda " + (index + 1),
       starts_at: null, ends_at: null, all_day: false, description: null, location: null,
-      status: "ready", message: "Siap diimpor.",
+      status: "ready", message: "Siap diimpor.", activity_type_hint: null, category_hints: [],
     };
     try {
       const uid = text(event, "UID", 1024);
@@ -210,6 +238,8 @@ export function parseCalendarIcs(bytes: Uint8Array): IcsCandidate[] {
       result.all_day = start.allDay;
       result.description = text(event, "DESCRIPTION", 8000);
       result.location = text(event, "LOCATION", 300);
+      result.activity_type_hint = text(event, "X-CTIS-ACTIVITY-TYPE", 200);
+      result.category_hints = readCategories(event);
     } catch (error) {
       result.status = "invalid";
       result.message = error instanceof Error ? error.message : "Agenda tidak valid.";

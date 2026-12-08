@@ -5,9 +5,10 @@ import { assertUserPermission } from "@/modules/auth/authorization";
 import { referenceCodeIsSelectable } from "@/modules/admin/reference-options";
 import { createActivity, parseActivityMutation } from "@/modules/activities/mutations";
 import { IcsImportError, type IcsCandidate } from "@/modules/activities/ics-import";
-import { comparableIcsTitle, icsStorageCode, isIcsSelection, maxIcsSelections, type IcsSelection } from "@/modules/activities/ics-import-shared";
+import { comparableIcsTitle, icsStorageCode, isIcsSelection, maxIcsSelections, resolveIcsActivityType, type IcsSelection } from "@/modules/activities/ics-import-shared";
 import { addCalendarDays, jakartaDateToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
 import { createImportPreviewTicket, assertImportPreviewTicket } from "@/modules/admin/import/preview-ticket";
+import type { ReferenceLookupChoice } from "@/modules/reference/resolve";
 
 type Client = Pick<Prisma.TransactionClient, "ctisActivity">;
 export const calendarImportPermissions = ["activities:read", "activities:create", "activities:import"] as const;
@@ -49,17 +50,29 @@ async function inspect(client: Client, rows: IcsCandidate[]): Promise<IcsCandida
 function ticketBytes(bytes: Buffer, rows: IcsCandidate[]): Buffer {
   return Buffer.concat([Buffer.from(JSON.stringify(rows.map(row => [row.row, row.status])) + "\0"), bytes]);
 }
-function publicRows(rows: IcsCandidate[]) {
-  return rows.map(row => ({
-    row: row.row, title: row.title, starts_at: row.starts_at, ends_at: row.ends_at,
-    all_day: row.all_day, description: row.description, location: row.location,
-    status: row.status, message: row.message,
-  }));
+function publicRows(rows: IcsCandidate[], choices: readonly ReferenceLookupChoice[]) {
+  return rows.map(row => {
+    const classification = row.status === "ready" ? resolveIcsActivityType(row, choices) : null;
+    return {
+      row: row.row, title: row.title, starts_at: row.starts_at, ends_at: row.ends_at,
+      all_day: row.all_day, description: row.description, location: row.location,
+      status: row.status, message: row.message,
+      suggested_activity_type: classification?.code ?? null,
+      classification_message: classification?.message ?? "",
+    };
+  });
 }
 export async function previewCalendarIcs(rows: IcsCandidate[], bytes: Buffer, actorId: string) {
-  const inspected = await inspect(prisma, rows);
+  const [inspected, choices] = await Promise.all([
+    inspect(prisma, rows),
+    prisma.referenceOption.findMany({
+      where: { category: "activity_type", isActive: true },
+      select: { id: true, code: true, label: true, importAlias: true, importAliases: { select: { alias: true } } },
+      take: 500,
+    }),
+  ]);
   return {
-    rows: publicRows(inspected),
+    rows: publicRows(inspected, choices),
     preview_token: createImportPreviewTicket("calendar-ics", actorId, ticketBytes(bytes, inspected)),
   };
 }

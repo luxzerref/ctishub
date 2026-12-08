@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   ctisActivity: { findMany: vi.fn() },
+  referenceOption: { findMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -53,6 +54,7 @@ describe("Calendar ICS import API", () => {
     } });
     vi.mocked(referenceCodeIsSelectable).mockResolvedValue(true);
     db.ctisActivity.findMany.mockResolvedValue([]);
+    db.referenceOption.findMany.mockResolvedValue([{ code: "BIMTEK", label: "Bimbingan Teknis" }, { code: "ASISTENSI", label: "Asistensi" }, { code: "LAINNYA", label: "Lainnya" }]);
     db.$transaction.mockImplementation(async (operation: (tx: typeof db) => Promise<unknown>) => operation(db));
     vi.mocked(createActivity).mockResolvedValue("activity-1");
   });
@@ -76,6 +78,17 @@ describe("Calendar ICS import API", () => {
     expect(createActivity).toHaveBeenCalledTimes(1);
     expect(parseActivityMutation).toHaveBeenCalledWith(expect.objectContaining({ title: "Asistensi", activity_type: "BIMTEK", status: "SCHEDULED", stakeholder_ids: [] }));
     expect(db.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+  it("returns the active canonical Master Data code for an explicit file category", async () => {
+    db.referenceOption.findMany.mockResolvedValue([{ code: "GIAT_001", label: "Bimbingan Teknis", importAlias: "BIMTEK" }]);
+    const classified = file.replace("SUMMARY:Koordinasi", "SUMMARY:Agenda tanpa kata kunci\r\nCATEGORIES:Bimbingan Teknis\r\nX-CTIS-ACTIVITY-TYPE:BIMTEK");
+    const response = await POST(request("preview", undefined, "1", classified));
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.rows[0]).toMatchObject({ status: "ready", suggested_activity_type: "GIAT_001" });
+    expect(data.rows[1].suggested_activity_type).toBeNull();
+    expect(db.referenceOption.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { category: "activity_type", isActive: true } }));
+    expect(createActivity).not.toHaveBeenCalled();
   });
   it("rejects a missing preview or changed file", async () => {
     expect((await POST(request("commit"))).status).toBe(409);
