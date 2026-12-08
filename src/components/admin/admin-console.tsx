@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AdminTableToolbar, compareAdminText, selectAdminTableRows, type AdminTableDirection } from "@/components/admin/admin-table-tools";
@@ -11,6 +10,8 @@ import { SectorManagement, apiRequest } from "@/components/admin/sector-manageme
 import { UserManagement } from "@/components/admin/user-management";
 import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
 import { SectionHero } from "@/components/layout/section-hero";
+import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNotice } from "@/components/ui/ctis-notice";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { referenceCategories, type ReferenceCategory } from "@/modules/reference/catalog";
 import { auditActorDisplay } from "@/modules/admin/audit-actor-display";
@@ -80,9 +81,9 @@ function AuditManagement() {
           <h2 id="admin-audit-title">Audit Administrasi</h2>
           <p>100 aktivitas administrasi terbaru. Operator terminal menunjukkan aktivitas CLI QA tanpa akun web terkait.</p>
         </div>
-        <button className="action-button secondary" onClick={() => void load()} type="button">Muat ulang</button>
+        <CtisButton intent="view" icon="refresh-cw" onClick={() => void load()} disabled={loading}>Muat ulang</CtisButton>
       </div>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? <CtisNotice tone="error">{error}</CtisNotice> : null}
       {!loading ? (
         <AdminTableToolbar
           title="audit log"
@@ -215,9 +216,9 @@ export function AdminConsole({
               <h2>Integrasi Hermes</h2>
               <p>Pengelolaan tautan identitas Telegram dan integrasi CTIS.</p>
             </div>
-            <Link className="action-button secondary" href="/admin/integrations/hermes">
+            <CtisActionLink intent="view" icon="eye" href="/admin/integrations/hermes">
               Buka Hermes Telegram
-            </Link>
+            </CtisActionLink>
           </div>
         </section>
       ) : null}
