@@ -305,7 +305,7 @@ export function ActivityList({
       ) : null}
 
       {!loading && !error && result && result.data.length > 0 ? (
-        <section aria-labelledby="activity-table-title" className="panel activity-panel">
+        <section aria-labelledby="activity-table-title" className="panel activity-list-panel">
           <div className="panel-head">
             <div className="stakeholder-table-heading"><span aria-hidden="true" className="stakeholder-table-heading-icon"><Icon name="activity" /></span><div><h2 id="activity-table-title">Daftar Kegiatan</h2><p>{result.meta.total} data sesuai filter</p></div></div>
           </div>

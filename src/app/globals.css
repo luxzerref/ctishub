@@ -551,6 +551,8 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
 .activity-year-filter input{font:11px var(--mono)}
 .activity-pic-filter{max-width:170px}
 .activity-pic-filter input{min-height:36px;background:#151a37;border:1px solid var(--edge);border-radius:5px;padding:0 10px;color:var(--ink);font:11px var(--sans)}
+/* The full activity list grows with its rows; dashboard summary cards retain their fixed height. */
+.activity-list-panel{height:auto;min-height:0}
 .activity-table{min-width:1120px}
 .activity-table th,.activity-table td{vertical-align:top}
 .activity-table .table-sort{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -4393,7 +4395,7 @@ body.no-motion *,body.no-motion *:before,body.no-motion *:after{transition:none!
   :root[data-theme] .app-shell .table-wrap[data-table-view="card"]{
     display:block;min-width:0;max-width:100%;overflow-x:hidden;
   }
-  :root[data-theme] .app-shell :is(.stakeholder-panel,.documents-panel,.admin-console,.activity-panel,.vm-inventory-panel) [data-table-view="card"] table.ctis-mobile-card-table,
+  :root[data-theme] .app-shell :is(.stakeholder-panel,.documents-panel,.admin-console,.activity-list-panel,.vm-inventory-panel) [data-table-view="card"] table.ctis-mobile-card-table,
   :root[data-theme] .app-shell .admin-console [data-table-view="card"] .admin-table-reference.ctis-mobile-card-table,
   :root[data-theme] .app-shell .admin-console [data-table-view="card"] .admin-table-sector.ctis-mobile-card-table{
     display:block;width:100%;max-width:100%;min-width:0;
