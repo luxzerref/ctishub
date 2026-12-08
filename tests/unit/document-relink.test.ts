@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
   prisma: { document: { findUnique: vi.fn() }, auditLog: { create: vi.fn() }, $transaction: vi.fn() },
@@ -34,9 +34,12 @@ const input = {
 describe("Manual repair of renamed Nextcloud document links", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("CTIS_DOCUMENT_INDEX_ENABLED", "false");
     vi.mocked(prisma.document.findUnique).mockResolvedValue(oldDocument as never);
     vi.mocked(listDocumentsFromNextcloud).mockResolvedValue([candidate]);
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   it("matches exact file ID only; never by similar title or original filename", () => {
     expect(exactProviderCandidates([candidate], "12345", "nda-pks")).toHaveLength(1);
@@ -98,6 +101,34 @@ describe("Manual repair of renamed Nextcloud document links", () => {
       .rejects.toMatchObject({ code: "NOT_MISSING" });
   });
 
+  it("finds the original file when the old name now belongs to a different identity", async () => {
+    vi.mocked(listDocumentsFromNextcloud).mockResolvedValue([
+      candidate, { ...candidate, name: oldDocument.fileName, fileId: "98765" },
+    ]);
+    expect((await findDocumentRelinkCandidates("doc-123", ["nda-pks"])).candidates).toMatchObject([{ file_id: "12345", file_name: candidate.name }]);
+  });
+  it("reconciles both index locations without adopting changed ETag", async () => {
+    vi.stubEnv("CTIS_DOCUMENT_INDEX_ENABLED", "true");
+    vi.mocked(listDocumentsFromNextcloud).mockResolvedValue([
+      candidate, { ...candidate, name: oldDocument.fileName, fileId: "98765" },
+    ]);
+    const tx = {
+      document: { findUnique: vi.fn().mockResolvedValue(null), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      nextcloudFileIndex: { deleteMany: vi.fn(), upsert: vi.fn() },
+      auditLog: { create: vi.fn() },
+    };
+    vi.mocked(prisma.$transaction).mockImplementation(async fn =>
+      (fn as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
+    await relinkDocument(input, "qa-admin");
+    expect(tx.nextcloudFileIndex.upsert).toHaveBeenCalledTimes(2);
+    expect(tx.nextcloudFileIndex.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { folderKey_fileName: { folderKey: "nda-pks", fileName: oldDocument.fileName } },
+      update: expect.objectContaining({ providerFileId: "98765" }),
+    }));
+    expect(tx.document.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: {
+      folderKey: "nda-pks", fileName: candidate.name, revision: { increment: 1 },
+    } }));
+  });
   it("refuses source document without stable provider identity", async () => {
     vi.mocked(prisma.document.findUnique).mockResolvedValue({
       ...oldDocument, providerFileId: null,
@@ -128,7 +159,7 @@ describe("Manual repair of renamed Nextcloud document links", () => {
       }),
       data: {
         folderKey: "nda-pks", fileName: candidate.name,
-        providerEtag: '"new"', revision: { increment: 1 },
+        revision: { increment: 1 },
       },
     });
     expect(tx.auditLog.create).toHaveBeenCalledWith({
@@ -138,7 +169,7 @@ describe("Manual repair of renamed Nextcloud document links", () => {
         details: expect.objectContaining({
           old_file_name: oldDocument.fileName,
           new_file_name: candidate.name,
-          reason: "provider_file_id_match",
+          reason: "provider_file_id_match", requires_version_review: true,
         }),
       }),
     });

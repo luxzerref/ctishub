@@ -3,6 +3,7 @@ import { resolveDocumentFolder } from "@/modules/documents/catalog";
 import type { DocumentFile } from "@/modules/documents/catalog";
 import { providerIdentityChanged, registryInclude, summarizeRegistry } from "@/modules/documents/registry";
 import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/documents/registry-types";
+import { indexProvesMissing } from "@/modules/documents/identity-policy";
 
 /**
  * Single-file profile lookup. PostgreSQL ONLY, with no PROPFIND, HEAD or GET.
@@ -13,7 +14,7 @@ import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/docu
 export async function getDocumentDetailFromDatabase(
   folderKey: string,
   fileName: string,
-  options: { includeMetadata: boolean; useIndex: boolean },
+  options: { includeMetadata: boolean; useIndex: boolean; expectedDocumentId?: string },
 ): Promise<DocumentManagedFile | null> {
   if (!resolveDocumentFolder(folderKey) || !fileName || fileName.length > 240 ||
     fileName.includes("/") || fileName.includes("\\") ||
@@ -25,7 +26,7 @@ export async function getDocumentDetailFromDatabase(
         where: { folderKey_fileName: { folderKey, fileName } },
         include: {
           ...registryInclude,
-          versions: { orderBy: { versionNumber: "desc" }, take: 1 },
+          versions: { orderBy: { versionNumber: "desc" }, take: 20 },
         },
       })
       : Promise.resolve(null),
@@ -35,7 +36,7 @@ export async function getDocumentDetailFromDatabase(
       })
       : Promise.resolve(null),
   ]);
-  if (document?.archivedAt) return null;
+  if (document?.archivedAt || (options.expectedDocumentId && document?.id !== options.expectedDocumentId)) return null;
   if (!document && (!cached || cached.kind !== "file")) return null;
 
   const version = document?.versions[0];
@@ -54,6 +55,8 @@ export async function getDocumentDetailFromDatabase(
     registry_status = "unregistered";
   } else if (document.archivePendingAt) {
     registry_status = "archiving";
+  } else if (!cached && options.useIndex && indexProvesMissing(await prisma.nextcloudFolderSync.findUnique({ where: { folderKey } }), document.updatedAt)) {
+    registry_status = "missing";
   } else if (providerIdentityChanged(file, document)) {
     registry_status = "changed";
   } else if (!cached || !document.providerFileId || !document.providerEtag ||
@@ -69,6 +72,13 @@ export async function getDocumentDetailFromDatabase(
   return {
     ...file,
     registry_status,
-    registry: document ? summarizeRegistry(document) : null,
+    registry: document ? {
+      ...summarizeRegistry(document),
+      version_history: document.versions.map(item => ({
+        version_number: item.versionNumber, file_id: item.providerFileId ?? null,
+        observed_at: item.observedAt?.toISOString() ?? null,
+        size: item.sizeBytes !== null && item.sizeBytes >= 0n && item.sizeBytes <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(item.sizeBytes) : null,
+      })),
+    } : null,
   };
 }

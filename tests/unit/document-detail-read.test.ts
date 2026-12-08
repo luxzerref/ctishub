@@ -4,6 +4,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     document: { findUnique: vi.fn() },
     nextcloudFileIndex: { findUnique: vi.fn() },
+    nextcloudFolderSync: { findUnique: vi.fn() },
   },
 }));
 
@@ -17,6 +18,7 @@ const record = {
   documentDate: new Date("2023-09-27T00:00:00Z"), classification: null,
   providerFileId: "12345", providerEtag: '"abc"',
   notes: null, revision: 2, archivePendingAt: null, archivedAt: null,
+  updatedAt: new Date("2026-11-22T00:00:00Z"),
   versions: [{
     versionNumber: 1, sizeBytes: 2048n, mimeType: "application/pdf",
   }],
@@ -36,6 +38,7 @@ describe("Fast document detail from PostgreSQL, independent of Nextcloud", () =>
     vi.clearAllMocks();
     vi.mocked(prisma.document.findUnique).mockResolvedValue(record as never);
     vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue(cached as never);
+    vi.mocked(prisma.nextcloudFolderSync.findUnique).mockResolvedValue(null);
   });
   it("shows saved metadata and stakeholder link even when no Nextcloud index exists", async () => {
     const result = await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
@@ -86,6 +89,27 @@ describe("Fast document detail from PostgreSQL, independent of Nextcloud", () =>
     expect(result?.registry?.reference_number).toBe(record.referenceNumber);
     expect(result?.fileId).toBeNull();
     expect(result?.etag).toBeNull();
+  });
+  it("marks a document missing only after a successful newer folder scan", async () => {
+    vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue(null);
+    const sync = { status: "ok", lastAttemptAt: new Date("2026-11-24T00:00:00Z"), lastSuccessAt: new Date("2026-11-24T00:00:01Z") };
+    vi.mocked(prisma.nextcloudFolderSync.findUnique).mockResolvedValue(sync as never);
+    const options = { includeMetadata: true, useIndex: true };
+    const missing = await getDocumentDetailFromDatabase("nda-pks", record.fileName, options);
+    expect(missing?.registry_status).toBe("missing");
+    expect(missing?.registry?.stakeholders).toMatchObject([{ code: "SH0006" }]);
+    vi.mocked(prisma.nextcloudFolderSync.findUnique).mockResolvedValue({ ...sync, status: "error" } as never);
+    expect((await getDocumentDetailFromDatabase("nda-pks", record.fileName, options))?.registry_status).toBe("unverified");
+    vi.mocked(prisma.nextcloudFolderSync.findUnique).mockResolvedValue({ ...sync, lastAttemptAt: new Date("2026-11-21T00:00:00Z") } as never);
+    expect((await getDocumentDetailFromDatabase("nda-pks", record.fileName, options))?.registry_status).toBe("unverified");
+  });
+  it("refuses a reused pathname when the requested registered ID is different", async () => {
+    expect(await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
+      includeMetadata: true, useIndex: true, expectedDocumentId: "old-doc",
+    })).toBeNull();
+    expect((await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
+      includeMetadata: true, useIndex: true, expectedDocumentId: record.id,
+    }))?.registry?.version_history).toMatchObject([{ version_number: 1, size: 2048 }]);
   });
   it("flags mismatched provider identity without overwriting metadata", async () => {
     vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue({

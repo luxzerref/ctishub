@@ -8,7 +8,7 @@ vi.mock("@/modules/documents/nextcloud-file-actions", () => ({
     constructor(readonly status: number, readonly code: string) { super(code); }
   },
 }));
-vi.mock("@/lib/prisma", () => ({ prisma: { auditLog: { create: vi.fn() } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { auditLog: { create: vi.fn() }, document: { findUnique: vi.fn() } } }));
 
 import { GET } from "@/app/api/v1/documents/nextcloud/file/route";
 import { authorizeDocumentAction } from "@/modules/documents/file-actions-authorization";
@@ -27,6 +27,7 @@ describe("Authenticated JUSTCTIS file view proxy", () => {
       bytes: pdf, mime: "application/pdf", fileName: "SOP-Test.pdf", etag: '"e"',
     });
     vi.mocked(prisma.auditLog.create).mockResolvedValue({ id: "a1" } as never);
+    vi.mocked(prisma.document.findUnique).mockResolvedValue(null);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -63,6 +64,18 @@ describe("Authenticated JUSTCTIS file view proxy", () => {
     expect(response.headers.get("content-disposition")).toContain("attachment");
   });
 
+  it("blocks a stale profile from reading a different registered file at its old location", async () => {
+    vi.mocked(prisma.document.findUnique).mockResolvedValue({ id: "doc-new", providerFileId: "123", providerEtag: '"e"', archivedAt: null, archivePendingAt: null } as never);
+    expect((await GET(new Request(url + "&document=doc-old"))).status).toBe(409);
+    expect(fetchDocumentBytes).not.toHaveBeenCalled();
+  });
+  it("passes the accepted registered identity to the live file adapter", async () => {
+    vi.mocked(prisma.document.findUnique).mockResolvedValue({ id: "doc-1", providerFileId: "123", providerEtag: '"e"', archivedAt: null, archivePendingAt: null } as never);
+    expect((await GET(new Request(url + "&document=doc-1"))).status).toBe(200);
+    expect(fetchDocumentBytes).toHaveBeenCalledWith(expect.objectContaining({
+      expectedIdentity: { fileId: "123", etag: '"e"' },
+    }), "preview");
+  });
   it("does not leak bytes when mandatory audit is unavailable", async () => {
     vi.mocked(prisma.auditLog.create).mockRejectedValue(new Error("DB offline"));
     const response = await GET(new Request(url));

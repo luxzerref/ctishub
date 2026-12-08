@@ -130,7 +130,7 @@ export async function boundedFileBytes(response: Response): Promise<Uint8Array> 
 }
 
 export async function fetchDocumentBytes(
-  target: FileActionTarget,
+  target: FileActionTarget & { expectedIdentity?: { fileId: string | null; etag: string | null } },
   mode: "preview" | "download",
   env: NodeJS.ProcessEnv = process.env,
   remoteFetch: typeof fetch = fetch,
@@ -144,6 +144,10 @@ export async function fetchDocumentBytes(
   const stat = await readRemoteDocumentProperties(
     target.folderKey, target.fileName, env, remoteFetch, { requireIdentity: false },
   );
+  if ((target.expectedIdentity?.fileId && stat.fileId !== target.expectedIdentity.fileId) ||
+      (target.expectedIdentity?.etag && stat.etag !== target.expectedIdentity.etag)) {
+    throw new FileActionError(409, "STALE_FILE");
+  }
   if (stat.size !== null && stat.size > MAX_DOCUMENT_READ_BYTES) {
     throw new FileActionError(413, "FILE_TOO_LARGE");
   }

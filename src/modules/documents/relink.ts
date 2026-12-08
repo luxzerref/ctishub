@@ -109,7 +109,9 @@ export async function findDocumentRelinkCandidates(
 
   const sourceFiles = await listDocumentsFromNextcloud(document.folderKey);
   assertComplete(sourceFiles);
-  if (sourceFiles.some(file => file.name === document.fileName)) {
+  const sourceOccupant = sourceFiles.find(file => file.name === document.fileName);
+  if (sourceOccupant && (sourceOccupant.kind !== "file" ||
+      !/^\d{1,32}$/.test(sourceOccupant.fileId ?? "") || sourceOccupant.fileId === document.providerFileId)) {
     throw new DocumentRelinkError(409, "NOT_MISSING");
   }
 
@@ -190,7 +192,7 @@ export function parseRelinkInput(value: unknown): RelinkInput {
 /**
  * Confirm live file-id and ETag, then atomically update the existing document.
  * Neither Nextcloud nor document_versions or stakeholder/activity join rows
- * are mutated by this operation. Only an audited locator correction is made.
+ * are mutated. The old ETag remains the baseline; a changed file requires review.
  */
 export async function relinkDocument(
   input: RelinkInput,
@@ -220,8 +222,14 @@ export async function relinkDocument(
     : await listDocumentsFromNextcloud(input.candidateFolderKey);
   assertComplete(sourceFiles);
   assertComplete(targetFiles);
-  if (sourceFiles.some(file => file.name === source.fileName)) {
+  const sourceOccupant = sourceFiles.find(file => file.name === source.fileName);
+  if (sourceOccupant && (sourceOccupant.kind !== "file" ||
+      !/^\d{1,32}$/.test(sourceOccupant.fileId ?? "") || sourceOccupant.fileId === source.providerFileId)) {
     throw new DocumentRelinkError(409, "NOT_MISSING");
+  }
+  const observedFiles = source.folderKey === input.candidateFolderKey ? sourceFiles : [...sourceFiles, ...targetFiles];
+  if (observedFiles.filter(file => file.fileId === source.providerFileId).length > 1) {
+    throw new DocumentRelinkError(409, "AMBIGUOUS_MATCH");
   }
   const match = targetFiles.find(file =>
     file.kind === "file" && file.name === input.candidateFileName &&
@@ -254,11 +262,29 @@ export async function relinkDocument(
       data: {
         folderKey: input.candidateFolderKey,
         fileName: input.candidateFileName,
-        providerEtag: match.etag,
         revision: { increment: 1 },
       },
     });
     if (updated.count !== 1) throw new DocumentRelinkError(409, "REVISION_CONFLICT");
+    if (process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true") {
+      await tx.nextcloudFileIndex.deleteMany({ where: {
+        folderKey: source.folderKey, fileName: source.fileName, providerFileId: source.providerFileId,
+      } });
+      if (sourceOccupant) {
+        const sourceKey = { folderKey: source.folderKey, fileName: source.fileName };
+        const current = { kind: "file", providerFileId: sourceOccupant.fileId, providerEtag: sourceOccupant.etag,
+          sizeBytes: sourceOccupant.size === null ? null : BigInt(sourceOccupant.size), mimeType: sourceOccupant.mimeType,
+          modifiedAt: sourceOccupant.modifiedAt ? new Date(sourceOccupant.modifiedAt) : null, lastSeenAt: new Date() };
+        await tx.nextcloudFileIndex.upsert({ where: { folderKey_fileName: sourceKey },
+          create: { ...sourceKey, ...current }, update: current });
+      }
+      const key = { folderKey: input.candidateFolderKey, fileName: input.candidateFileName };
+      const observed = { kind: "file", providerFileId: match.fileId, providerEtag: match.etag,
+        sizeBytes: match.size === null ? null : BigInt(match.size), mimeType: match.mimeType,
+        modifiedAt: match.modifiedAt ? new Date(match.modifiedAt) : null, lastSeenAt: new Date() };
+      await tx.nextcloudFileIndex.upsert({ where: { folderKey_fileName: key },
+        create: { ...key, ...observed }, update: observed });
+    }
     await tx.auditLog.create({
       data: {
         actorId, action: "document.registry.relinked",
@@ -271,7 +297,8 @@ export async function relinkDocument(
           new_file_name: input.candidateFileName,
           provider_file_id: source.providerFileId,
           old_etag: source.providerEtag,
-          new_etag: match.etag,
+          observed_etag: match.etag,
+          requires_version_review: source.providerEtag !== match.etag,
           revision_before: source.revision,
           revision_after: source.revision + 1,
         },

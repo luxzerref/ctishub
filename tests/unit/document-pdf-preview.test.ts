@@ -7,7 +7,7 @@ const manager = readFileSync("src/components/documents/document-file-manager.tsx
 
 describe("Standalone Nextcloud PDF viewer", () => {
   it("fetches from authenticated CTIS proxy independently from metadata loading", () => {
-    expect(component).toContain('documentFileUrl(folderKey, fileName, "preview")');
+    expect(component).toContain('documentFileUrl(folderKey, fileName, "preview", documentId)');
     expect(component).toContain('credentials: "same-origin"');
     expect(component).toContain('setPreview({ status: "loading"');
     expect(component).toContain('setPreview({ status: "error"');

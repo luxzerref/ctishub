@@ -16,6 +16,7 @@ export type DocumentRegistrySummary = {
   revision: number;
   stakeholders: DocumentStakeholderLink[];
   activities: DocumentActivityLink[];
+  version_history?: { version_number: number; file_id: string | null; observed_at: string | null; size: number | null }[];
 };
 
 export type DocumentManagedFile = DocumentFile & {
@@ -34,4 +35,5 @@ export type DocumentRegistryInput = {
   stakeholderIds: string[];
   activityIds: string[];
   expectedRevision: number | null;
+  expectedDocumentId?: string;
 };

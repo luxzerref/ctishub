@@ -39,7 +39,7 @@ export function StakeholderLinkedDocuments({
                 </dl>
               </div>
               <Link className="action-button secondary stakeholder-related-document-open"
-                href={documentDetailHref(doc.folder_key, doc.file_name)}>
+                href={documentDetailHref(doc.folder_key, doc.file_name, doc.id)}>
                 <Icon name="eye" />Lihat
               </Link>
             </article>

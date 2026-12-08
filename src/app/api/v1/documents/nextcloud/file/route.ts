@@ -19,7 +19,9 @@ export async function GET(request: Request): Promise<Response> {
   }
   const url = new URL(request.url);
   const folderKey = url.searchParams.get("folder") ?? "";
-  const fileName = url.searchParams.get("file") ?? "";
+  const fileName = (url.searchParams.get("file") ?? "").normalize("NFC");
+  const documentId = url.searchParams.get("document") ?? undefined;
+  if (documentId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(documentId)) return error(400, "INVALID_FILE", "ID dokumen tidak valid.");
   const mode = url.searchParams.get("mode");
   if (mode !== "preview" && mode !== "download") {
     return error(400, "INVALID_MODE", "Mode dokumen tidak valid.");
@@ -32,6 +34,14 @@ export async function GET(request: Request): Promise<Response> {
     const { resolveFileActionTarget } = await import("@/modules/documents/nextcloud-file-actions");
     resolveFileActionTarget(folderKey, fileName);
 
+    const registered = await prisma.document.findUnique({
+      where: { folderKey_fileName: { folderKey, fileName } },
+      select: { id: true, providerFileId: true, providerEtag: true, archivedAt: true, archivePendingAt: true },
+    });
+    if (registered?.archivedAt || registered?.archivePendingAt || (documentId && registered?.id !== documentId)) {
+      return error(409, "STALE_FILE", "Lokasi dokumen sudah berubah. Buka kembali profil dokumen.");
+    }
+
     // Fail closed for binary access when audit is unavailable.
     await prisma.auditLog.create({
       data: {
@@ -42,7 +52,9 @@ export async function GET(request: Request): Promise<Response> {
         details: { folder_key: folderKey, filename: fileName, mode },
       },
     });
-    const result = await fetchDocumentBytes({ folderKey, fileName }, mode);
+    const result = await fetchDocumentBytes({ folderKey, fileName, ...(registered ? {
+      expectedIdentity: { fileId: registered.providerFileId, etag: registered.providerEtag },
+    } : {}) }, mode);
 
     await prisma.auditLog.create({
       data: {
@@ -76,7 +88,7 @@ export async function GET(request: Request): Promise<Response> {
       const messages: Record<FileActionError["code"], string> = {
         INVALID_FILE: "Nama file tidak valid.",
         NOT_FOUND: "File tidak ditemukan pada kategori ini.",
-        STALE_FILE: "File berubah di Nextcloud. Muat ulang daftar.",
+        STALE_FILE: "File berubah di Nextcloud. Sinkronkan atau tinjau versi/pengganti sebelum membukanya.",
         UNSUPPORTED_PREVIEW: "Pratinjau hanya tersedia untuk PDF. File Office dapat diunduh.",
         FILE_TOO_LARGE: "File melebihi batas baca 25 MB pada tahap ini.",
         AUTH_REJECTED: "Nextcloud menolak akses file.",

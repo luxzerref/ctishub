@@ -50,7 +50,13 @@ export async function POST(request: Request): Promise<Response> {
         details: { folder_key: folderKey, source: "admin_manual" },
       },
     });
-    const result = await synchronizeDocumentFolder(folderKey, manager.actor.id);
+    const writePermission = folder.key === "nda-pks" ? "stakeholder-nda:create"
+      : folder.group === "stakeholder" ? "stakeholders:update" : "administration:read";
+    const canReconcile = process.env.CTIS_DOCUMENT_RELINK_ENABLED === "true" &&
+      [writePermission, "stakeholders:read", "activities:read"].every(permission => manager.actor.permissions.has(permission));
+    const result = canReconcile
+      ? await synchronizeDocumentFolder(folderKey, manager.actor.id, undefined, true)
+      : await synchronizeDocumentFolder(folderKey, manager.actor.id);
     return Response.json({
       data: { ...result, folder: folderKey },
     }, { headers: { "Cache-Control": "private, no-store" } });

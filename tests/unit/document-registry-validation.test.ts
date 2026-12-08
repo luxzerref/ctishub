@@ -41,6 +41,10 @@ describe("Nextcloud document metadata validation", () => {
       expectedRevision: null,
     });
   });
+  it("preserves the expected registered identity on metadata edits", () => {
+    expect(parseRegistryInput({ ...valid, expected_revision: 2, document_id: "doc-1" })).toMatchObject({ expectedRevision: 2, expectedDocumentId: "doc-1" });
+    expect(() => parseRegistryInput({ ...valid, document_id: "../other" })).toThrow();
+  });
   it("rejects unsupported folders, traversal and invalid reference IDs", () => {
     for (const input of [
       { ...valid, folder_key: "../sop" },

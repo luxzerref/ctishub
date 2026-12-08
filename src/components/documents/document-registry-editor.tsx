@@ -86,6 +86,7 @@ export function DocumentRegistryEditor({
           stakeholder_ids: stakeholderLinks.map(link => link.id),
           activity_ids: activityLinks.map(link => link.id),
           expected_revision: record?.revision ?? null,
+          ...(record ? { document_id: record.id } : {}),
         }),
       });
       const result = await response.json() as { error?: { message: string } };

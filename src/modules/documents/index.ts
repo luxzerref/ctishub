@@ -5,6 +5,7 @@ import { resolveDocumentFolder, type DocumentFile } from "@/modules/documents/ca
 import { listDocumentsFromNextcloud, NextcloudError } from "@/modules/documents/nextcloud";
 import { decorateNextcloudListing, registryInclude } from "@/modules/documents/registry";
 import type { DocumentManagedFile } from "@/modules/documents/registry-types";
+import { planSameFolderRenames } from "@/modules/documents/identity-policy";
 
 export type IndexHealth = "never" | "ok" | "error";
 export type IndexSnapshot = {
@@ -71,7 +72,7 @@ export async function listIndexedDocuments(
   ]);
   const items = rows.map(asIndexedFile);
   const files = documents
-    ? decorateNextcloudListing(items, documents, { complete: !!sync?.lastSuccessAt })
+    ? decorateNextcloudListing(items, documents, { complete: sync?.status === "ok" && !!sync.lastSuccessAt && !!sync.lastAttemptAt, scanStartedAt: sync?.lastAttemptAt ?? undefined })
     : items;
   return {
     files,
@@ -108,7 +109,8 @@ export async function synchronizeDocumentFolder(
   folderKey: string,
   actorId: string,
   remoteList: typeof listDocumentsFromNextcloud = listDocumentsFromNextcloud,
-): Promise<{ count: number; synced_at: string; skipped: boolean }> {
+  reconcileRenames = false,
+): Promise<{ count: number; synced_at: string; skipped: boolean; renamed?: number }> {
   checkedFolder(folderKey);
   const started = new Date();
 
@@ -141,6 +143,29 @@ export async function synchronizeDocumentFolder(
         skipped: true,
       };
     }
+    let renamed = 0;
+    if (reconcileRenames) {
+      const records = await tx.document.findMany({
+        where: { folderKey }, take: 1001,
+        select: { id: true, fileName: true, providerFileId: true, providerEtag: true, revision: true,
+          archivedAt: true, archivePendingAt: true, updatedAt: true },
+      });
+      for (const { record, candidate } of planSameFolderRenames(records, files, started)) {
+        const updated = await tx.document.updateMany({
+          where: { id: record.id, folderKey, fileName: record.fileName,
+            providerFileId: record.providerFileId, providerEtag: record.providerEtag,
+            revision: record.revision, archivedAt: null, archivePendingAt: null },
+          data: { fileName: candidate.name, revision: { increment: 1 } },
+        });
+        if (updated.count !== 1) throw new DocumentIndexError("INDEX_FAILED");
+        await tx.auditLog.create({ data: {
+          actorId, action: "document.registry.rename_reconciled", entityType: "document", entityId: record.id,
+          details: { folder_key: folderKey, old_file_name: record.fileName, new_file_name: candidate.name,
+            provider_file_id: record.providerFileId, revision_before: record.revision, revision_after: record.revision + 1 },
+        } });
+        renamed++;
+      }
+    }
     await tx.nextcloudFileIndex.deleteMany({ where: { folderKey } });
     if (files.length) {
       await tx.nextcloudFileIndex.createMany({
@@ -167,7 +192,7 @@ export async function synchronizeDocumentFolder(
         details: { folder_key: folderKey, count: files.length, source: "nextcloud_webdav" },
       },
     });
-    return { count: files.length, synced_at: synced.toISOString(), skipped: false };
+    return { count: files.length, synced_at: synced.toISOString(), skipped: false, ...(reconcileRenames ? { renamed } : {}) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 

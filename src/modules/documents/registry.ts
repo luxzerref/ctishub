@@ -56,7 +56,7 @@ export function providerIdentityChanged(
 export function decorateNextcloudListing(
   files: DocumentFile[],
   registered: RegistryRecord[],
-  options: { complete?: boolean } = {},
+  options: { complete?: boolean; scanStartedAt?: Date } = {},
 ): DocumentManagedFile[] {
   const byName = new Map(registered.map(record => [record.fileName, record]));
   const remoteNames = new Set<string>();
@@ -84,7 +84,7 @@ export function decorateNextcloudListing(
       etag: null,
       fileId: record.providerFileId,
       registry_status: record.archivePendingAt ? "archiving"
-        : options.complete === false ? "unverified" : "missing",
+        : options.complete === false || (options.scanStartedAt && record.updatedAt > options.scanStartedAt) ? "unverified" : "missing",
       registry: summarizeRegistry(record),
     });
   }
@@ -253,6 +253,7 @@ export async function saveDocumentRegistration(
     const existing = await tx.document.findUnique({
       where: { folderKey_fileName: { folderKey: input.folderKey, fileName: input.fileName } },
     });
+    if (input.expectedDocumentId && existing?.id !== input.expectedDocumentId) throw new RegistryError(409, "REVISION_CONFLICT");
     if (file.fileId) {
       const another = await tx.document.findFirst({
         where: {

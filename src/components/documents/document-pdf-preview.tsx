@@ -17,10 +17,11 @@ type PreviewState =
  * Blob URLs are revoked on unmount or retry.
  */
 export function DocumentPdfPreview({
-  folderKey, fileName,
+  folderKey, fileName, documentId,
 }: {
   folderKey: string;
   fileName: string;
+  documentId?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<PreviewState>({ status: "loading", url: null });
@@ -34,7 +35,7 @@ export function DocumentPdfPreview({
 
     async function fetchPreview() {
       try {
-        const response = await fetch(documentFileUrl(folderKey, fileName, "preview"), {
+        const response = await fetch(documentFileUrl(folderKey, fileName, "preview", documentId), {
           cache: "no-store",
           credentials: "same-origin",
           signal: controller.signal,
@@ -64,7 +65,7 @@ export function DocumentPdfPreview({
       controller.abort();
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [folderKey, fileName, attempt]);
+  }, [folderKey, fileName, documentId, attempt]);
 
   return (
     <div className="document-pdf-preview" aria-label="Pratinjau PDF">

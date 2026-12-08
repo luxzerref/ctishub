@@ -14,9 +14,13 @@ describe("Documents show a single list action with a full profile", () => {
     expect(href).not.toContain("drive.bssn.go.id");
     expect(href).not.toContain("password");
   });
+  it("uses a stable internal document URL when a registered identity is available", () => {
+    expect(documentDetailHref("nda-pks", "old.pdf", "doc-123")).toBe("/documents/detail?document=doc-123");
+    expect(documentDetailHref("sop", "renamed.pdf", "doc-123")).toBe("/documents/detail?document=doc-123");
+  });
   it("shows Lihat only in file list and locates metadata/download/archive in profile", () => {
     expect(manager).toContain('documents-view-button');
-    expect(manager).toContain('documentDetailHref(selected, file.name)');
+    expect(manager).toContain('documentDetailHref(selected, file.name, file.registry?.id)');
     expect(manager).not.toContain("<DocumentFileActions");
     expect(manager).not.toContain("<DocumentRegistryEditor");
     expect(manager).not.toContain("documents-register-button");

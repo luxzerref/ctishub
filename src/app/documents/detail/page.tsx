@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 
 import { PermissionPage } from "@/components/auth/permission-page";
 import { SectionHero } from "@/components/layout/section-hero";
@@ -16,9 +17,23 @@ export const dynamic = "force-dynamic";
 export default async function DocumentDetailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ folder?: string; file?: string }>;
+  searchParams: Promise<{ folder?: string; file?: string; document?: string }>;
 }) {
-  const { folder, file } = await searchParams;
+  const params = await searchParams;
+  let { folder, file } = params;
+  const documentRead = await requireServerPermission("documents:read");
+  const documentId = params.document;
+  if (documentId !== undefined) {
+    if (typeof documentId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(documentId) ||
+        !documentRead.ok || process.env.CTIS_DOCUMENT_REGISTRY_ENABLED !== "true") notFound();
+    const permissions = documentRead.actor.permissions;
+    if (!["administration:manage-master-data", "stakeholders:read", "activities:read"].every(permission => permissions.has(permission))) notFound();
+    const record = await prisma.document.findUnique({ where: { id: documentId },
+      select: { folderKey: true, fileName: true, archivedAt: true } });
+    if (!record || record.archivedAt) notFound();
+    folder = record.folderKey;
+    file = record.fileName;
+  }
   if (typeof folder !== "string" || !resolveDocumentFolder(folder) ||
       typeof file !== "string" || file.length > 240 ||
       !file || file.includes("/") || file.includes("\\") ||
@@ -28,7 +43,6 @@ export default async function DocumentDetailPage({
 
   // One live permission lookup carries the actor's complete current role
   // grants. Avoid eight redundant session and database lookups on every view.
-  const documentRead = await requireServerPermission("documents:read");
   const can = (permission: string): boolean =>
     documentRead.ok && documentRead.actor.permissions.has(permission);
   const manager = can("administration:manage-master-data");
@@ -72,6 +86,7 @@ export default async function DocumentDetailPage({
       initialFile = await getDocumentDetailFromDatabase(folder, file, {
         includeMetadata: metadataEnabled,
         useIndex: process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true",
+        ...(documentId ? { expectedDocumentId: documentId } : {}),
       });
       if (!initialFile) {
         initialError = "Dokumen ini belum tercatat pada indeks atau registrasi PostgreSQL. " +
@@ -90,7 +105,7 @@ export default async function DocumentDetailPage({
       <SectionHero eyebrow="JUSTCTIS HUB / DOKUMEN" title="Detail Dokumen"
         description="Pratinjau, metadata, hubungan stakeholder, dan pengelolaan arsip dokumen." />
       {categoryAllowed ? (
-        <DocumentDetail key={folder + ":" + file} folderKey={folder} fileName={file}
+        <DocumentDetail key={(documentId ?? "") + ":" + folder + ":" + file} folderKey={folder} fileName={file}
           initialFile={initialFile} initialError={initialError}
           initialMetadataEnabled={metadataEnabled}
           registryScopes={registryScopes} uploadScopes={uploadScopes}
