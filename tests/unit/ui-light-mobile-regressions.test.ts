@@ -102,7 +102,8 @@ describe("JUSTCTIS Light Mode and mobile regressions (QA screenshots)", () => {
     expect(manager).toContain("setSelected(event.target.value)");
     expect(manager).toContain('<CtisButton intent="view"');
     expect(manager).toContain('<CtisButton intent="import"');
-    expect(manager).toContain("ctis-action--view documents-view-button");
+    expect(manager).toContain('<CtisNavLink intent="view" icon="eye" className="documents-view-button"');
+    expect(read("src/components/ui/ctis-actions.tsx")).toContain('`ctis-action--${intent}`');
     expect(css).toContain(".documents-mobile-folder-select{display:none;");
     expect(css).toContain(".documents-tree{display:none;");
   });
