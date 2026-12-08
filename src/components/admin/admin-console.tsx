@@ -10,7 +10,7 @@ import { SectorManagement, apiRequest } from "@/components/admin/sector-manageme
 import { UserManagement } from "@/components/admin/user-management";
 import { SpreadsheetMigrationCenter } from "@/components/admin/spreadsheet-migration-center";
 import { SectionHero } from "@/components/layout/section-hero";
-import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNavLink, CtisButton } from "@/components/ui/ctis-actions";
 import { CtisNotice } from "@/components/ui/ctis-notice";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { referenceCategories, type ReferenceCategory } from "@/modules/reference/catalog";
@@ -216,9 +216,9 @@ export function AdminConsole({
               <h2>Integrasi Hermes</h2>
               <p>Pengelolaan tautan identitas Telegram dan integrasi CTIS.</p>
             </div>
-            <CtisActionLink intent="view" icon="eye" href="/admin/integrations/hermes">
+            <CtisNavLink intent="view" icon="eye" href="/admin/integrations/hermes">
               Buka Hermes Telegram
-            </CtisActionLink>
+            </CtisNavLink>
           </div>
         </section>
       ) : null}
