@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import { CtisActionLink, CtisButton } from "@/components/ui/ctis-actions";
+import { CtisNavLink, CtisButton } from "@/components/ui/ctis-actions";
 import { CtisNotice } from "@/components/ui/ctis-notice";
 import { DocumentUploader, type DocumentUploadScopes } from "@/components/documents/document-uploader";
 import { documentDetailHref } from "@/modules/documents/detail-links";
@@ -271,8 +271,8 @@ export function DocumentFileManager({
                       </span>
                     ) : "—"}</td> : null}
                     <td data-label="Aksi">{file.kind === "file" ? (
-                      <CtisActionLink intent="view" icon="eye" className="documents-view-button"
-                        href={documentDetailHref(selected, file.name)}>Lihat</CtisActionLink>
+                      <CtisNavLink intent="view" icon="eye" className="documents-view-button"
+                        href={documentDetailHref(selected, file.name)}>Lihat</CtisNavLink>
                     ) : "—"}</td>
                   </tr>
                 ))}
