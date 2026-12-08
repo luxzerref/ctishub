@@ -20,7 +20,7 @@ describe("V3 shared operational components", () => {
       label: "Aksi demo" } as Parameters<typeof CtisRowActions>[0], createElement(CtisIconButton, {
         label: "Arsipkan demo", tooltip: "Bukan hapus permanen", intent: "archive", icon: "archive", disabled: true,
       }),
-    }));
+    ));
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Aksi demo"');
     expect(html).toContain('title="Bukan hapus permanen"');
