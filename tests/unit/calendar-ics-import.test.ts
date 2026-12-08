@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCalendarIcs, maxIcsBytes } from "@/modules/activities/ics-import";
+import { parseCalendarIcs, maxIcsBytes, maxIcsEvents } from "@/modules/activities/ics-import";
 import { activityCoversJakartaDate } from "@/modules/activities/time";
 
 function calendar(...events: string[]) {
@@ -54,9 +54,14 @@ describe("Calendar ICS import", () => {
     expect(second.status).toBe("duplicate");
     expect(parseCalendarIcs(calendar(row))[0].code).toBe(first.code);
   });
+  it("accepts a 174-event historical file without inventing hours", () => {
+    const rows = parseCalendarIcs(calendar(...Array.from({ length: 174 }, (_, i) => event("history-" + i, "SUMMARY:Kegiatan " + i, "DTSTART;VALUE=DATE:20240212", "DTEND;VALUE=DATE:20240213"))));
+    expect(rows).toHaveLength(174);
+    expect(rows.every(row => row.status === "ready" && row.all_day)).toBe(true);
+  });
   it("rejects incomplete files and bounds file/event sizes", () => {
     expect(() => parseCalendarIcs(new TextEncoder().encode("not calendar"))).toThrow();
     expect(() => parseCalendarIcs(new Uint8Array(maxIcsBytes + 1))).toThrow();
-    expect(() => parseCalendarIcs(calendar(...Array.from({ length: 101 }, (_, i) => event(String(i), "SUMMARY:Event", "DTSTART:20261209T020000Z"))))).toThrow();
+    expect(() => parseCalendarIcs(calendar(...Array.from({ length: maxIcsEvents + 1 }, (_, i) => event(String(i), "SUMMARY:Event", "DTSTART:20261209T020000Z"))))).toThrow();
   });
 });

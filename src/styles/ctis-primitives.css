@@ -91,7 +91,8 @@
 .calendar-ics-fields :is(input,select) { width:100%; min-width:0; color:var(--ink); background:var(--panel); border:1px solid var(--edge); border-radius:var(--ctis-ui-radius-control); padding:8px; font:inherit; }
 .calendar-ics-fields :is(input,select):focus-visible { outline:2px solid var(--menu-accent); outline-offset:2px; }
 .calendar-ics-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ctis-ui-space-3); }
-.calendar-ics-table { min-width:680px; }
+.calendar-ics-table { min-width:1050px; }
+.calendar-ics-table select { min-width:150px; max-width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--edge); border-radius:var(--ctis-ui-radius-control); padding:8px; font:inherit; }
 .calendar-ics-table td { vertical-align:top; white-space:normal; overflow-wrap:anywhere; }
 .calendar-ics-table td small { display:block; color:var(--secondary); white-space:pre-wrap; margin-top:4px; }
 .calendar-ics-table td:first-child { width:44px; }

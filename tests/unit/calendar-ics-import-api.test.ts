@@ -31,11 +31,12 @@ const file = [
   "BEGIN:VEVENT", "UID:agenda-b", "SUMMARY:Asistensi", "DTSTART:20261210T030000Z", "END:VEVENT",
   "END:VCALENDAR",
 ].join("\r\n");
-function request(mode = "preview", token?: string, selected = "1", text = file, type = "BIMTEK") {
-  const headers: Record<string, string> = { "Content-Type": "text/calendar" };
-  if (token) headers["x-ctis-preview-token"] = token;
-  return new Request("http://localhost/api/v1/activities/calendar/import?" +
-    new URLSearchParams({ mode, selected, activity_type: type }), { method: "POST", body: text, headers });
+function request(mode = "preview", token?: string, selected = "1", text = file, type = "BIMTEK", status = "SCHEDULED") {
+  const form = new FormData();
+  form.set("file", new Blob([text], { type: "text/calendar" }), "calendar.ics");
+  if (token) form.set("preview_token", token);
+  form.set("selected", JSON.stringify(selected.split(",").map(row => ({ row: Number(row), activity_type: type, status }))));
+  return new Request("http://localhost/api/v1/activities/calendar/import?mode=" + mode, { method: "POST", body: form });
 }
 async function previewToken() {
   const response = await POST(request());
@@ -76,11 +77,10 @@ describe("Calendar ICS import API", () => {
     expect(parseActivityMutation).toHaveBeenCalledWith(expect.objectContaining({ title: "Asistensi", activity_type: "BIMTEK", status: "SCHEDULED", stakeholder_ids: [] }));
     expect(db.auditLog.create).toHaveBeenCalledTimes(1);
   });
-  it("rejects a missing preview or changed file/type", async () => {
+  it("rejects a missing preview or changed file", async () => {
     expect((await POST(request("commit"))).status).toBe(409);
     const token = await previewToken();
     expect((await POST(request("commit", token, "1", file.replace("Koordinasi", "Changed")))).status).toBe(409);
-    expect((await POST(request("commit", token, "1", file, "ASISTENSI"))).status).toBe(409);
     expect(createActivity).not.toHaveBeenCalled();
   });
   it("marks existing agendas as duplicate, including archived matches", async () => {
@@ -98,6 +98,18 @@ describe("Calendar ICS import API", () => {
     expect((await POST(request("commit", token, "1"))).status).toBe(409);
     expect(createActivity).not.toHaveBeenCalled();
   });
+  it("accepts a user-selected historical status and type without treating past dates as completed", async () => {
+    const token = await previewToken();
+    expect((await POST(request("commit", token, "1", file, "ASISTENSI", "COMPLETED"))).status).toBe(200);
+    expect(parseActivityMutation).toHaveBeenCalledWith(expect.objectContaining({ activity_type: "ASISTENSI", status: "COMPLETED" }));
+  });
+  it("detects a possible same-day duplicate against a timed existing activity", async () => {
+    const allDay = file.replace("SUMMARY:Koordinasi", "SUMMARY:Bimtek CTIS PT Contoh (Daring)").replace("DTSTART:20261209T020000Z", "DTSTART;VALUE=DATE:20261209");
+    db.ctisActivity.findMany.mockResolvedValue([{ importCode: null, title: "Bimbingan Teknis pada PT. Contoh", startsAt: new Date("2026-12-09T02:00:00Z") }]);
+    const response = await POST(request("preview", undefined, "1", allDay));
+    expect((await response.json()).data.rows[0].status).toBe("duplicate");
+    expect(createActivity).not.toHaveBeenCalled();
+  });
   it("honors disabled import writes even with a valid preview", async () => {
     const token = await previewToken();
     vi.stubEnv("CTIS_IMPORT_WRITES_ENABLED", "false");
@@ -105,8 +117,9 @@ describe("Calendar ICS import API", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
   it("rejects inactive activity types", async () => {
+    const token = await previewToken();
     vi.mocked(referenceCodeIsSelectable).mockResolvedValue(false);
-    expect((await POST(request())).status).toBe(400);
+    expect((await POST(request("commit", token))).status).toBe(400);
     expect(createActivity).not.toHaveBeenCalled();
   });
 });

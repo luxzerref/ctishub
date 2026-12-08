@@ -3,6 +3,7 @@ import { Prisma, type CtisActivity } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { activityStatuses } from "@/modules/activities/contract";
 import { jakartaDateToUtc } from "@/modules/activities/time";
+import { isImportedAllDay } from "@/modules/activities/ics-import-shared";
 
 export const activitySortFields = ["title", "activity_type", "starts_at", "status", "pic_name"] as const;
 export type ActivitySortField = (typeof activitySortFields)[number];
@@ -36,6 +37,7 @@ export type ActivityDto = {
   description: string | null;
   starts_at: string;
   ends_at: string | null;
+  all_day?: true;
   pic_name: string | null;
   method: string | null;
   location: string | null;
@@ -280,6 +282,7 @@ export function toActivityDto(
     description: record.description,
     starts_at: record.startsAt.toISOString(),
     ends_at: record.endsAt?.toISOString() ?? null,
+    ...(isImportedAllDay(record.importCode, record.startsAt, record.endsAt) ? { all_day: true as const } : {}),
     pic_name: record.picName,
     method: record.method,
     location: record.location,

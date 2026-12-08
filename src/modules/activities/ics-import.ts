@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-export const maxIcsBytes = 1024 * 1024;
-export const maxIcsEvents = 100;
+import { maxIcsBytes, maxIcsEvents } from "@/modules/activities/ics-import-shared";
+export { maxIcsBytes, maxIcsEvents } from "@/modules/activities/ics-import-shared";
 export type IcsStatus = "ready" | "duplicate" | "invalid";
 export type IcsPreviewRow = {
   row: number;
@@ -154,7 +154,7 @@ export function parseCalendarIcs(bytes: Uint8Array): IcsCandidate[] {
       if (value === "VEVENT") {
         if (stack.length !== 1 || stack[0] !== "VCALENDAR") return badCalendar();
         if (events.length >= maxIcsEvents) {
-          throw new IcsImportError(422, "TOO_MANY_EVENTS", "Maksimal 100 agenda per file. Pisahkan file yang lebih besar.");
+          throw new IcsImportError(422, "TOO_MANY_EVENTS", "Maksimal 500 agenda per file. Pisahkan file yang lebih besar.");
         }
         current = new Map();
       }

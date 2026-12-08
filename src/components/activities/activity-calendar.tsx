@@ -221,7 +221,7 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
                           key={activity.id}
                           title={`${activity.title} — ${activityStatusLabels[activity.status as ActivityStatus] ?? activity.status}`}
                         >
-                          <time dateTime={activity.starts_at}>{startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) + " WIB" : "Berlanjut"}</time>
+                          <time dateTime={activity.starts_at}>{activity.all_day ? "Seharian" : startsOnDate ? formatJakartaDateTime(activity.starts_at, { hour: "2-digit", minute: "2-digit" }) + " WIB" : "Berlanjut"}</time>
                           <span>{activity.title}</span>
                         </Link>
                       );

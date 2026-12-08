@@ -19,6 +19,7 @@ import {
 } from "@/modules/activities/contract";
 import type { ActivityDto } from "@/modules/activities/read";
 import { formatJakartaDateTime } from "@/modules/activities/time";
+import { formatIcsDay } from "@/modules/activities/ics-import-shared";
 
 export function ActivityDetail({
   id,
@@ -176,8 +177,8 @@ export function ActivityDetail({
               </div>
             </div>
             <dl className="stakeholder-detail-grid activity-detail-grid">
-              <div><dt>Mulai</dt><dd><time dateTime={activity.starts_at}>{formatJakartaDateTime(activity.starts_at)}</time></dd></div>
-              <div><dt>Selesai</dt><dd>{activity.ends_at ? <time dateTime={activity.ends_at}>{formatJakartaDateTime(activity.ends_at)}</time> : "Belum ditentukan"}</dd></div>
+              <div><dt>Mulai</dt><dd><time dateTime={activity.starts_at}>{activity.all_day ? formatIcsDay(activity.starts_at) + " · Seharian" : formatJakartaDateTime(activity.starts_at)}</time></dd></div>
+              <div><dt>Selesai</dt><dd>{activity.ends_at ? <time dateTime={activity.ends_at}>{activity.all_day ? formatIcsDay(activity.ends_at, true) : formatJakartaDateTime(activity.ends_at)}</time> : "Belum ditentukan"}</dd></div>
               <div><dt>PIC</dt><dd>{activity.pic_name ?? "Belum ditentukan"}</dd></div>
               <div><dt>Metode</dt><dd>{activity.method ? (activityMethodLabels[activity.method as keyof typeof activityMethodLabels] ?? activity.method) : "Belum ditentukan"}</dd></div>
               <div><dt>Lokasi</dt><dd>{activity.location ?? "—"}</dd></div>
