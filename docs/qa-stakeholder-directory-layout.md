@@ -1,0 +1,9 @@
+# QA — Compact headers and stakeholder directory
+
+Top-level breadcrumbs are omitted only when there is no parent link. Nested breadcrumbs retain navigation; shared SectionHero no longer renders a slogan and uses a shorter responsive layout. Existing theme, typography, navigation permissions, and titles are retained.
+
+The directory shows a full five-status breakdown, with active proportion calculated from the existing status summary (all current filters except the implementation-status filter). The filtered row count and sector distribution reflect every selected filter. No invented target or changed status calculation. Status cards toggle the existing filter. Search and order use a labeled panel with the existing organization, ownership, sector/subsector, status, NDA and archive filters. Column controls and permission behavior remain.
+
+UI default and Reset use implemented_at descending; the API's default name ascending remains for legacy clients. Both directions use PostgreSQL nulls last, followed by name and ID for equal dates. Stored exact dates sort chronologically within a year; no year/date precision or record is changed. Server ordering precedes pagination. Header and card sorting also use this key.
+
+QA: open each root menu and a nested detail page; verify no slogan and no redundant breadcrumb. Check desktop, tablet, mobile, light and dark. Compare totals and sector names with the pre-change data; verify all five status cards, active ratio, zero results, every filter and reset. Check active-status filter does not change the denominator of the status summary. Verify 2026/2025/2024/null ordering across pages, reverse sort and name sort. The database integration case uses only the existing dedicated test database, never operational QA. NDA reminders, archive permissions and all edit forms are unchanged. No migration or dependency change.

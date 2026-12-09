@@ -22,12 +22,12 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Tampilkan semua");
   });
 
-  it("uses a compact default and sorts by stakeholder name without exposing codes", () => {
+  it("uses a compact default and sorts by implementation date without exposing codes", () => {
     expect(source).toContain('"sector", "organization", "implemented", "status"');
-    expect(source).toContain('useState<StakeholderSortField>("name")');
-    expect(source).toContain('setSort("name")');
+    expect(source).toContain('useState<StakeholderSortField>("implemented_at")');
+    expect(source).toContain('setSort("implemented_at")');
     expect(source).not.toContain('setSort("code")');
-    expect(source).toContain('setOrder("asc")');
+    expect(source).toContain('setOrder("desc")');
     expect(source).toContain("new Set(defaultVisibleColumns)");
     expect(source).toContain("new Set(selectableColumns.map(({ id }) => id))");
     expect(source).toContain("query.set(\"stakeholder_status\", status)");
@@ -48,7 +48,18 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Math.ceil(result.meta.total / pageSize)");
     expect(source).toContain("{(page - 1) * pageSize + index + 1}");
     expect(source).toContain("Math.min(page * pageSize, result.meta.total)");
-    expect(source).toContain('useState<StakeholderSortField>("name")');
+    expect(source).toContain('useState<StakeholderSortField>("implemented_at")');
+  });
+
+  it("keeps the implementation sort available in the table, card view and filter panel", () => {
+    expect(source).toContain('useState<"asc" | "desc">("desc")');
+    expect(source).toContain('setSortField("implemented_at")');
+    expect(source).toContain('aria-sort={sort === "implemented_at"');
+    expect(source).toContain("Tahun implementasi · terbaru");
+    expect(source).toContain("stakeholder-filter-grid");
+    expect(source).toContain('["active", "in_progress", "queued", "interested", "expired"]');
+    expect(source).toContain("count(\"active\") / statusTotal");
+    expect(source).toContain("stakeholderStatuses.reduce");
   });
 
   it("does not use hidden columns for authorization or change the server query", () => {

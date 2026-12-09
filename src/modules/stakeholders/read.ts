@@ -8,7 +8,7 @@ import type { StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
 import { primaryNdaValidityCounts, normalizeNdaStage, normalizeNdaSelection, type NdaAgreementStage, type NdaSelectionStatus } from "@/modules/stakeholders/nda-selection";
 
-export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
+export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at", "implemented_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
 
 export const ndaStatusFilters = ["active", "expired", "missing", "pending"] as const;
@@ -398,7 +398,10 @@ function buildWhere(
   return where;
 }
 
-function buildOrderBy(query: StakeholderListQuery): Prisma.StakeholderOrderByWithRelationInput[] {
+export function buildOrderBy(query: Pick<StakeholderListQuery, "sort" | "order">): Prisma.StakeholderOrderByWithRelationInput[] {
+  if (query.sort === "implemented_at") {
+    return [{ implementedAt: { sort: query.order, nulls: "last" } }, { name: "asc" }, { id: "asc" }];
+  }
   const prismaField = query.sort === "created_at" ? "createdAt" : query.sort === "updated_at" ? "updatedAt" : query.sort;
   return query.sort === "status"
     ? [{ status: query.order }, { name: "asc" }, { id: "asc" }]

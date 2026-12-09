@@ -2,6 +2,7 @@ type SectionHeroProps = {
   eyebrow: string;
   title: string;
   description: string;
+  /** @deprecated Slogans are no longer displayed in the workspace header. */
   tagline?: readonly [string, string];
   className?: string;
   titleId?: string;
@@ -12,7 +13,6 @@ export function SectionHero({
   eyebrow,
   title,
   description,
-  tagline = ["DATA FIRST.", "SCOPE RESPECTED."],
   className = "",
   titleId,
 }: SectionHeroProps) {
@@ -22,9 +22,6 @@ export function SectionHero({
         <div className="eyebrow"><span aria-hidden="true">{"//"}</span> {eyebrow}</div>
         <h1 id={titleId}>{title}</h1>
         <p>{description}</p>
-      </div>
-      <div aria-hidden="true" className="hero-slogan">
-        {tagline[0]}<br />{tagline[1]}
       </div>
     </section>
   );

@@ -75,7 +75,13 @@ Akses baca Pusat Dokumen saja tidak memberi hak unduh semua file. Akses metadata
 5. Simpan. Gunakan **Lihat Profil** pada pesan sukses.
 6. Periksa identitas dan klasifikasi pada Overview. Lengkapi dokumen, progres dan aset dari tab masing-masing.
 
-### 3.2 Tab profil
+### 3.2 Ringkasan, filter dan urutan direktori
+
+Panel Pencapaian Implementasi menampilkan semua status (Aktif, Proses, Antrian, Minat, Kadaluwarsa). Proporsi aktif dihitung dari jumlah seluruh status dalam cakupan filter selain status implementasi, bukan terhadap target tahunan. Klik kartu status untuk memasang atau melepas filter tersebut. Distribusi sektor dan jumlah data daftar mengikuti seluruh filter. Sub-sektor dapat dipilih setelah sektor dipilih. Filter mempunyai label, pencarian, urutan, pilihan arsip sesuai izin, dan pemilih kolom; Reset filter mengembalikan urutan default.
+
+Urutan awal daftar adalah Tahun implementasi · terbaru, menggunakan tanggal mulai implementasi yang sudah tercatat sebelum pagination di server. Tanggal kosong selalu di bagian akhir, termasuk saat urutan dibalik. Tanggal yang sama diurutkan menurut nama dan ID. Tahun saja tetap ditampilkan sebagai tahun; tidak ada perubahan tanggal existing. Gunakan pilihan urutan atau klik header Tahun mulai implementasi untuk mengubah arah. Halaman utama menu tidak lagi menampilkan breadcrumb tunggal; breadcrumb detail tetap tersedia.
+
+### 3.3 Tab profil
 
 | Tab | Fungsi |
 | --- | --- |

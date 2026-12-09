@@ -48,6 +48,7 @@ describe("Stakeholder read queries", () => {
           name: `${namespace} ${suffix}`,
           sectorId,
           status: ["active", "expired", "in_progress"][index]!,
+          implementedAt: suffix === "zulu" ? new Date("2026-01-01T00:00:00Z") : suffix === "alpha" ? new Date("2024-12-30T00:00:00Z") : null,
           ...(suffix === "zulu" ? { picName: `${namespace} Synthetic PIC` } : {}),
         },
         select: { id: true },
@@ -120,6 +121,18 @@ describe("Stakeholder read queries", () => {
     );
     expect(nextPage.meta.total).toBe(3);
     expect(nextPage.data.map(({ name }) => name)).toEqual([`${namespace} zulu`]);
+  });
+
+  it("sorts implementation dates globally before pagination and leaves missing dates last in both directions", async () => {
+    for (const order of ["asc", "desc"]) {
+      const query = `search=${namespace}&sort=implemented_at&order=${order}&page_size=2`;
+      const first = await listStakeholders(parseStakeholderListQuery(new URLSearchParams(query)), { nda: false, ip: false });
+      const second = await listStakeholders(parseStakeholderListQuery(new URLSearchParams(query + "&page=2")), { nda: false, ip: false });
+      expect(first.data.map(item => item.id)).toEqual(order === "desc" ? [stakeholderIds[0], stakeholderIds[1]] : [stakeholderIds[1], stakeholderIds[0]]);
+      expect(second.data.map(item => item.id)).toEqual([stakeholderIds[2], stakeholderIds[3]]);
+      expect(second.data.every(item => item.implemented_at === null)).toBe(true);
+      expect(first.meta.total).toBe(4);
+    }
   });
 
   it("returns opaque CUIDs and allows stakeholders without a sector", async () => {
