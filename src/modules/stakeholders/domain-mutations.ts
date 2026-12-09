@@ -295,14 +295,14 @@ function ndaWriteError(error: unknown): never {
   throw error;
 }
 
-export async function createStakeholderNda(stakeholderId: string, input: NdaInput, actorId: string): Promise<string> {
+export async function createStakeholderNda(stakeholderId: string, input: NdaInput, actorId: string, transaction?: Prisma.TransactionClient): Promise<string> {
   const ndaNumber = input.ndaNumber ?? input.bssnNumber ?? input.stakeholderNumber;
   if (!ndaNumber) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
   const validityType = input.validityType ?? normalizeNdaValidityType(undefined, input.expiresAt);
   validateNdaValidity(validityType, input.expiresAt ?? null);
   if (input.agreementStage && !input.documentId) throw new StakeholderDomainMutationError(400, "NDA_DOCUMENT_NOT_LINKED");
   try {
-    return await prisma.$transaction(async tx => {
+    const operation = async (tx: Prisma.TransactionClient) => {
       await assertStakeholderExists(tx, stakeholderId);
       if (input.documentId) {
         await assertUserPermission(tx, actorId, "stakeholder-nda:create");
@@ -326,13 +326,14 @@ export async function createStakeholderNda(stakeholderId: string, input: NdaInpu
       } });
       await tx.stakeholderActivity.create({ data: { stakeholderId, category: "nda", description: "Metadata NDA ditambahkan." } });
       return nda.id;
-    }, { isolationLevel: "Serializable" });
+    };
+    return await (transaction ? operation(transaction) : prisma.$transaction(operation, { isolationLevel: "Serializable" }));
   } catch (error) { return ndaWriteError(error); }
 }
 
-export async function updateStakeholderNda(stakeholderId: string, ndaId: string, input: NdaInput, actorId: string): Promise<boolean> {
+export async function updateStakeholderNda(stakeholderId: string, ndaId: string, input: NdaInput, actorId: string, transaction?: Prisma.TransactionClient): Promise<boolean> {
   try {
-    return await prisma.$transaction(async tx => {
+    const operation = async (tx: Prisma.TransactionClient) => {
       const existing = await tx.stakeholderNda.findFirst({
         where: { id: ndaId, stakeholderId, stakeholder: { archivedAt: null } },
         select: { id: true, ndaNumber: true, bssnNumber: true, stakeholderNumber: true,
@@ -390,7 +391,8 @@ export async function updateStakeholderNda(stakeholderId: string, ndaId: string,
       } });
       await tx.stakeholderActivity.create({ data: { stakeholderId, category: "nda", description: "Metadata NDA diperbarui." } });
       return true;
-    }, { isolationLevel: "Serializable" });
+    };
+    return await (transaction ? operation(transaction) : prisma.$transaction(operation, { isolationLevel: "Serializable" }));
   } catch (error) { return ndaWriteError(error); }
 }
 

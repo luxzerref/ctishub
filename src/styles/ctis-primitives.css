@@ -118,3 +118,11 @@
 :root[data-theme] .app-shell .nda-document-editor-body { display:grid; gap:12px; padding:16px; }
 :root[data-theme] .app-shell .nda-primary-choice { display:grid; gap:10px; padding:12px; border:1px solid var(--edge); border-radius:8px; }
 :root[data-theme] .app-shell .nda-validity-not_selected { background:#e8ebf0; color:#566276; border-color:#c9d0da; }
+
+/* Unified NDA editor: a single form, separate logical sections. */
+:root[data-theme] .app-shell .nda-unified-fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; gap:14px; }
+:root[data-theme] .app-shell .nda-unified-section { display:grid; gap:12px; min-width:0; padding-top:8px; }
+:root[data-theme] .app-shell .nda-unified-fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); align-items:start; }
+:root[data-theme] .app-shell .nda-legacy-fields { border:1px solid var(--edge); border-radius:8px; padding:12px; min-width:0; }
+:root[data-theme] .app-shell .nda-legacy-fields summary { cursor:pointer; font-weight:600; }
+:root[data-theme] .app-shell .nda-legacy-fields > :not(summary) { margin-top:10px; }

@@ -230,26 +230,19 @@ export function StakeholderCsirtForm({
   );
 }
 
-export function DocumentNdaForm({
-  stakeholderId, nda, onSaved, documentId, initiallyOpen,
-}: {
-  stakeholderId: string;
+/** Fields only: the parent document editor owns the single form and submit. */
+export function DocumentNdaFields({ nda, archiveReference, archiveClassification, archiveNotes }: {
   nda?: StakeholderNdaDto;
-  onSaved: () => void;
-  documentId: string;
-  initiallyOpen?: boolean;
+  archiveReference: string | null;
+  archiveClassification: string | null;
+  archiveNotes: string | null;
 }) {
-  const endpoint = nda
-    ? "/api/v1/stakeholders/" + encodeURIComponent(stakeholderId) + "/ndas/" + encodeURIComponent(nda.id)
-    : "/api/v1/stakeholders/" + encodeURIComponent(stakeholderId) + "/ndas";
   const [validityType, setValidityType] = useState<NdaValidityType>(nda?.validity_type ?? (nda?.expires_at ? "fixed" : "unknown"));
   const [expiry, setExpiry] = useState(shortDate(nda?.expires_at));
   const legacyNumber = nda && nda.nda_number !== nda.bssn_number && nda.nda_number !== nda.stakeholder_number;
   const validityLabels: Record<NdaValidityType, string> = { fixed: "Memiliki tanggal berakhir", indefinite: "Tanpa batas waktu (sesuai perjanjian)", unknown: "Belum diketahui / belum dikonfirmasi" };
   return (
-    <MutationForm endpoint={endpoint} method={nda ? "PATCH" : "POST"} onSaved={onSaved}
-      title={nda ? "Edit metadata NDA" : "Tambah metadata NDA"} initiallyOpen={initiallyOpen ?? false}>
-      <input type="hidden" name="document_id" value={documentId} />
+    <div className="documents-registry-fields nda-unified-fields">
       <label className="field">Status dokumen NDA<select name="agreement_stage" defaultValue={nda?.agreement_stage ?? "unknown"}>{ndaAgreementStages.map(value => <option key={value} value={value}>{ndaStageLabels[value]}</option>)}</select><small>Final berarti isi perjanjian telah diperiksa; bukan persetujuan atau pemilihan NDA utama otomatis.</small></label>
       <div className="nda-form-group-title">Nomor perjanjian · isi minimal satu nomor yang diketahui</div>
       <label className="field">Nomor NDA BSSN<input defaultValue={nda?.bssn_number ?? ""} maxLength={120} name="bssn_number" /></label>
@@ -269,13 +262,20 @@ export function DocumentNdaForm({
       <label className="field">Berlaku hingga<input name="expires_at" type="date" value={validityType === "fixed" ? expiry : ""}
         onChange={event => setExpiry(event.target.value)} required={validityType === "fixed"} disabled={validityType !== "fixed"} /></label>
       {validityType !== "fixed" ? <input type="hidden" name="expires_at" value="" /> : null}
-      <div className="nda-form-group-title">Dokumen dan informasi pendukung</div>
-      <p className="nda-form-group-title">Referensi file dikunci ke dokumen yang sedang dibuka; tidak membuat salinan.</p>
+      <div className="nda-form-group-title">Informasi khusus perjanjian</div>
       <label className="field">Pemilik metadata<input defaultValue={nda?.owner_name ?? ""} maxLength={160} name="owner_name" /></label>
-      <label className="field">Referensi tambahan / lama<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>
-      <label className="field">Klasifikasi<input defaultValue={nda?.classification ?? ""} maxLength={80} name="classification" /></label>
-      <label className="field">Catatan<textarea defaultValue={nda?.notes ?? ""} maxLength={2000} name="notes" /></label>
-    </MutationForm>
+      {nda?.document_reference && nda.document_reference === archiveReference
+        ? <input type="hidden" name="nda_shared_reference" value="true" />
+        : <label className="field">Referensi tambahan perjanjian (opsional)<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>}
+      {nda?.classification && nda.classification === archiveClassification ? <input type="hidden" name="nda_shared_classification" value="true" /> : null}
+      {nda?.notes && nda.notes === archiveNotes ? <input type="hidden" name="nda_shared_notes" value="true" /> : null}
+      {(nda?.classification && nda.classification !== archiveClassification) || (nda?.notes && nda.notes !== archiveNotes) ? <details className="documents-registry-wide nda-legacy-fields" open>
+        <summary>Informasi khusus NDA yang berbeda dari arsip</summary>
+        <p>Nilai lama ini berbeda dari metadata umum dokumen. Dipertahankan dan dapat dikoreksi sesuai naskah.</p>
+        {nda?.classification && nda.classification !== archiveClassification ? <label className="field">Klasifikasi khusus perjanjian<input defaultValue={nda.classification} name="classification" maxLength={80} /></label> : null}
+        {nda?.notes && nda.notes !== archiveNotes ? <label className="field">Catatan khusus perjanjian<textarea defaultValue={nda.notes} name="notes" maxLength={2000} rows={3} /></label> : null}
+      </details> : null}
+    </div>
   );
 }
 

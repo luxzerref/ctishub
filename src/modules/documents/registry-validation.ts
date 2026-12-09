@@ -85,8 +85,7 @@ export function parseRegistryInput(value: unknown): DocumentRegistryInput {
 }
 
 /** A strict 16 KiB cap on registry metadata requests. */
-export async function readRegistryJson(request: Request): Promise<unknown> {
-  const maximum = 16_384;
+export async function readRegistryJson(request: Request, maximum = 16_384): Promise<unknown> {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
     const number = Number(contentLength);

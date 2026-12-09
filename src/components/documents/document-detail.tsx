@@ -9,7 +9,6 @@ import {
 } from "@/components/documents/document-file-actions";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
 import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
-import { DocumentNdaEditor } from "@/components/documents/document-nda-editor";
 import { ndaStageLabels, ndaSelectionLabels } from "@/modules/stakeholders/nda-selection";
 import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
 import { DocumentReplacementPanel } from "@/components/documents/document-replacement-panel";
@@ -271,12 +270,10 @@ export function DocumentDetail({
 
           {feedback ? <p className="documents-success" role="status">{feedback}</p> : null}
           {verifyError ? <p className="documents-error" role="alert">{verifyError}</p> : null}
-          {editing && canEditAgreement && registry ? <DocumentNdaEditor key={registry.id}
-            documentId={registry.id} stakeholders={registry.stakeholders} canCreate={uploadScopes.nda} canUpdate={canUpdateNda}
-            onSaved={() => { setFeedback("Metadata perjanjian NDA berhasil disimpan."); refresh(); }} /> : null}
-          {editing && canEdit ? (
+          {editing && (canEdit || canEditAgreement) ? (
             <DocumentRegistryEditor key={file.name + ":" + (registry?.revision ?? 0)}
               folderKey={folderKey} file={file as DocumentManagedFile}
+              canWriteRegistry={!!canEdit} canCreateNda={uploadScopes.nda} canUpdateNda={canUpdateNda}
               onClose={() => setEditing(false)} onSaved={() => {
                 setEditing(false);
                 setFeedback("Metadata dan hubungan stakeholder berhasil disimpan.");
@@ -356,7 +353,8 @@ export function DocumentDetail({
                       <div><dt>Ditandatangani</dt><dd>{displayDate(nda.signed_at)}</dd></div>
                       <div><dt>Berlaku mulai</dt><dd>{displayDate(nda.effective_at)}</dd></div>
                       <div><dt>Berlaku hingga</dt><dd>{nda.validity_type === "indefinite" ? "Tanpa batas waktu" : nda.validity_type === "unknown" ? "Belum diketahui" : displayDate(nda.expires_at)}</dd></div>
-                      <div><dt>Klasifikasi perjanjian</dt><dd>{nda.classification ?? "—"}</dd></div>
+                      {nda.classification && nda.classification !== registry.classification ? <div><dt>Klasifikasi khusus perjanjian</dt><dd>{nda.classification}</dd></div> : null}
+                      {nda.notes && nda.notes !== registry.notes ? <div><dt>Catatan khusus perjanjian</dt><dd>{nda.notes}</dd></div> : null}
                     </dl> : <p>Belum ada metadata perjanjian yang dikaitkan ke file ini.</p>}
                     <Link className="action-button secondary" href={"/stakeholders/" + encodeURIComponent(stakeholder.id) + "?tab=nda&document=" + encodeURIComponent(registry.id)}>Pilih NDA utama di profil stakeholder</Link>
                   </article>;

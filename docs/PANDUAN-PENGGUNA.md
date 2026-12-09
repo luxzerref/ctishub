@@ -1,6 +1,6 @@
 # Panduan Pengguna JUSTCTIS
 
-> Edisi QA — acuan implementasi `ab8f17d`, 9 Desember 2026. Panduan operasional ini menjelaskan fitur yang tersedia pada checkpoint tersebut, bukan pengganti SOP, kebijakan klasifikasi, atau persetujuan instansi. Nama tombol dapat berbeda berdasarkan izin, fitur yang diaktifkan, dan versi aplikasi.
+> Edisi QA — baseline `ab8f17d` dengan pembaruan editor metadata NDA terpadu, 9 Desember 2026. Panduan operasional ini menjelaskan fitur yang tersedia pada checkpoint tersebut, bukan pengganti SOP, kebijakan klasifikasi, atau persetujuan instansi. Nama tombol dapat berbeda berdasarkan izin, fitur yang diaktifkan, dan versi aplikasi.
 
 ## Daftar isi
 
@@ -160,11 +160,11 @@ Simpan perubahan arsip dan relasi dengan **Simpan Metadata**. Form ini tidak men
 
 1. Buka **Pusat Dokumen → Dokumen Stakeholder → NDA - Perjanjian Kerja Sama**.
 2. Cari file yang benar, klik **Lihat**, kemudian **Edit Metadata** (atau registrasikan dahulu).
-3. Pastikan file sudah terhubung ke stakeholder. Bila belum, isi bagian **Hubungkan ke Stakeholder**, simpan metadata arsip, kemudian buka Edit Metadata kembali.
-4. Pada **Metadata Perjanjian NDA/PKS**, pilih stakeholder terkait. Jika metadata telah tercatat, form yang sama akan dimuat.
+3. Pastikan stakeholder terkait sudah benar, atau tambahkan melalui **Hubungkan ke Stakeholder**. Registrasi, relasi dan metadata perjanjian dapat diisi pada form yang sama.
+4. Pada **Metadata Perjanjian NDA/PKS**, stakeholder tunggal dipilih otomatis. Jika ada beberapa, pilih pihak yang akan diisi. Metadata existing dimuat untuk pihak tersebut; pihak lain tidak ditimpa.
 5. Bila belum ada perjanjian terkait, pilih **Gunakan catatan lama: ...** jika NDA sebelumnya sudah dicatat tanpa file, atau **Buat metadata perjanjian baru** bila memang belum pernah dicatat. Jangan membuat catatan baru untuk perjanjian yang sama.
 6. Isi form berikut berdasarkan dokumen asli. Konfirmasi Final hanya untuk naskah final yang benar-benar telah diperiksa.
-7. Klik **Simpan** pada form metadata NDA. Penyimpanan ini terpisah dari tombol Simpan Metadata arsip.
+7. Klik **Simpan Metadata** satu kali. Perubahan arsip, relasi dan metadata NDA yang dipilih disimpan dalam satu transaksi; jika validasi gagal, tidak ada penyimpanan sebagian. Bila hanya ingin melengkapi arsip, gunakan pilihan Simpan arsip saja.
 8. Periksa ringkasan Metadata Perjanjian NDA/PKS pada detail dokumen.
 
 ### 5.2 Kamus field NDA
@@ -188,7 +188,7 @@ Simpan perubahan arsip dan relasi dengan **Simpan Metadata**. Form ini tidak men
 | Klasifikasi | Klasifikasi perjanjian sesuai kebijakan |
 | Catatan | Keterangan relevan yang diperbolehkan |
 
-Untuk satu file yang berkaitan dengan beberapa stakeholder, metadata perjanjian dipelihara per pasangan dokumen dan stakeholder. Jangan menyalin nomor atau penandatangan antar pihak tanpa memeriksa naskah.
+Untuk satu file yang berkaitan dengan beberapa stakeholder, metadata perjanjian dipelihara per pasangan dokumen dan stakeholder. Isi satu stakeholder per penyimpanan. Jangan menyalin nomor atau penandatangan antar pihak tanpa memeriksa naskah. Klasifikasi dan catatan umum diisi sekali; nilai lama identik untuk NDA terpilih mengikuti perubahan field umum, nilai khusus yang berbeda tetap ditampilkan dan dipertahankan. Referensi serta tanggal arsip tetap opsional dan berbeda dari nomor serta tanggal perjanjian.
 
 **Tanggal kosong bukan berarti tanpa batas waktu.** Pilih Tanpa batas waktu hanya jika ketentuan naskah mengonfirmasinya. Jika belum diketahui, pilih Belum diketahui dan jangan mengisi tanggal rekaan.
 

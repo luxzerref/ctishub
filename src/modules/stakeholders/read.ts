@@ -133,6 +133,7 @@ export type StakeholderProgressDto = {
 
 export type StakeholderNdaDto = {
   id: string;
+  updated_at?: string;
   nda_number: string;
   bssn_number: string | null;
   stakeholder_number: string | null;
@@ -730,7 +731,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     where: { stakeholderId: id },
     orderBy: [{ expiresAt: "desc" }, { createdAt: "desc" }],
     select: {
-      id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true,
+      id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true, updatedAt: true,
       bssnNumber: true, stakeholderNumber: true, bssnSignerName: true, bssnSignerTitle: true,
       stakeholderSignerName: true, stakeholderSignerTitle: true, validityType: true, documentId: true, agreementStage: true, selectionStatus: true,
       documentReference: true, classification: true, notes: true, isDemo: true,
@@ -741,7 +742,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
   return ndas.map((nda): StakeholderNdaDto => {
     const validity = resolveNdaValidity(nda, now);
     return {
-    id: nda.id, nda_number: nda.ndaNumber, signed_at: nda.signedAt?.toISOString() ?? null,
+    id: nda.id, ...(nda.updatedAt ? { updated_at: nda.updatedAt.toISOString() } : {}), nda_number: nda.ndaNumber, signed_at: nda.signedAt?.toISOString() ?? null,
     bssn_number: nda.bssnNumber, stakeholder_number: nda.stakeholderNumber,
     bssn_signer_name: nda.bssnSignerName, bssn_signer_title: nda.bssnSignerTitle,
     stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
