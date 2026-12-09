@@ -102,3 +102,15 @@
 .calendar-ics-status--ready { color:var(--ctis-save-fg); }
 .calendar-ics-status--duplicate { color:var(--ctis-archive-fg); }
 .calendar-ics-status--invalid { color:var(--ctis-danger-fg); }
+
+/* NDA agreement metadata and date validity — separate from implementation status. */
+:root[data-theme] .app-shell .nda-form-group-title { grid-column:1/-1; font-weight:650; color:var(--ink); border-bottom:1px solid var(--edge); padding:6px 0; margin:0; }
+:root[data-theme] .app-shell .nda-validity-list { display:flex; flex-wrap:wrap; gap:6px; align-items:center; color:inherit; text-decoration:none; }
+:root[data-theme] .app-shell .nda-validity-badge { display:inline-flex; max-width:100%; align-items:center; border:1px solid transparent; border-radius:5px; padding:4px 8px; font-size:11px; line-height:1.4; font-weight:600; white-space:normal; }
+:root[data-theme] .app-shell .nda-validity-active { background:#e0efe6; color:#306849; border-color:#aed2bb; }
+:root[data-theme] .app-shell .nda-validity-expiring { background:#fff0ce; color:#86591b; border-color:#e6cc8c; }
+:root[data-theme] .app-shell .nda-validity-today { background:#fce4d1; color:#98461f; border-color:#edc29d; }
+:root[data-theme] .app-shell .nda-validity-expired { background:#f7dce3; color:#9b3048; border-color:#e6aab9; }
+:root[data-theme] .app-shell .nda-validity-indefinite { background:#e0ebf8; color:#365e8a; border-color:#b9cfe8; }
+:root[data-theme] .app-shell .nda-validity-pending { background:#eae1f8; color:#6c5099; border-color:#d3c1ea; }
+:root[data-theme] .app-shell :is(.nda-validity-unknown,.nda-validity-missing) { background:#e8ebf0; color:#566276; border-color:#c9d0da; }

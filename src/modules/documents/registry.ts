@@ -329,11 +329,13 @@ export async function saveDocumentRegistration(
       },
     });
     if (result.count !== 1) throw new RegistryError(409, "REVISION_CONFLICT");
-    await tx.documentStakeholder.deleteMany({ where: { documentId: existing.id } });
+    // Retain unchanged join rows: formal NDA metadata can reference them.
+    await tx.documentStakeholder.deleteMany({ where: { documentId: existing.id, stakeholderId: { notIn: input.stakeholderIds } } });
     await tx.documentActivity.deleteMany({ where: { documentId: existing.id } });
     if (input.stakeholderIds.length) {
       await tx.documentStakeholder.createMany({
         data: input.stakeholderIds.map(stakeholderId => ({ documentId: existing.id, stakeholderId })),
+        skipDuplicates: true,
       });
     }
     if (input.activityIds.length) {

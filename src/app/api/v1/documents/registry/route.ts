@@ -68,6 +68,9 @@ export async function POST(request: Request): Promise<Response> {
       };
       return error(caught.status, caught.code, messages[caught.code]);
     }
+    if (caught instanceof Prisma.PrismaClientKnownRequestError && caught.code === "P2003") {
+      return error(409, "NDA_LINK_REQUIRED", "Dokumen masih terhubung ke catatan NDA formal. Ubah referensi dokumen pada form NDA terlebih dahulu.");
+    }
     if (caught instanceof Prisma.PrismaClientKnownRequestError && caught.code === "P2002") {
       return error(409, "REVISION_CONFLICT", "Dokumen berubah selama registrasi. Muat ulang daftar file.");
     }

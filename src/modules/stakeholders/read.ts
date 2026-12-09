@@ -2,7 +2,7 @@ import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
-import { jakartaToday } from "@/modules/stakeholders/nda-reminders";
+import { jakartaToday, ndaValidityFilters, ndaValidityCounts, resolveNdaValidity, type NdaValidityFilter, type NdaValidityStatus, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
 import { resolveWhitelistStatus, type WhitelistStatus } from "@/modules/stakeholders/whitelist-status";
 import type { StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
@@ -26,6 +26,7 @@ export type StakeholderListQuery = {
   stakeholderStatus: StakeholderStatusFilter | null;
   implementationStageId: string | null;
   ndaStatus: NdaStatusFilter | null;
+  ndaValidity?: NdaValidityFilter;
   includeArchived: boolean;
   sort: StakeholderSortField;
   order: SortOrder;
@@ -84,6 +85,7 @@ export type StakeholderListRowDto = StakeholderReadDto & {
   implementation_stage: { id: string; code: string; label: string } | null;
   nda_status: "active" | "expired" | "missing" | "pending" | null;
   nda_access_restricted: boolean;
+  nda_validity_counts?: Partial<Record<NdaValidityFilter, number>> | null;
   whitelist_asset_count: number | null;
   ip_access_restricted: boolean;
 };
@@ -129,6 +131,16 @@ export type StakeholderProgressDto = {
 export type StakeholderNdaDto = {
   id: string;
   nda_number: string;
+  bssn_number: string | null;
+  stakeholder_number: string | null;
+  bssn_signer_name: string | null;
+  bssn_signer_title: string | null;
+  stakeholder_signer_name: string | null;
+  stakeholder_signer_title: string | null;
+  document_id: string | null;
+  validity_type: NdaValidityType;
+  validity_status: NdaValidityStatus;
+  validity_days: number | null;
   signed_at: string | null;
   effective_at: string | null;
   expires_at: string | null;
@@ -232,6 +244,7 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     "stakeholder_status",
     "implementation_stage_id",
     "nda_status",
+    "nda_validity",
     "include_archived",
     "sort",
     "order",
@@ -252,7 +265,9 @@ export function parseStakeholderListQuery(params: URLSearchParams): StakeholderL
     throw new StakeholderQueryError("include_archived");
   }
 
+  const ndaValidity = readEnum(params, "nda_validity", ndaValidityFilters);
   return {
+    ...(ndaValidity ? { ndaValidity } : {}),
     page: readInteger(params, "page", 1, 1_000_000),
     pageSize: readInteger(params, "page_size", 20, 100),
     search,
@@ -302,6 +317,20 @@ function currentNdaWhere(now: Date): Prisma.StakeholderNdaWhereInput {
       { OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] },
     ],
   };
+}
+
+export function ndaValidityWhere(status: Exclude<NdaValidityFilter, "missing">, today: Date): Prisma.StakeholderNdaWhereInput {
+  const effective = { OR: [{ effectiveAt: null }, { effectiveAt: { lte: today } }] };
+  const horizon = new Date(today.getTime() + 30 * 86_400_000);
+  switch (status) {
+    case "pending": return { effectiveAt: { gt: today } };
+    case "expired": return { AND: [effective, { expiresAt: { lt: today } }] };
+    case "today": return { AND: [effective, { expiresAt: today }] };
+    case "expiring": return { AND: [effective, { expiresAt: { gt: today, lte: horizon } }] };
+    case "active": return { AND: [effective, { expiresAt: { gt: horizon } }] };
+    case "indefinite": return { AND: [effective, { expiresAt: null, validityType: "indefinite" }] };
+    case "unknown": return { AND: [effective, { expiresAt: null, validityType: { not: "indefinite" } }] };
+  }
 }
 
 function buildWhere(
@@ -355,6 +384,11 @@ function buildWhere(
   } else if (query.ndaStatus === "pending") {
     where.ndas = { some: { effectiveAt: { gt: now } } };
   }
+  if (query.ndaValidity) {
+    const validity: Prisma.StakeholderWhereInput = { ndas: query.ndaValidity === "missing" ? { none: {} } : { some: ndaValidityWhere(query.ndaValidity, now) } };
+    // Preserve a legacy NDA status filter if a caller supplies both filters.
+    return { AND: [where, validity] };
+  }
   return where;
 }
 
@@ -382,8 +416,9 @@ export async function listStakeholders(
   access: { nda: boolean; ip: boolean },
 ): Promise<StakeholderListResult> {
   const now = new Date();
-  const where = buildWhere(query, now, access);
-  const statusSummaryWhere = buildWhere({ ...query, stakeholderStatus: null }, now, access);
+  const today = new Date(jakartaToday(now) + "T00:00:00Z");
+  const where = buildWhere(query, today, access);
+  const statusSummaryWhere = buildWhere({ ...query, stakeholderStatus: null }, today, access);
   const skip = (query.page - 1) * query.pageSize;
   const [records, total, statusGroups, sectorGroups, sectors, workflowDefinitions] = await prisma.$transaction([
     prisma.stakeholder.findMany({
@@ -414,7 +449,7 @@ export async function listStakeholders(
           take: 1,
           select: { currentStage: { select: { id: true, code: true, name: true } } },
         },
-        ...(access.nda ? { ndas: { select: { effectiveAt: true, expiresAt: true } } } : {}),
+        ...(access.nda ? { ndas: { select: { effectiveAt: true, expiresAt: true, validityType: true } } } : {}),
         ...(access.ip ? { ipAssets: { select: { id: true } } } : {}),
       },
       orderBy: buildOrderBy(query),
@@ -456,14 +491,12 @@ export async function listStakeholders(
 
   // Formal NDA reminders are not inferred from linked PDF files.
   // Date-only values must be compared by WIB calendar date, not UTC time-of-day.
-  const today = new Date(jakartaToday(now) + "T00:00:00Z");
-  const horizon = new Date(today.getTime() + 30 * 86_400_000);
   const [expiringSoon, expiredNdas] = access.nda ? await Promise.all([
     prisma.stakeholderNda.count({
-      where: { stakeholder: { archivedAt: null }, expiresAt: { gte: today, lte: horizon } },
+      where: { stakeholder: { archivedAt: null }, OR: [ndaValidityWhere("today", today), ndaValidityWhere("expiring", today)] },
     }),
     prisma.stakeholderNda.count({
-      where: { stakeholder: { archivedAt: null }, expiresAt: { lt: today } },
+      where: { stakeholder: { archivedAt: null }, ...ndaValidityWhere("expired", today) },
     }),
   ]) : [0, 0];
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
@@ -497,7 +530,8 @@ export async function listStakeholders(
         implementation_stage: currentStage
           ? { id: currentStage.id, code: currentStage.code, label: currentStage.name }
           : null,
-        nda_status: access.nda ? calculateNdaStatus(record.ndas, now) : null,
+        nda_status: access.nda ? calculateNdaStatus(record.ndas, today) : null,
+        nda_validity_counts: access.nda ? ndaValidityCounts(record.ndas, now) : null,
         nda_access_restricted: !access.nda,
         whitelist_asset_count: access.ip ? record.ipAssets.length : null,
         ip_access_restricted: !access.ip,
@@ -692,21 +726,31 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     orderBy: [{ expiresAt: "desc" }, { createdAt: "desc" }],
     select: {
       id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true,
+      bssnNumber: true, stakeholderNumber: true, bssnSignerName: true, bssnSignerTitle: true,
+      stakeholderSignerName: true, stakeholderSignerTitle: true, validityType: true, documentId: true,
       documentReference: true, classification: true, notes: true, isDemo: true,
       approvals: { orderBy: { createdAt: "desc" }, select: { id: true, action: true, decision: true, comment: true, createdAt: true } },
     },
   });
-  return ndas.map((nda) => ({
+  const today = new Date(jakartaToday(now) + "T00:00:00Z");
+  return ndas.map((nda): StakeholderNdaDto => {
+    const validity = resolveNdaValidity(nda, now);
+    return {
     id: nda.id, nda_number: nda.ndaNumber, signed_at: nda.signedAt?.toISOString() ?? null,
+    bssn_number: nda.bssnNumber, stakeholder_number: nda.stakeholderNumber,
+    bssn_signer_name: nda.bssnSignerName, bssn_signer_title: nda.bssnSignerTitle,
+    stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
+    document_id: nda.documentId, validity_type: validity.type, validity_status: validity.status, validity_days: validity.days,
     effective_at: nda.effectiveAt?.toISOString() ?? null, expires_at: nda.expiresAt?.toISOString() ?? null,
-    status: nda.effectiveAt && nda.effectiveAt > now ? "pending" : nda.expiresAt && nda.expiresAt < now ? "expired" : "active",
+    status: nda.effectiveAt && nda.effectiveAt > today ? "pending" : nda.expiresAt && nda.expiresAt < today ? "expired" : "active",
     owner_name: nda.ownerName, document_reference: nda.documentReference, classification: nda.classification,
     notes: nda.notes, is_demo: nda.isDemo,
     approvals: nda.approvals.map((approval) => ({
       id: approval.id, action: approval.action, decision: approval.decision, comment: approval.comment,
       created_at: approval.createdAt.toISOString(),
     })),
-  }));
+    };
+  });
 }
 
 export async function getStakeholderIpAssets(id: string): Promise<StakeholderIpAssetDto[] | null> {

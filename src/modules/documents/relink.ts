@@ -7,7 +7,7 @@ import { listDocumentsFromNextcloud } from "@/modules/documents/nextcloud";
 export type RelinkErrorCode =
   "INVALID_REQUEST" | "NOT_REGISTERED" | "NOT_MISSING" | "FILE_ID_UNAVAILABLE" |
   "NO_MATCH" | "CANDIDATE_CHANGED" | "DESTINATION_IN_USE" |
-  "REVISION_CONFLICT" | "LISTING_INCOMPLETE" | "AMBIGUOUS_MATCH";
+  "REVISION_CONFLICT" | "LISTING_INCOMPLETE" | "AMBIGUOUS_MATCH" | "NDA_LINK_REQUIRED";
 
 export class DocumentRelinkError extends Error {
   constructor(
@@ -241,6 +241,10 @@ export async function relinkDocument(
   }
 
   return prisma.$transaction(async tx => {
+    if (source.folderKey === "nda-pks" && input.candidateFolderKey !== "nda-pks" &&
+        await tx.stakeholderNda.count({ where: { documentId: source.id } })) {
+      throw new DocumentRelinkError(409, "NDA_LINK_REQUIRED");
+    }
     const duplicate = await tx.document.findUnique({
       where: {
         folderKey_fileName: {

@@ -252,6 +252,14 @@ model StakeholderNda {
   id                  String    @id @default(cuid())
   stakeholderId       String
   ndaNumber           String
+  bssnNumber          String?
+  stakeholderNumber   String?
+  bssnSignerName      String?
+  bssnSignerTitle     String?
+  stakeholderSignerName String?
+  stakeholderSignerTitle String?
+  validityType        String    @default("unknown")
+  documentId          String?
   signedAt            DateTime? @db.Date
   effectiveAt         DateTime? @db.Date
   expiresAt           DateTime? @db.Date
@@ -269,8 +277,12 @@ model StakeholderNda {
   previousAgreement StakeholderNda?          @relation("StakeholderNdaRenewal", fields: [previousAgreementId], references: [id])
   renewals          StakeholderNda[]         @relation("StakeholderNdaRenewal")
   approvals         StakeholderNdaApproval[]
+  documentLink      DocumentStakeholder? @relation(fields: [documentId, stakeholderId], references: [documentId, stakeholderId], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([stakeholderId, ndaNumber])
+  @@unique([stakeholderId, bssnNumber])
+  @@unique([stakeholderId, stakeholderNumber])
+  @@unique([documentId, stakeholderId])
   @@index([stakeholderId, expiresAt])
   @@map("stakeholder_ndas")
 }
@@ -582,6 +594,8 @@ model DocumentStakeholder {
 
   document    Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
   stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+
+  ndaAgreement StakeholderNda?
 
   @@id([documentId, stakeholderId])
   @@index([stakeholderId, documentId])

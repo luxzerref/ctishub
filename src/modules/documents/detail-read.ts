@@ -4,6 +4,7 @@ import type { DocumentFile } from "@/modules/documents/catalog";
 import { providerIdentityChanged, registryInclude, summarizeRegistry } from "@/modules/documents/registry";
 import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/documents/registry-types";
 import { indexProvesMissing } from "@/modules/documents/identity-policy";
+import { resolveNdaValidity } from "@/modules/stakeholders/nda-reminders";
 
 /**
  * Single-file profile lookup. PostgreSQL ONLY, with no PROPFIND, HEAD or GET.
@@ -39,6 +40,13 @@ export async function getDocumentDetailFromDatabase(
   if (document?.archivedAt || (options.expectedDocumentId && document?.id !== options.expectedDocumentId)) return null;
   if (!document && (!cached || cached.kind !== "file")) return null;
 
+  // NDA-specific metadata is projected only on an authorized NDA document profile.
+  const agreements = document && folderKey === "nda-pks" ? await prisma.stakeholderNda.findMany({
+    where: { documentId: document.id }, orderBy: { stakeholderId: "asc" },
+    select: { id: true, stakeholderId: true, ndaNumber: true, bssnNumber: true, stakeholderNumber: true,
+      bssnSignerName: true, bssnSignerTitle: true, stakeholderSignerName: true, stakeholderSignerTitle: true,
+      signedAt: true, effectiveAt: true, expiresAt: true, validityType: true, classification: true },
+  }) : null;
   const version = document?.versions[0];
   const size = cached?.sizeBytes ?? version?.sizeBytes ?? null;
   const safeSize = size !== null && size >= 0n &&
@@ -74,6 +82,16 @@ export async function getDocumentDetailFromDatabase(
     registry_status,
     registry: document ? {
       ...summarizeRegistry(document),
+      ...(agreements ? { nda_agreements: agreements.map(nda => {
+        const validity = resolveNdaValidity(nda);
+        return { id: nda.id, stakeholder_id: nda.stakeholderId, nda_number: nda.ndaNumber,
+          bssn_number: nda.bssnNumber, stakeholder_number: nda.stakeholderNumber,
+          bssn_signer_name: nda.bssnSignerName, bssn_signer_title: nda.bssnSignerTitle,
+          stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
+          signed_at: nda.signedAt?.toISOString() ?? null, effective_at: nda.effectiveAt?.toISOString() ?? null,
+          expires_at: nda.expiresAt?.toISOString() ?? null, validity_type: validity.type,
+          validity_status: validity.status, validity_days: validity.days, classification: nda.classification };
+      }) } : {}),
       version_history: document.versions.map(item => ({
         version_number: item.versionNumber, file_id: item.providerFileId ?? null,
         observed_at: item.observedAt?.toISOString() ?? null,

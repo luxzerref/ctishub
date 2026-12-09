@@ -176,6 +176,14 @@ describe("Manual repair of renamed Nextcloud document links", () => {
     expect(listDocumentsFromNextcloud).toHaveBeenCalledTimes(1);
   });
 
+  it("blocks moving a document with a formal NDA record outside its NDA category", async () => {
+    vi.mocked(listDocumentsFromNextcloud).mockImplementation(async key => key === "sop" ? [candidate] : []);
+    const tx = { stakeholderNda: { count: vi.fn().mockResolvedValue(1) }, document: { updateMany: vi.fn() } };
+    vi.mocked(prisma.$transaction).mockImplementation(async fn =>
+      (fn as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
+    await expect(relinkDocument({ ...input, candidateFolderKey: "sop" }, "qa-admin")).rejects.toMatchObject({ code: "NDA_LINK_REQUIRED" });
+    expect(tx.document.updateMany).not.toHaveBeenCalled();
+  });
   it("rejects misleading identities and stale metadata before transaction", async () => {
     await expect(relinkDocument({ ...input, candidateFileId: "99887" }, "qa"))
       .rejects.toBeInstanceOf(DocumentRelinkError);

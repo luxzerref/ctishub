@@ -111,16 +111,17 @@ export function DocumentRegistryEditor({
         </CtisButton>
       </div>
       <form className="documents-registry-form ctis-document-form" onSubmit={event => void submit(event)}>
+        {folderKey === "nda-pks" ? <CtisNotice tone="info">Nomor kedua pihak, penandatangan dan masa berlaku dikelola pada form Metadata Perjanjian NDA/PKS setelah dokumen dikaitkan ke stakeholder. Form ini hanya mengelola identitas arsip dan hubungan.</CtisNotice> : null}
         <div className="documents-registry-fields">
           <label className="field">Judul Dokumen
             <input value={title} onChange={event => setTitle(event.target.value)}
               maxLength={200} required />
           </label>
-          <label className="field">Nomor/Referensi Dokumen (opsional)
+          <label className="field">{folderKey === "nda-pks" ? "Referensi arsip (opsional, bukan nomor NDA)" : "Nomor/Referensi Dokumen (opsional)"}
             <input value={referenceNumber} onChange={event => setReferenceNumber(event.target.value)}
               maxLength={160} />
           </label>
-          <label className="field">Tanggal Dokumen
+          <label className="field">{folderKey === "nda-pks" ? "Tanggal arsip dokumen" : "Tanggal Dokumen"}
             <input type="date" value={documentDate} onChange={event => setDocumentDate(event.target.value)} />
           </label>
           <label className="field">Klasifikasi Dokumen (opsional)

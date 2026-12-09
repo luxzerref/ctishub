@@ -8,6 +8,8 @@ import { CtisButton, CtisIconButton, CtisIconLink } from "@/components/ui/ctis-a
 import { CtisPagination } from "@/components/ui/ctis-pagination";
 import { CtisRowActions } from "@/components/ui/ctis-row-actions";
 import { CtisNotice } from "@/components/ui/ctis-notice";
+import { ndaValidityLabels, ndaValidityFilters } from "@/modules/stakeholders/nda-reminders";
+import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
@@ -27,7 +29,6 @@ import { StakeholderBulkUpdateForm } from "@/components/stakeholders/stakeholder
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import type { CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 import type {
-  NdaStatusFilter,
   StakeholderListResult,
   StakeholderSortField,
   StakeholderStatusFilter,
@@ -62,11 +63,12 @@ const selectableColumns = [
   { id: "submitted", label: "Tahun pengajuan" },
   { id: "implemented", label: "Tahun mulai implementasi" },
   { id: "status", label: "Status" },
+  { id: "nda", label: "Masa berlaku NDA" },
 ] as const;
 type SelectableColumn = (typeof selectableColumns)[number]["id"];
 // Keep the initial table compact; other columns remain available in "Kolom".
 const defaultVisibleColumns: readonly SelectableColumn[] = [
-  "sector", "organization", "implemented", "status",
+  "sector", "organization", "implemented", "status", "nda",
 ];
 const statusLabels: Record<StakeholderStatusFilter, string> = {
   active: "Aktif",
@@ -75,12 +77,7 @@ const statusLabels: Record<StakeholderStatusFilter, string> = {
   queued: "Antrian",
   interested: "Minat",
 };
-const ndaLabels: Record<NdaStatusFilter, string> = {
-  active: "Aktif",
-  expired: "Kadaluwarsa",
-  missing: "Belum ada",
-  pending: "Proses",
-};
+
 
 export function StakeholderList({
   canCreate = false,
@@ -164,7 +161,7 @@ export function StakeholderList({
       if (organizationType) query.set("stakeholder_type", organizationType);
       if (ownershipType) query.set("ownership_type", ownershipType);
       if (industrySubsector) query.set("industry_subsector", industrySubsector);
-      if (ndaStatus) query.set("nda_status", ndaStatus);
+      if (ndaStatus) query.set("nda_validity", ndaStatus);
       if (includeArchived) query.set("include_archived", "true");
 
       const [stakeholderResponse, sectorResponse] = await Promise.all([
@@ -432,7 +429,7 @@ export function StakeholderList({
             value={ndaStatus}
           >
             <option value="">{result && !result.access.nda ? "NDA terbatas" : "Semua NDA"}</option>
-            {result?.access.nda ? Object.entries(ndaLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>) : null}
+            {result?.access.nda ? ndaValidityFilters.map(key => <option key={key} value={key}>{key === "missing" ? ndaValidityLabels[key] : "Ada NDA · " + ndaValidityLabels[key]}</option>) : null}
           </select>
         </label>
         {canRestore ? (
@@ -551,6 +548,7 @@ export function StakeholderList({
                       <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
                     </th>
                   ) : null}
+                  {result.access.nda && visibleColumns.has("nda") ? <th scope="col">Masa berlaku NDA</th> : null}
                   <th scope="col">Aksi</th>
                 </tr>
               </thead>
@@ -577,6 +575,10 @@ export function StakeholderList({
                     {visibleColumns.has("submitted") ? <td data-label="Tahun pengajuan">{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
                     {visibleColumns.has("implemented") ? <td data-label="Tahun implementasi">{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
                     {visibleColumns.has("status") ? <td data-label="Status"><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
+                    {result.access.nda && visibleColumns.has("nda") ? <td data-label="Masa berlaku NDA"><Link className="nda-validity-list" href={"/stakeholders/" + encodeURIComponent(stakeholder.id) + "?tab=nda"}>
+                      {ndaValidityFilters.filter(key => (stakeholder.nda_validity_counts?.[key] ?? 0) > 0).map(key => <NdaValidityBadge key={key} status={key} count={stakeholder.nda_validity_counts?.[key] ?? 0} />)}
+                      {!stakeholder.nda_validity_counts ? "—" : null}
+                    </Link></td> : null}
                     <td data-label="Aksi">
                       <CtisRowActions label={`Aksi ${stakeholder.name}`}>
                         <CtisIconLink label={`Lihat stakeholder ${stakeholder.name}`} icon="eye" intent="view" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`} />

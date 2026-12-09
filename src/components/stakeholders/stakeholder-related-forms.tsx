@@ -5,6 +5,8 @@ import { stakeholderDateInput } from "@/modules/stakeholders/year";
 import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakeholder-flexible-date-field";
 import { CtisButton } from "@/components/ui/ctis-actions";
 import { Icon } from "@/components/ui/icon";
+import { ndaValidityTypes, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
+import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
 
 import type {
   StakeholderIpAssetDto,
@@ -26,6 +28,7 @@ function MutationForm({
   method,
   onSaved,
   unchangedFields,
+  initiallyOpen,
 }: {
   title: string;
   children: ReactNode;
@@ -33,6 +36,7 @@ function MutationForm({
   method: "POST" | "PATCH";
   onSaved: () => void;
   unchangedFields?: Record<string, string>;
+  initiallyOpen?: boolean;
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -54,6 +58,17 @@ function MutationForm({
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+        const ndaErrors: Record<string, string> = {
+          INVALID_NDA_VALIDITY: "Pilih jenis masa berlaku yang sesuai dengan tanggal berakhir.",
+          INVALID_DATE_ORDER: "Tanggal berakhir tidak boleh sebelum tanggal efektif.",
+          DUPLICATE_NDA_NUMBER_OR_DOCUMENT: "Nomor perjanjian atau dokumen sudah digunakan oleh catatan NDA lain.",
+          NDA_DOCUMENT_NOT_LINKED: "Kaitkan dokumen NDA/PKS ke stakeholder terlebih dahulu.",
+          NDA_RELATION_CHANGED: "Relasi dokumen berubah. Muat ulang halaman sebelum menyimpan.",
+        };
+        if (result?.error?.code && ndaErrors[result.error.code]) {
+          setError(ndaErrors[result.error.code]); return;
+        }
         setError(response.status === 403
           ? "Akun Anda belum memiliki permission untuk mengubah bagian ini."
           : response.status === 409
@@ -70,7 +85,7 @@ function MutationForm({
   }
 
   return (
-    <details className="stakeholder-related-form ctis-inline-form">
+    <details className="stakeholder-related-form ctis-inline-form" open={initiallyOpen || undefined}>
       <summary><Icon name="pencil" />{title}</summary>
       <form className="form-grid ctis-form-layout" onSubmit={submit}>
         {children}
@@ -215,25 +230,57 @@ export function StakeholderCsirtForm({
 }
 
 export function StakeholderNdaForm({
-  stakeholderId,
-  nda,
-  onSaved,
+  stakeholderId, nda, onSaved, documents, usedDocumentIds = [], preferredDocumentId, initiallyOpen,
 }: {
   stakeholderId: string;
   nda?: StakeholderNdaDto;
   onSaved: () => void;
+  documents?: StakeholderLinkedDocument[];
+  usedDocumentIds?: string[];
+  preferredDocumentId?: string;
+  initiallyOpen?: boolean;
 }) {
   const endpoint = nda
-    ? `/api/v1/stakeholders/${encodeURIComponent(stakeholderId)}/ndas/${encodeURIComponent(nda.id)}`
-    : `/api/v1/stakeholders/${encodeURIComponent(stakeholderId)}/ndas`;
+    ? "/api/v1/stakeholders/" + encodeURIComponent(stakeholderId) + "/ndas/" + encodeURIComponent(nda.id)
+    : "/api/v1/stakeholders/" + encodeURIComponent(stakeholderId) + "/ndas";
+  const [validityType, setValidityType] = useState<NdaValidityType>(nda?.validity_type ?? (nda?.expires_at ? "fixed" : "unknown"));
+  const [expiry, setExpiry] = useState(shortDate(nda?.expires_at));
+  const options = (documents ?? []).filter(doc => doc.folder_key === "nda-pks" &&
+    (!usedDocumentIds.includes(doc.id) || doc.id === nda?.document_id));
+  const initialDocument = nda ? nda.document_id ?? "" : options.some(doc => doc.id === preferredDocumentId) ? preferredDocumentId ?? "" : "";
+  const legacyNumber = nda && nda.nda_number !== nda.bssn_number && nda.nda_number !== nda.stakeholder_number;
+  const validityLabels: Record<NdaValidityType, string> = { fixed: "Memiliki tanggal berakhir", indefinite: "Tanpa batas waktu (sesuai perjanjian)", unknown: "Belum diketahui / belum dikonfirmasi" };
   return (
-    <MutationForm endpoint={endpoint} method={nda ? "PATCH" : "POST"} onSaved={onSaved} title={nda ? "Edit metadata NDA" : "Tambah metadata NDA"}>
-      <label className="field">Nomor/referensi NDA<input defaultValue={nda?.nda_number} maxLength={120} name="nda_number" required /></label>
+    <MutationForm endpoint={endpoint} method={nda ? "PATCH" : "POST"} onSaved={onSaved}
+      title={nda ? "Edit metadata NDA" : "Tambah metadata NDA"} initiallyOpen={initiallyOpen ?? false}>
+      <div className="nda-form-group-title">Nomor perjanjian · isi minimal satu nomor yang diketahui</div>
+      <label className="field">Nomor NDA BSSN<input defaultValue={nda?.bssn_number ?? ""} maxLength={120} name="bssn_number" /></label>
+      <label className="field">Nomor NDA Stakeholder<input defaultValue={nda?.stakeholder_number ?? ""} maxLength={120} name="stakeholder_number" /></label>
+      {legacyNumber && nda ? <label className="field">Nomor/referensi lama (belum dipetakan)<input defaultValue={nda.nda_number} name="nda_number" maxLength={120} required /><small>Pertahankan referensi lama; isi kedua nomor sesuai dokumen sebenarnya.</small></label> : null}
+      <div className="nda-form-group-title">Pejabat penandatangan</div>
+      <label className="field">Nama pejabat BSSN<input defaultValue={nda?.bssn_signer_name ?? ""} maxLength={160} name="bssn_signer_name" /></label>
+      <label className="field">Jabatan pejabat BSSN<input defaultValue={nda?.bssn_signer_title ?? ""} maxLength={160} name="bssn_signer_title" /></label>
+      <label className="field">Nama pejabat stakeholder<input defaultValue={nda?.stakeholder_signer_name ?? ""} maxLength={160} name="stakeholder_signer_name" /></label>
+      <label className="field">Jabatan pejabat stakeholder<input defaultValue={nda?.stakeholder_signer_title ?? ""} maxLength={160} name="stakeholder_signer_title" /></label>
+      <div className="nda-form-group-title">Tanggal dan masa berlaku</div>
       <label className="field">Tanggal ditandatangani<input defaultValue={shortDate(nda?.signed_at)} name="signed_at" type="date" /></label>
       <label className="field">Berlaku mulai<input defaultValue={shortDate(nda?.effective_at)} name="effective_at" type="date" /></label>
-      <label className="field">Berlaku hingga<input defaultValue={shortDate(nda?.expires_at)} name="expires_at" type="date" /></label>
+      <label className="field">Jenis masa berlaku<select name="validity_type" value={validityType} onChange={event => setValidityType(event.target.value as NdaValidityType)}>
+        {ndaValidityTypes.map(value => <option key={value} value={value}>{validityLabels[value]}</option>)}
+      </select></label>
+      <label className="field">Berlaku hingga<input name="expires_at" type="date" value={validityType === "fixed" ? expiry : ""}
+        onChange={event => setExpiry(event.target.value)} required={validityType === "fixed"} disabled={validityType !== "fixed"} /></label>
+      {validityType !== "fixed" ? <input type="hidden" name="expires_at" value="" /> : null}
+      <div className="nda-form-group-title">Dokumen dan informasi pendukung</div>
+      {documents !== undefined ? <label className="field">Dokumen NDA/PKS dari Pusat Dokumen
+        <select name="document_id" defaultValue={initialDocument}>
+          <option value="">Belum dikaitkan ke catatan perjanjian</option>
+          {nda?.document_id && !options.some(doc => doc.id === nda.document_id) ? <option value={nda.document_id}>Dokumen yang sudah terkait (tidak tersedia dalam daftar)</option> : null}
+          {options.map(doc => <option key={doc.id} value={doc.id}>{doc.title} · {doc.file_name}</option>)}
+        </select><small>Gunakan dokumen yang sudah terhubung ke stakeholder. Tidak membuat salinan file atau persetujuan baru.</small>
+      </label> : <p className="nda-form-group-title">Daftar dokumen belum tersedia. Referensi yang sudah terkait tidak diubah.</p>}
       <label className="field">Pemilik metadata<input defaultValue={nda?.owner_name ?? ""} maxLength={160} name="owner_name" /></label>
-      <label className="field">Referensi dokumen<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>
+      <label className="field">Referensi tambahan / lama<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>
       <label className="field">Klasifikasi<input defaultValue={nda?.classification ?? ""} maxLength={80} name="classification" /></label>
       <label className="field">Catatan<textarea defaultValue={nda?.notes ?? ""} maxLength={2000} name="notes" /></label>
     </MutationForm>

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     document: { findUnique: vi.fn() },
+    stakeholderNda: { findMany: vi.fn() },
     nextcloudFileIndex: { findUnique: vi.fn() },
     nextcloudFolderSync: { findUnique: vi.fn() },
   },
@@ -39,6 +40,7 @@ describe("Fast document detail from PostgreSQL, independent of Nextcloud", () =>
     vi.mocked(prisma.document.findUnique).mockResolvedValue(record as never);
     vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue(cached as never);
     vi.mocked(prisma.nextcloudFolderSync.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.stakeholderNda.findMany).mockResolvedValue([]);
   });
   it("shows saved metadata and stakeholder link even when no Nextcloud index exists", async () => {
     const result = await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
@@ -73,12 +75,25 @@ describe("Fast document detail from PostgreSQL, independent of Nextcloud", () =>
       fileId: "12345", etag: '"abc"',
     });
   });
+  it("projects the same formal NDA metadata by document ID without reading Nextcloud", async () => {
+    vi.mocked(prisma.stakeholderNda.findMany).mockResolvedValue([{
+      id: "nda-1", stakeholderId: "sh6", ndaNumber: "DUMMY-BSSN", bssnNumber: "DUMMY-BSSN",
+      stakeholderNumber: "DUMMY-SH", bssnSignerName: "Pejabat A", bssnSignerTitle: "Jabatan A",
+      stakeholderSignerName: "Pejabat B", stakeholderSignerTitle: "Jabatan B",
+      signedAt: null, effectiveAt: null, expiresAt: null, validityType: "indefinite", classification: null,
+    }] as never);
+    const result = await getDocumentDetailFromDatabase("nda-pks", record.fileName, { includeMetadata: true, useIndex: true });
+    expect(prisma.stakeholderNda.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { documentId: record.id } }));
+    expect(result?.registry?.nda_agreements).toMatchObject([{ id: "nda-1", stakeholder_id: "sh6", bssn_number: "DUMMY-BSSN",
+      stakeholder_number: "DUMMY-SH", validity_type: "indefinite", validity_status: "indefinite" }]);
+  });
   it("does not disclose registered metadata to limited file readers", async () => {
     const result = await getDocumentDetailFromDatabase("nda-pks", record.fileName, {
       includeMetadata: false, useIndex: true,
     });
     expect(result).toMatchObject({ registry_status: "unregistered", registry: null });
     expect(prisma.document.findUnique).not.toHaveBeenCalled();
+    expect(prisma.stakeholderNda.findMany).not.toHaveBeenCalled();
   });
   it("keeps old metadata visible but disallows destructive actions for unverified files", async () => {
     vi.mocked(prisma.nextcloudFileIndex.findUnique).mockResolvedValue(null);

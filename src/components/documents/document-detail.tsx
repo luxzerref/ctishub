@@ -8,6 +8,7 @@ import {
   DocumentFileActions, type DocumentFileActionScopes,
 } from "@/components/documents/document-file-actions";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
 import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
 import { DocumentReplacementPanel } from "@/components/documents/document-replacement-panel";
 import { registeredDocumentDetailHref } from "@/modules/documents/detail-links";
@@ -322,8 +323,8 @@ export function DocumentDetail({
               </div></div>
               <dl className="document-profile-facts">
                 <div><dt>Judul</dt><dd>{registry?.title ?? file.name}</dd></div>
-                <div><dt>Nomor Referensi</dt><dd>{registry?.reference_number ?? "—"}</dd></div>
-                <div><dt>Tanggal Dokumen</dt><dd>{registry?.document_date
+                <div><dt>{folderKey === "nda-pks" ? "Referensi arsip (bukan nomor perjanjian)" : "Nomor Referensi"}</dt><dd>{registry?.reference_number ?? "—"}</dd></div>
+                <div><dt>{folderKey === "nda-pks" ? "Tanggal arsip dokumen" : "Tanggal Dokumen"}</dt><dd>{registry?.document_date
                   ? displayDate(registry.document_date + "T12:00:00Z") : "—"}</dd></div>
                 <div><dt>Kategori</dt><dd>{folder?.groupLabel} / {folder?.label}</dd></div>
                 <div><dt>Jenis</dt><dd>{file.name.split(".").pop()?.toUpperCase() ?? "FILE"}</dd></div>
@@ -333,6 +334,27 @@ export function DocumentDetail({
                 <div><dt>Revisi Metadata</dt><dd>{registry?.revision ?? "Belum diregistrasi"}</dd></div>
                 <div><dt>Catatan</dt><dd>{registry?.notes ?? "—"}</dd></div>
               </dl>
+              {folderKey === "nda-pks" && registry ? <div className="document-profile-relations">
+                <h3>Metadata Perjanjian NDA/PKS</h3>
+                <p className="document-profile-clarification">Satu sumber metadata perjanjian di tab NDA & Persetujuan. Metadata arsip di atas tidak menentukan masa berlaku atau persetujuan.</p>
+                {registry.stakeholders.length ? registry.stakeholders.map(stakeholder => {
+                  const nda = registry.nda_agreements?.find(item => item.stakeholder_id === stakeholder.id);
+                  return <article className="stakeholder-record-card" key={stakeholder.id}>
+                    <div className="stakeholder-record-heading"><strong>{stakeholder.name}</strong><NdaValidityBadge status={nda?.validity_status ?? "missing"} days={nda?.validity_days ?? null} /></div>
+                    {nda ? <dl className="stakeholder-record-facts">
+                      <div><dt>Nomor BSSN</dt><dd>{nda.bssn_number ?? "—"}</dd></div>
+                      <div><dt>Nomor stakeholder</dt><dd>{nda.stakeholder_number ?? "—"}</dd></div>
+                      <div><dt>Penandatangan BSSN</dt><dd>{[nda.bssn_signer_name, nda.bssn_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
+                      <div><dt>Penandatangan stakeholder</dt><dd>{[nda.stakeholder_signer_name, nda.stakeholder_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
+                      <div><dt>Ditandatangani</dt><dd>{displayDate(nda.signed_at)}</dd></div>
+                      <div><dt>Berlaku mulai</dt><dd>{displayDate(nda.effective_at)}</dd></div>
+                      <div><dt>Berlaku hingga</dt><dd>{nda.validity_type === "indefinite" ? "Tanpa batas waktu" : nda.validity_type === "unknown" ? "Belum diketahui" : displayDate(nda.expires_at)}</dd></div>
+                      <div><dt>Klasifikasi perjanjian</dt><dd>{nda.classification ?? "—"}</dd></div>
+                    </dl> : <p>Belum ada metadata perjanjian yang dikaitkan ke file ini.</p>}
+                    <Link className="action-button secondary" href={"/stakeholders/" + encodeURIComponent(stakeholder.id) + "?tab=nda&document=" + encodeURIComponent(registry.id)}>Kelola metadata NDA</Link>
+                  </article>;
+                }) : <p>Kaitkan file ke stakeholder terlebih dahulu melalui Edit Metadata.</p>}
+              </div> : null}
               {registry?.version_history?.length ? (
                 <div className="document-profile-relations">
                   <h3>Riwayat Versi File</h3>
