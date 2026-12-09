@@ -56,7 +56,7 @@ export function providerIdentityChanged(
 export function decorateNextcloudListing(
   files: DocumentFile[],
   registered: RegistryRecord[],
-  options: { complete?: boolean } = {},
+  options: { complete?: boolean; scanStartedAt?: Date } = {},
 ): DocumentManagedFile[] {
   const byName = new Map(registered.map(record => [record.fileName, record]));
   const remoteNames = new Set<string>();
@@ -84,7 +84,7 @@ export function decorateNextcloudListing(
       etag: null,
       fileId: record.providerFileId,
       registry_status: record.archivePendingAt ? "archiving"
-        : options.complete === false ? "unverified" : "missing",
+        : options.complete === false || (options.scanStartedAt && record.updatedAt > options.scanStartedAt) ? "unverified" : "missing",
       registry: summarizeRegistry(record),
     });
   }
@@ -240,10 +240,13 @@ async function validateLinkedEntities(
   }
 }
 
+type RegistrationResult = { id: string; revision: number; created: boolean };
+
 export async function saveDocumentRegistration(
   input: DocumentRegistryInput,
   actorId: string,
-): Promise<{ id: string; revision: number; created: boolean }> {
+  finalize?: (tx: Prisma.TransactionClient, result: RegistrationResult) => Promise<void>,
+): Promise<RegistrationResult> {
   const listing = await listDocumentsFromNextcloud(input.folderKey);
   const file = listing.find(item => item.kind === "file" && item.name === input.fileName);
   if (!file) throw new RegistryError(404, "FILE_NOT_FOUND");
@@ -253,6 +256,7 @@ export async function saveDocumentRegistration(
     const existing = await tx.document.findUnique({
       where: { folderKey_fileName: { folderKey: input.folderKey, fileName: input.fileName } },
     });
+    if (input.expectedDocumentId && existing?.id !== input.expectedDocumentId) throw new RegistryError(409, "REVISION_CONFLICT");
     if (file.fileId) {
       const another = await tx.document.findFirst({
         where: {
@@ -308,7 +312,9 @@ export async function saveDocumentRegistration(
           },
         },
       });
-      return { ...document, created: true };
+      const saved = { ...document, created: true };
+      await finalize?.(tx, saved);
+      return saved;
     }
     if (existing.archivedAt || existing.archivePendingAt) throw new RegistryError(409, "REVISION_CONFLICT");
     if (input.expectedRevision !== existing.revision) throw new RegistryError(409, "REVISION_CONFLICT");
@@ -328,11 +334,13 @@ export async function saveDocumentRegistration(
       },
     });
     if (result.count !== 1) throw new RegistryError(409, "REVISION_CONFLICT");
-    await tx.documentStakeholder.deleteMany({ where: { documentId: existing.id } });
+    // Retain unchanged join rows: formal NDA metadata can reference them.
+    await tx.documentStakeholder.deleteMany({ where: { documentId: existing.id, stakeholderId: { notIn: input.stakeholderIds } } });
     await tx.documentActivity.deleteMany({ where: { documentId: existing.id } });
     if (input.stakeholderIds.length) {
       await tx.documentStakeholder.createMany({
         data: input.stakeholderIds.map(stakeholderId => ({ documentId: existing.id, stakeholderId })),
+        skipDuplicates: true,
       });
     }
     if (input.activityIds.length) {
@@ -356,6 +364,8 @@ export async function saveDocumentRegistration(
         },
       },
     });
-    return { id: existing.id, revision: existing.revision + 1, created: false };
-  });
+    const saved = { id: existing.id, revision: existing.revision + 1, created: false };
+    await finalize?.(tx, saved);
+    return saved;
+  }, finalize ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined);
 }

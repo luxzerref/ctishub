@@ -33,6 +33,7 @@ const document = {
 };
 function txClient() {
   const tx = {
+    document: { findMany: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     nextcloudFileIndex: {
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       createMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -105,6 +106,19 @@ describe("PostgreSQL Nextcloud inventory index", () => {
     });
   });
 
+  it("reconciles an unchanged renamed identity in the same index transaction", async () => {
+    const tx = txClient();
+    tx.document.findMany.mockResolvedValue([{ ...document, archivedAt: null, updatedAt: new Date("2026-11-23T00:00:00Z") }]);
+    const renamed = { ...file, name: "NDA-renamed.pdf" };
+    const lister = vi.fn().mockResolvedValue([renamed]) as unknown as typeof listDocumentsFromNextcloud;
+    const result = await synchronizeDocumentFolder("nda-pks", "qa-admin", lister, true);
+    expect(result.renamed).toBe(1);
+    expect(tx.document.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: document.id, revision: document.revision }),
+      data: { fileName: renamed.name, revision: { increment: 1 } },
+    }));
+    expect(tx.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "document.registry.rename_reconciled", entityId: document.id }) });
+  });
   it("preserves the old index when a WebDAV request times out", async () => {
     const lister = vi.fn().mockRejectedValue(
       new NextcloudError("PROVIDER_ERROR")) as unknown as typeof listDocumentsFromNextcloud;

@@ -54,7 +54,7 @@ export function parseRegistryInput(value: unknown): DocumentRegistryInput {
   const input = value as Record<string, unknown>;
   const allowed = [
     "folder_key", "file_name", "title", "reference_number", "document_date",
-    "classification", "notes", "stakeholder_ids", "activity_ids", "expected_revision",
+    "classification", "notes", "stakeholder_ids", "activity_ids", "expected_revision", "document_id",
   ];
   if (Object.keys(input).some(key => !allowed.includes(key))) fail();
   const folderKey = mandatoryText(input.folder_key, 60);
@@ -63,6 +63,8 @@ export function parseRegistryInput(value: unknown): DocumentRegistryInput {
   if (fileName !== fileName.trim() || fileName.includes("/") || fileName.includes("\\") ||
       fileName === "." || fileName === "..") fail();
 
+  const documentId = input.document_id;
+  if (documentId !== undefined && (typeof documentId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(documentId))) fail();
   const revision = input.expected_revision;
   if (revision !== null && revision !== undefined &&
       (!Number.isSafeInteger(revision) || (revision as number) < 1 || (revision as number) > 1_000_000)) fail();
@@ -78,12 +80,12 @@ export function parseRegistryInput(value: unknown): DocumentRegistryInput {
     stakeholderIds: parseIds(input.stakeholder_ids),
     activityIds: parseIds(input.activity_ids),
     expectedRevision: revision === null || revision === undefined ? null : revision as number,
+    ...(typeof documentId === "string" ? { expectedDocumentId: documentId } : {}),
   };
 }
 
 /** A strict 16 KiB cap on registry metadata requests. */
-export async function readRegistryJson(request: Request): Promise<unknown> {
-  const maximum = 16_384;
+export async function readRegistryJson(request: Request, maximum = 16_384): Promise<unknown> {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
     const number = Number(contentLength);

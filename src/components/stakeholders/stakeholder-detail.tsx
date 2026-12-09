@@ -10,8 +10,9 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
+import { StakeholderDocumentPicker } from "@/components/stakeholders/stakeholder-document-picker";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
-import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
+import { StakeholderNdaSelection } from "@/components/stakeholders/stakeholder-nda-selection";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import { dashboardCtisVisual } from "@/components/dashboard/dashboard-category-visual";
 import { classificationName } from "@/modules/stakeholders/managed-classification";
@@ -29,7 +30,6 @@ import {
   StakeholderCsirtForm,
   StakeholderIpAssetForm,
   StakeholderMilestoneForm,
-  StakeholderNdaForm,
   StakeholderStatusSummaryForm,
 } from "@/components/stakeholders/stakeholder-related-forms";
 import type {
@@ -150,11 +150,12 @@ export function StakeholderDetail({
   canArchive = false,
   canRestore = false,
   canManageProgress = false,
-  canCreateNda = false,
   canUpdateNda = false,
   canViewLinkedDocs = false,
   canUploadNda = false,
   canUploadOther = false,
+  canLinkNda = false,
+  canLinkOther = false,
   canCreateIpAsset = false,
   canUpdateIpAsset = false,
   canUpdateCsirt = false,
@@ -169,6 +170,8 @@ export function StakeholderDetail({
   canViewLinkedDocs?: boolean;
   canUploadNda?: boolean;
   canUploadOther?: boolean;
+  canLinkNda?: boolean;
+  canLinkOther?: boolean;
   canCreateIpAsset?: boolean;
   canUpdateIpAsset?: boolean;
   canUpdateCsirt?: boolean;
@@ -455,35 +458,12 @@ export function StakeholderDetail({
 
       {activeTab === "nda" ? (
         <ResourcePanel state={ndas} label="Memuat NDA dan persetujuan" retry={retryNdas}>
-          {(data) => (
-            <section aria-labelledby="stakeholder-nda-title" className="panel">
-              <div className="panel-head"><div><h2 id="stakeholder-nda-title">NDA & Persetujuan</h2><p>Dokumen dan keputusan yang tercatat</p></div></div>
-              {canCreateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`new-${ndas.retry}`} onSaved={retryNdas} stakeholderId={id} /> : null}
-              {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
-                <article className="stakeholder-record-card" key={`${nda.id}-${ndas.retry}`}>
-                  <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><span className={`status-chip stakeholder-badge stakeholder-badge-${nda.status}`}>{statusLabel(nda.status)}</span></div>
-                  {ndaExpiryReminder(nda.expires_at) ? (
-                     <p className="stakeholder-readonly-note" role="status">
-                       <strong>Pengingat masa berlaku: </strong>{ndaExpiryReminder(nda.expires_at)?.message}
-                     </p>
-                   ) : null}
-                   <dl className="stakeholder-record-facts"><div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div><div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div><div><dt>Berlaku hingga</dt><dd>{formatDate(nda.expires_at)}</dd></div><div><dt>Referensi dokumen</dt><dd>{nda.document_reference ?? "—"}</dd></div><div><dt>Klasifikasi</dt><dd>{nda.classification ?? "—"}</dd></div></dl>
-                  {nda.notes ? <p>{nda.notes}</p> : null}
-                  <h4>Persetujuan</h4>
-                  {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
-                  {canUpdateNda && !stakeholder.archived_at ? <StakeholderNdaForm key={`${nda.id}-${ndas.retry}`} nda={nda} onSaved={retryNdas} stakeholderId={id} /> : null}
-                </article>
-              ))}</div> : <EmptyState description="Belum ada catatan persetujuan NDA formal. File NDA yang telah ditautkan dari Pusat Dokumen ditampilkan pada bagian berikutnya." title="Catatan NDA formal belum tersedia" />}
-            </section>
-          )}
-        </ResourcePanel>
-      ) : null}
-
-      {activeTab === "nda" && canViewLinkedDocs ? (
-        <ResourcePanel state={linkedDocs} label="Memuat dokumen NDA yang terkait"
-          retry={retryLinkedDocs}>
-          {data => <StakeholderLinkedDocuments ndaOnly
-            documents={data.filter(doc => doc.folder_key === "nda-pks")} />}
+          {data => <StakeholderNdaSelection key={id + ":" + ndas.retry} stakeholderId={id} records={data}
+            documents={canViewLinkedDocs ? linkedDocs.value ?? [] : []} canViewDocuments={canViewLinkedDocs}
+            canSelect={canUpdateNda && canViewLinkedDocs && !stakeholder.archived_at}
+            documentsLoading={canViewLinkedDocs && linkedDocs.loading}
+            documentsError={canViewLinkedDocs && linkedDocs.error}
+            onRetryDocuments={retryLinkedDocs} onSaved={retryNdas} />}
         </ResourcePanel>
       ) : null}
 
@@ -493,6 +473,11 @@ export function StakeholderDetail({
             <StakeholderDocumentUpload stakeholderId={id}
               canUploadNda={canUploadNda} canUploadOther={canUploadOther}
               onUploaded={retryLinkedDocs} />
+          ) : null}
+          {(canLinkNda || canLinkOther) && !stakeholder.archived_at ? (
+            <StakeholderDocumentPicker key={id} stakeholderId={id}
+              canLinkNda={canLinkNda} canLinkOther={canLinkOther}
+              onLinked={retryLinkedDocs} />
           ) : null}
           <ResourcePanel state={linkedDocs} label="Memuat dokumen stakeholder terkait"
             retry={retryLinkedDocs}>

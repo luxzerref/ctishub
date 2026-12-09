@@ -3,6 +3,9 @@ import { resolveDocumentFolder } from "@/modules/documents/catalog";
 import type { DocumentFile } from "@/modules/documents/catalog";
 import { providerIdentityChanged, registryInclude, summarizeRegistry } from "@/modules/documents/registry";
 import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/documents/registry-types";
+import { indexProvesMissing } from "@/modules/documents/identity-policy";
+import { resolveNdaValidity } from "@/modules/stakeholders/nda-reminders";
+import { normalizeNdaStage, normalizeNdaSelection } from "@/modules/stakeholders/nda-selection";
 
 /**
  * Single-file profile lookup. PostgreSQL ONLY, with no PROPFIND, HEAD or GET.
@@ -13,7 +16,7 @@ import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/docu
 export async function getDocumentDetailFromDatabase(
   folderKey: string,
   fileName: string,
-  options: { includeMetadata: boolean; useIndex: boolean },
+  options: { includeMetadata: boolean; useIndex: boolean; expectedDocumentId?: string },
 ): Promise<DocumentManagedFile | null> {
   if (!resolveDocumentFolder(folderKey) || !fileName || fileName.length > 240 ||
     fileName.includes("/") || fileName.includes("\\") ||
@@ -25,7 +28,7 @@ export async function getDocumentDetailFromDatabase(
         where: { folderKey_fileName: { folderKey, fileName } },
         include: {
           ...registryInclude,
-          versions: { orderBy: { versionNumber: "desc" }, take: 1 },
+          versions: { orderBy: { versionNumber: "desc" }, take: 20 },
         },
       })
       : Promise.resolve(null),
@@ -35,9 +38,16 @@ export async function getDocumentDetailFromDatabase(
       })
       : Promise.resolve(null),
   ]);
-  if (document?.archivedAt) return null;
+  if (document?.archivedAt || (options.expectedDocumentId && document?.id !== options.expectedDocumentId)) return null;
   if (!document && (!cached || cached.kind !== "file")) return null;
 
+  // NDA-specific metadata is projected only on an authorized NDA document profile.
+  const agreements = document && folderKey === "nda-pks" ? await prisma.stakeholderNda.findMany({
+    where: { documentId: document.id }, orderBy: { stakeholderId: "asc" },
+    select: { id: true, stakeholderId: true, ndaNumber: true, bssnNumber: true, stakeholderNumber: true,
+      bssnSignerName: true, bssnSignerTitle: true, stakeholderSignerName: true, stakeholderSignerTitle: true,
+      signedAt: true, effectiveAt: true, expiresAt: true, validityType: true, classification: true, notes: true, agreementStage: true, selectionStatus: true },
+  }) : null;
   const version = document?.versions[0];
   const size = cached?.sizeBytes ?? version?.sizeBytes ?? null;
   const safeSize = size !== null && size >= 0n &&
@@ -54,6 +64,8 @@ export async function getDocumentDetailFromDatabase(
     registry_status = "unregistered";
   } else if (document.archivePendingAt) {
     registry_status = "archiving";
+  } else if (!cached && options.useIndex && indexProvesMissing(await prisma.nextcloudFolderSync.findUnique({ where: { folderKey } }), document.updatedAt)) {
+    registry_status = "missing";
   } else if (providerIdentityChanged(file, document)) {
     registry_status = "changed";
   } else if (!cached || !document.providerFileId || !document.providerEtag ||
@@ -69,6 +81,24 @@ export async function getDocumentDetailFromDatabase(
   return {
     ...file,
     registry_status,
-    registry: document ? summarizeRegistry(document) : null,
+    registry: document ? {
+      ...summarizeRegistry(document),
+      ...(agreements ? { nda_agreements: agreements.map(nda => {
+        const validity = resolveNdaValidity(nda);
+        return { id: nda.id, stakeholder_id: nda.stakeholderId, nda_number: nda.ndaNumber,
+          bssn_number: nda.bssnNumber, stakeholder_number: nda.stakeholderNumber,
+          bssn_signer_name: nda.bssnSignerName, bssn_signer_title: nda.bssnSignerTitle,
+          stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
+          signed_at: nda.signedAt?.toISOString() ?? null, effective_at: nda.effectiveAt?.toISOString() ?? null,
+          expires_at: nda.expiresAt?.toISOString() ?? null, validity_type: validity.type,
+          validity_status: validity.status, validity_days: validity.days, classification: nda.classification, notes: nda.notes ?? null,
+          agreement_stage: normalizeNdaStage(nda.agreementStage), selection_status: normalizeNdaSelection(nda.selectionStatus) };
+      }) } : {}),
+      version_history: document.versions.map(item => ({
+        version_number: item.versionNumber, file_id: item.providerFileId ?? null,
+        observed_at: item.observedAt?.toISOString() ?? null,
+        size: item.sizeBytes !== null && item.sizeBytes >= 0n && item.sizeBytes <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(item.sizeBytes) : null,
+      })),
+    } : null,
   };
 }

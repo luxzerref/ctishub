@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { SectionHero } from "@/components/layout/section-hero";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { navigationGroups } from "@/config/navigation";
 
 describe("Shared CTIS section hero", () => {
   it("renders accessible, actual heading text without relying on sample KPI data", () => {
@@ -17,9 +19,20 @@ describe("Shared CTIS section hero", () => {
     expect(html).toContain("<h1");
     expect(html).toContain("Stakeholder");
     expect(html).toContain("Kelola direktori instansi.");
-    expect(html).toContain("DATA FIRST.");
-    expect(html).toContain("SCOPE RESPECTED.");
+    expect(html).not.toContain("DATA FIRST.");
+    expect(html).not.toContain("SCOPE RESPECTED.");
+    expect(html).not.toContain("hero-slogan");
     expect(html).toContain("section-hero");
+  });
+
+  it("hides redundant top-level breadcrumbs but preserves nested links", () => {
+    for (const path of ["/", ...navigationGroups.flatMap(group => group.items.map(item => item.href))]) {
+      expect(renderToStaticMarkup(createElement(Breadcrumbs, { pathname: path }))).toBe("");
+    }
+    const nested = renderToStaticMarkup(createElement(Breadcrumbs, { pathname: "/stakeholders/test-id" }));
+    expect(nested).toContain('href="/stakeholders"');
+    expect(nested).toContain('aria-current="page"');
+    expect(nested).toContain("Detail");
   });
 
   it.each([
@@ -48,6 +61,9 @@ describe("Shared CTIS section hero", () => {
     expect(css).toContain(".app-shell .section-hero");
     expect(css).toContain("--hero-dot:");
     expect(css).toContain("@media(max-width:640px)");
-    expect(css).toContain(".hero-slogan {display:none;}");
+    const compact = readFileSync(resolve("src/styles/ctis-primitives.css"), "utf8");
+    expect(compact).toContain(".section-hero");
+    expect(compact).toContain("min-height:116px");
+    expect(compact).toContain(".hero-slogan {display:none;}");
   });
 });

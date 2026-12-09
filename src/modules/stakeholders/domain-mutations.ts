@@ -4,10 +4,13 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { withPrismaTransaction } from "@/lib/with-prisma-transaction";
+import { assertUserPermission, UserPermissionDeniedError } from "@/modules/auth/authorization";
+import { ndaValidityTypes, normalizeNdaValidityType, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
+import { ndaAgreementStages, type NdaAgreementStage } from "@/modules/stakeholders/nda-selection";
 
 export class StakeholderDomainMutationError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409,
     readonly code: string,
     readonly field?: string,
   ) {
@@ -25,6 +28,15 @@ type MilestoneInput = {
 
 type NdaInput = {
   ndaNumber?: string;
+  bssnNumber?: string | null;
+  stakeholderNumber?: string | null;
+  bssnSignerName?: string | null;
+  bssnSignerTitle?: string | null;
+  stakeholderSignerName?: string | null;
+  stakeholderSignerTitle?: string | null;
+  validityType?: NdaValidityType;
+  agreementStage?: NdaAgreementStage;
+  documentId?: string | null;
   signedAt?: Date | null;
   effectiveAt?: Date | null;
   expiresAt?: Date | null;
@@ -209,10 +221,36 @@ export async function updateStakeholderMilestone(
 
 export function parseNdaInput(value: unknown, partial = false): NdaInput {
   if (!isRecord(value)) throw new StakeholderDomainMutationError(400, "INVALID_BODY");
-  validateKeys(value, ["nda_number", "signed_at", "effective_at", "expires_at", "owner_name", "document_reference", "classification", "notes"], partial);
-  if (!partial && !("nda_number" in value)) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
+  validateKeys(value, ["nda_number", "bssn_number", "stakeholder_number", "bssn_signer_name", "bssn_signer_title",
+    "stakeholder_signer_name", "stakeholder_signer_title", "validity_type", "document_id", "agreement_stage",
+    "signed_at", "effective_at", "expires_at", "owner_name", "document_reference", "classification", "notes"], partial);
   const result: NdaInput = {};
   if ("nda_number" in value) result.ndaNumber = readRequiredText(value.nda_number, "nda_number", 120);
+  if ("bssn_number" in value) result.bssnNumber = readText(value.bssn_number, "bssn_number", 120, true);
+  if ("stakeholder_number" in value) result.stakeholderNumber = readText(value.stakeholder_number, "stakeholder_number", 120, true);
+  if (!partial && !result.ndaNumber && !result.bssnNumber && !result.stakeholderNumber) {
+    throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD", "nda_number");
+  }
+  if ("bssn_signer_name" in value) result.bssnSignerName = readText(value.bssn_signer_name, "bssn_signer_name", 160, true);
+  if ("bssn_signer_title" in value) result.bssnSignerTitle = readText(value.bssn_signer_title, "bssn_signer_title", 160, true);
+  if ("stakeholder_signer_name" in value) result.stakeholderSignerName = readText(value.stakeholder_signer_name, "stakeholder_signer_name", 160, true);
+  if ("stakeholder_signer_title" in value) result.stakeholderSignerTitle = readText(value.stakeholder_signer_title, "stakeholder_signer_title", 160, true);
+  if ("validity_type" in value) {
+    if (typeof value.validity_type !== "string" || !(ndaValidityTypes as readonly string[]).includes(value.validity_type)) {
+      throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "validity_type");
+    }
+    result.validityType = value.validity_type as NdaValidityType;
+  }
+  if ("agreement_stage" in value) {
+    if (typeof value.agreement_stage !== "string" || !(ndaAgreementStages as readonly string[]).includes(value.agreement_stage)) throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "agreement_stage");
+    result.agreementStage = value.agreement_stage as NdaAgreementStage;
+  }
+  if ("document_id" in value) {
+    if (value.document_id !== null && (typeof value.document_id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(value.document_id))) {
+      throw new StakeholderDomainMutationError(400, "INVALID_FIELD", "document_id");
+    }
+    result.documentId = value.document_id as string | null;
+  }
   if ("signed_at" in value) result.signedAt = readDate(value.signed_at, "signed_at");
   if ("effective_at" in value) result.effectiveAt = readDate(value.effective_at, "effective_at");
   if ("expires_at" in value) result.expiresAt = readDate(value.expires_at, "expires_at");
@@ -223,116 +261,139 @@ export function parseNdaInput(value: unknown, partial = false): NdaInput {
   if (result.effectiveAt && result.expiresAt && result.expiresAt < result.effectiveAt) {
     throw new StakeholderDomainMutationError(400, "INVALID_DATE_ORDER", "expires_at");
   }
+  if (!partial || (result.validityType !== undefined && result.expiresAt !== undefined)) {
+    validateNdaValidity(result.validityType ?? normalizeNdaValidityType(undefined, result.expiresAt), result.expiresAt ?? null);
+  }
   return result;
 }
-
+function validateNdaValidity(type: NdaValidityType, expiresAt: Date | null) {
+  if ((type === "fixed") !== !!expiresAt) throw new StakeholderDomainMutationError(400, "INVALID_NDA_VALIDITY", "expires_at");
+}
 function ndaAuditDetails(input: NdaInput) {
   return { changed_fields: Object.keys(input).sort() };
 }
-
-export async function createStakeholderNda(
-  stakeholderId: string,
-  input: NdaInput,
-  actorId: string,
-): Promise<string> {
-  const ndaNumber = input.ndaNumber;
-  if (!ndaNumber) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
-  try {
-    return await prisma.$transaction(async (transaction) => {
-      await assertStakeholderExists(transaction, stakeholderId);
-      const nda = await transaction.stakeholderNda.create({
-        data: {
-          stakeholderId,
-          ndaNumber,
-          signedAt: input.signedAt ?? null,
-          effectiveAt: input.effectiveAt ?? null,
-          expiresAt: input.expiresAt ?? null,
-          ownerName: input.ownerName ?? null,
-          documentReference: input.documentReference ?? null,
-          classification: input.classification ?? null,
-          notes: input.notes ?? null,
-        },
-        select: { id: true },
-      });
-      await transaction.auditLog.create({
-        data: {
-          actorId,
-          action: "stakeholder.nda.created",
-          entityType: "stakeholder_nda",
-          entityId: nda.id,
-          message: "Stakeholder NDA metadata created.",
-          details: ndaAuditDetails(input),
-        },
-      });
-      await transaction.stakeholderActivity.create({
-        data: { stakeholderId, category: "nda", description: "Metadata NDA ditambahkan." },
-      });
-      return nda.id;
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new StakeholderDomainMutationError(409, "DUPLICATE_NDA_NUMBER", "nda_number");
-    }
-    throw error;
+async function validateNdaDocumentLink(tx: Prisma.TransactionClient, stakeholderId: string, documentId: string | null, actorId: string) {
+  // A formal NDA may only bind to an existing document-stakeholder relation.
+  // Preserve the document registry ACL, including when deliberately unlinking.
+  if (process.env.CTIS_DOCUMENT_REGISTRY_ENABLED !== "true") throw new StakeholderDomainMutationError(403, "DOCUMENT_REGISTRY_DISABLED");
+  for (const permission of ["documents:read", "administration:manage-master-data", "stakeholders:read", "activities:read", "stakeholder-nda:read"]) {
+    await assertUserPermission(tx, actorId, permission);
   }
+  if (!documentId) return;
+  const link = await tx.documentStakeholder.findFirst({
+    where: { documentId, stakeholderId, document: { folderKey: "nda-pks", archivedAt: null, archivePendingAt: null } },
+    select: { documentId: true },
+  });
+  if (!link) throw new StakeholderDomainMutationError(404, "NDA_DOCUMENT_NOT_LINKED", "document_id");
+}
+function ndaWriteError(error: unknown): never {
+  if (error instanceof UserPermissionDeniedError) throw new StakeholderDomainMutationError(403, "FORBIDDEN");
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") throw new StakeholderDomainMutationError(409, "DUPLICATE_NDA_NUMBER_OR_DOCUMENT");
+    if (error.code === "P2003" || error.code === "P2034") throw new StakeholderDomainMutationError(409, "NDA_RELATION_CHANGED");
+  }
+  throw error;
 }
 
-export async function updateStakeholderNda(
-  stakeholderId: string,
-  ndaId: string,
-  input: NdaInput,
-  actorId: string,
-): Promise<boolean> {
+export async function createStakeholderNda(stakeholderId: string, input: NdaInput, actorId: string, transaction?: Prisma.TransactionClient): Promise<string> {
+  const ndaNumber = input.ndaNumber ?? input.bssnNumber ?? input.stakeholderNumber;
+  if (!ndaNumber) throw new StakeholderDomainMutationError(400, "REQUIRED_FIELD");
+  const validityType = input.validityType ?? normalizeNdaValidityType(undefined, input.expiresAt);
+  validateNdaValidity(validityType, input.expiresAt ?? null);
+  if (input.agreementStage && !input.documentId) throw new StakeholderDomainMutationError(400, "NDA_DOCUMENT_NOT_LINKED");
   try {
-    return await prisma.$transaction(async (transaction) => {
-      const existing = await transaction.stakeholderNda.findFirst({
+    const operation = async (tx: Prisma.TransactionClient) => {
+      await assertStakeholderExists(tx, stakeholderId);
+      if (input.documentId) {
+        await assertUserPermission(tx, actorId, "stakeholder-nda:create");
+        await validateNdaDocumentLink(tx, stakeholderId, input.documentId, actorId);
+      }
+      const nda = await tx.stakeholderNda.create({
+        data: {
+          stakeholderId, ndaNumber, bssnNumber: input.bssnNumber ?? null, stakeholderNumber: input.stakeholderNumber ?? null,
+          bssnSignerName: input.bssnSignerName ?? null, bssnSignerTitle: input.bssnSignerTitle ?? null,
+          stakeholderSignerName: input.stakeholderSignerName ?? null, stakeholderSignerTitle: input.stakeholderSignerTitle ?? null,
+          validityType, documentId: input.documentId ?? null,
+          ...(input.agreementStage !== undefined ? { agreementStage: input.agreementStage } : {}),
+          signedAt: input.signedAt ?? null, effectiveAt: input.effectiveAt ?? null, expiresAt: input.expiresAt ?? null,
+          ownerName: input.ownerName ?? null, documentReference: input.documentReference ?? null,
+          classification: input.classification ?? null, notes: input.notes ?? null,
+        }, select: { id: true },
+      });
+      await tx.auditLog.create({ data: {
+        actorId, action: "stakeholder.nda.created", entityType: "stakeholder_nda", entityId: nda.id,
+        message: "Stakeholder NDA metadata created.", details: ndaAuditDetails(input),
+      } });
+      await tx.stakeholderActivity.create({ data: { stakeholderId, category: "nda", description: "Metadata NDA ditambahkan." } });
+      return nda.id;
+    };
+    return await (transaction ? operation(transaction) : prisma.$transaction(operation, { isolationLevel: "Serializable" }));
+  } catch (error) { return ndaWriteError(error); }
+}
+
+export async function updateStakeholderNda(stakeholderId: string, ndaId: string, input: NdaInput, actorId: string, transaction?: Prisma.TransactionClient): Promise<boolean> {
+  try {
+    const operation = async (tx: Prisma.TransactionClient) => {
+      const existing = await tx.stakeholderNda.findFirst({
         where: { id: ndaId, stakeholderId, stakeholder: { archivedAt: null } },
-        select: { id: true, effectiveAt: true, expiresAt: true },
+        select: { id: true, ndaNumber: true, bssnNumber: true, stakeholderNumber: true,
+          effectiveAt: true, expiresAt: true, validityType: true, documentId: true, agreementStage: true, selectionStatus: true },
       });
       if (!existing) return false;
-      if (input.ndaNumber !== undefined) {
-        const duplicate = await transaction.stakeholderNda.findFirst({
-          where: { stakeholderId, ndaNumber: input.ndaNumber, id: { not: ndaId } },
-          select: { id: true },
-        });
-        if (duplicate) throw new StakeholderDomainMutationError(409, "DUPLICATE_NDA_NUMBER", "nda_number");
-      }
       const effectiveAt = input.effectiveAt === undefined ? existing.effectiveAt : input.effectiveAt;
       const expiresAt = input.expiresAt === undefined ? existing.expiresAt : input.expiresAt;
+      const validityType = input.validityType ?? (input.expiresAt === undefined
+        ? normalizeNdaValidityType(existing.validityType, existing.expiresAt)
+        : normalizeNdaValidityType(input.expiresAt === null ? "unknown" : "fixed", input.expiresAt));
+      validateNdaValidity(validityType, expiresAt);
       if (effectiveAt && expiresAt && expiresAt < effectiveAt) {
         throw new StakeholderDomainMutationError(400, "INVALID_DATE_ORDER", "expires_at");
       }
+      const documentId = input.documentId === undefined ? existing.documentId : input.documentId;
+      if (existing.selectionStatus === "primary" && ((input.documentId !== undefined && input.documentId !== existing.documentId) || (input.agreementStage !== undefined && input.agreementStage !== "final"))) {
+        throw new StakeholderDomainMutationError(409, "NDA_PRIMARY_PROTECTED");
+      }
+      if (input.agreementStage !== undefined || (input.documentId !== undefined && input.documentId !== existing.documentId)) {
+        await assertUserPermission(tx, actorId, "stakeholder-nda:update");
+        await validateNdaDocumentLink(tx, stakeholderId, documentId, actorId);
+      }
+      if (input.agreementStage !== undefined && !documentId) throw new StakeholderDomainMutationError(400, "NDA_DOCUMENT_NOT_LINKED");
       const data: Prisma.StakeholderNdaUncheckedUpdateInput = {};
+      // Keep legacy unassigned numbers verbatim. Only a modern canonical number
+      // (already equal to one of the explicit party numbers) follows edits.
+      const bssn = input.bssnNumber === undefined ? existing.bssnNumber : input.bssnNumber;
+      const stakeholder = input.stakeholderNumber === undefined ? existing.stakeholderNumber : input.stakeholderNumber;
+      const modern = existing.ndaNumber === existing.bssnNumber || existing.ndaNumber === existing.stakeholderNumber;
       if (input.ndaNumber !== undefined) data.ndaNumber = input.ndaNumber;
+      else if (modern && (input.bssnNumber !== undefined || input.stakeholderNumber !== undefined)) {
+        data.ndaNumber = bssn ?? stakeholder ?? existing.ndaNumber;
+      }
+      if (input.bssnNumber !== undefined) data.bssnNumber = input.bssnNumber;
+      if (input.stakeholderNumber !== undefined) data.stakeholderNumber = input.stakeholderNumber;
+      if (input.bssnSignerName !== undefined) data.bssnSignerName = input.bssnSignerName;
+      if (input.bssnSignerTitle !== undefined) data.bssnSignerTitle = input.bssnSignerTitle;
+      if (input.stakeholderSignerName !== undefined) data.stakeholderSignerName = input.stakeholderSignerName;
+      if (input.stakeholderSignerTitle !== undefined) data.stakeholderSignerTitle = input.stakeholderSignerTitle;
+      if (input.documentId !== undefined) data.documentId = input.documentId;
+      if (input.agreementStage !== undefined) data.agreementStage = input.agreementStage;
       if (input.signedAt !== undefined) data.signedAt = input.signedAt;
       if (input.effectiveAt !== undefined) data.effectiveAt = input.effectiveAt;
       if (input.expiresAt !== undefined) data.expiresAt = input.expiresAt;
+      if (input.validityType !== undefined || input.expiresAt !== undefined) data.validityType = validityType;
       if (input.ownerName !== undefined) data.ownerName = input.ownerName;
       if (input.documentReference !== undefined) data.documentReference = input.documentReference;
       if (input.classification !== undefined) data.classification = input.classification;
       if (input.notes !== undefined) data.notes = input.notes;
-      await transaction.stakeholderNda.update({ where: { id: ndaId }, data });
-      await transaction.auditLog.create({
-        data: {
-          actorId,
-          action: "stakeholder.nda.updated",
-          entityType: "stakeholder_nda",
-          entityId: ndaId,
-          message: "Stakeholder NDA metadata updated.",
-          details: ndaAuditDetails(input),
-        },
-      });
-      await transaction.stakeholderActivity.create({
-        data: { stakeholderId, category: "nda", description: "Metadata NDA diperbarui." },
-      });
+      await tx.stakeholderNda.update({ where: { id: ndaId }, data });
+      await tx.auditLog.create({ data: {
+        actorId, action: "stakeholder.nda.updated", entityType: "stakeholder_nda", entityId: ndaId,
+        message: "Stakeholder NDA metadata updated.", details: ndaAuditDetails(input),
+      } });
+      await tx.stakeholderActivity.create({ data: { stakeholderId, category: "nda", description: "Metadata NDA diperbarui." } });
       return true;
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new StakeholderDomainMutationError(409, "DUPLICATE_NDA_NUMBER", "nda_number");
-    }
-    throw error;
-  }
+    };
+    return await (transaction ? operation(transaction) : prisma.$transaction(operation, { isolationLevel: "Serializable" }));
+  } catch (error) { return ndaWriteError(error); }
 }
 
 function validateCidr(value: string): string {

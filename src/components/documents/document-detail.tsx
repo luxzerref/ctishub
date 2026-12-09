@@ -8,7 +8,11 @@ import {
   DocumentFileActions, type DocumentFileActionScopes,
 } from "@/components/documents/document-file-actions";
 import { DocumentRegistryEditor } from "@/components/documents/document-registry-editor";
+import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
+import { ndaStageLabels, ndaSelectionLabels } from "@/modules/stakeholders/nda-selection";
 import { DocumentRelinkPanel } from "@/components/documents/document-relink-panel";
+import { DocumentReplacementPanel } from "@/components/documents/document-replacement-panel";
+import { registeredDocumentDetailHref } from "@/modules/documents/detail-links";
 import { DocumentPdfPreview } from "@/components/documents/document-pdf-preview";
 import type { DocumentRegistryScopes } from "@/components/documents/document-file-manager";
 import type { DocumentUploadScopes } from "@/components/documents/document-uploader";
@@ -29,6 +33,7 @@ type DocumentDetailProps = {
   registryScopes: DocumentRegistryScopes;
   uploadScopes: DocumentUploadScopes;
   fileActionScopes: DocumentFileActionScopes;
+  canUpdateNda?: boolean;
 };
 function displaySize(value: number | null): string {
   if (value === null) return "—";
@@ -56,7 +61,7 @@ function documentStatus(status?: string): string {
 
 export function DocumentDetail({
   folderKey, fileName, initialFile, initialError, initialMetadataEnabled,
-  registryScopes, uploadScopes, fileActionScopes,
+  registryScopes, uploadScopes, fileActionScopes, canUpdateNda = false,
 }: DocumentDetailProps) {
   const folder = resolveDocumentFolder(folderKey);
   // Server-rendered profile data is visible on first paint, without WebDAV.
@@ -68,6 +73,8 @@ export function DocumentDetail({
   const [verifyError, setVerifyError] = useState("");
   const [editing, setEditing] = useState(false);
   const [relinking, setRelinking] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const initialDocumentId = initialFile?.registry?.id;
   const [archivedMessage, setArchivedMessage] = useState("");
   const [feedback, setFeedback] = useState("");
   const [reload, setReload] = useState(0);
@@ -83,7 +90,7 @@ export function DocumentDetail({
       try {
         const response = await fetch(
           "/api/v1/documents/profile?folder=" + encodeURIComponent(folderKey) +
-            "&file=" + encodeURIComponent(fileName),
+            "&file=" + encodeURIComponent(fileName) + (initialDocumentId ? "&document=" + encodeURIComponent(initialDocumentId) : ""),
           { signal: controller.signal, cache: "no-store", credentials: "same-origin" },
         );
         const json = await response.json() as ProfileResponse;
@@ -104,7 +111,7 @@ export function DocumentDetail({
     }
     void updateMetadata();
     return () => controller.abort();
-  }, [folderKey, fileName, reload]);
+  }, [folderKey, fileName, initialDocumentId, reload]);
 
   const canRead = fileActionScopes.viewEnabled &&
     !!folder && (folder.key === "nda-pks" ? fileActionScopes.ndaRead :
@@ -116,7 +123,9 @@ export function DocumentDetail({
     (folder.key === "nda-pks" ? fileActionScopes.ndaWrite :
       folder.group === "stakeholder" ? fileActionScopes.stakeholderWrite : fileActionScopes.internalWrite);
   const canRelink = canManage && registryScopes.relinkEnabled &&
-    file?.registry_status === "missing" && !!file.registry;
+    (file?.registry_status === "missing" || file?.registry_status === "unverified" || file?.registry_status === "changed") && !!file.registry;
+  const canReview = canManage && registryScopes.relinkEnabled && registryScopes.indexEnabled === true &&
+    !!file?.registry && file.registry_status !== "archiving";
   // Unlike metadata edits/uploads, verification only reads the identity of
   // one Nextcloud file. Keep its CTA independent of upload and write grants.
   // The API still enforces administrator, metadata and category READ permissions.
@@ -130,6 +139,7 @@ export function DocumentDetail({
   const isPdf = file?.name.toLowerCase().endsWith(".pdf");
   const canEdit = canManage && healthy;
   const registry = file?.registry;
+  const canEditAgreement = folderKey === "nda-pks" && !!healthy && !!registry && registryScopes.enabled && metadataEnabled && registryScopes.canManage && fileActionScopes.ndaRead && (uploadScopes.nda || canUpdateNda);
   const listHref = "/documents?folder=" + encodeURIComponent(folderKey);
 
   async function verifyFile() {
@@ -214,9 +224,9 @@ export function DocumentDetail({
               </div>
             </div>
             <div className="document-profile-header-actions">
-              {canEdit ? (
+              {canEdit || canEditAgreement ? (
                 <button type="button" className="action-button secondary"
-                  onClick={() => { setEditing(current => !current); setRelinking(false); }}>
+                  onClick={() => { setEditing(current => !current); setRelinking(false); setReviewing(false); }}>
                   <Icon name="pencil" />{registry ? "Edit Metadata" : "Registrasi Metadata"}
                 </button>
               ) : null}
@@ -238,8 +248,12 @@ export function DocumentDetail({
                 </div>
               ) : null}
               {canRelink ? <button type="button" className="action-button secondary"
-                onClick={() => { setRelinking(current => !current); setEditing(false); }}>
+                onClick={() => { setRelinking(current => !current); setEditing(false); setReviewing(false); }}>
                 <Icon name="refresh-cw" />Perbaiki Tautan
+              </button> : null}
+              {canReview ? <button type="button" className="action-button secondary"
+                onClick={() => { setReviewing(current => !current); setEditing(false); setRelinking(false); }}>
+                <Icon name="refresh-cw" />Tinjau Versi / Pengganti
               </button> : null}
               <DocumentFileActions folderKey={folderKey} file={file}
                 allowRead={canRead && !!healthy}
@@ -248,6 +262,7 @@ export function DocumentDetail({
                 onArchived={message => {
                   setEditing(false);
                   setRelinking(false);
+                  setReviewing(false);
                   setArchivedMessage(message);
                 }} />
             </div>
@@ -255,9 +270,10 @@ export function DocumentDetail({
 
           {feedback ? <p className="documents-success" role="status">{feedback}</p> : null}
           {verifyError ? <p className="documents-error" role="alert">{verifyError}</p> : null}
-          {editing && canEdit ? (
+          {editing && (canEdit || canEditAgreement) ? (
             <DocumentRegistryEditor key={file.name + ":" + (registry?.revision ?? 0)}
               folderKey={folderKey} file={file as DocumentManagedFile}
+              canWriteRegistry={!!canEdit} canCreateNda={uploadScopes.nda} canUpdateNda={canUpdateNda}
               onClose={() => setEditing(false)} onSaved={() => {
                 setEditing(false);
                 setFeedback("Metadata dan hubungan stakeholder berhasil disimpan.");
@@ -268,7 +284,16 @@ export function DocumentDetail({
             <DocumentRelinkPanel key={registry?.id} file={file as DocumentManagedFile}
               onClose={() => setRelinking(false)} onSaved={() => {
                 setRelinking(false);
-                setFeedback("Tautan diperbaiki; buka kategori baru jika dokumen dipindahkan.");
+                if (registry) window.location.assign(registeredDocumentDetailHref(registry.id));
+              }} />
+          ) : null}
+
+          {reviewing && canReview && registry ? (
+            <DocumentReplacementPanel key={registry.id + ":" + registry.revision} folderKey={folderKey}
+              file={file as DocumentManagedFile} onClose={() => setReviewing(false)}
+              onSaved={() => {
+                setReviewing(false);
+                setFeedback("Versi baru tercatat. Metadata dan relasi tetap dipertahankan.");
                 refresh();
               }} />
           ) : null}
@@ -280,7 +305,7 @@ export function DocumentDetail({
                 <p>File tersimpan di Nextcloud dan ditampilkan melalui JUSTCTIS HUB.</p>
               </div></div>
               {isPdf && canRead && healthy ? (
-                <DocumentPdfPreview folderKey={folderKey} fileName={file.name} />
+                <DocumentPdfPreview key={registry?.revision ?? 0} folderKey={folderKey} fileName={file.name} documentId={registry?.id} />
               ) : (
                 <div className="document-profile-preview-empty">
                   <Icon name="file" />
@@ -302,8 +327,8 @@ export function DocumentDetail({
               </div></div>
               <dl className="document-profile-facts">
                 <div><dt>Judul</dt><dd>{registry?.title ?? file.name}</dd></div>
-                <div><dt>Nomor Referensi</dt><dd>{registry?.reference_number ?? "—"}</dd></div>
-                <div><dt>Tanggal Dokumen</dt><dd>{registry?.document_date
+                <div><dt>{folderKey === "nda-pks" ? "Referensi arsip (bukan nomor perjanjian)" : "Nomor Referensi"}</dt><dd>{registry?.reference_number ?? "—"}</dd></div>
+                <div><dt>{folderKey === "nda-pks" ? "Tanggal arsip dokumen" : "Tanggal Dokumen"}</dt><dd>{registry?.document_date
                   ? displayDate(registry.document_date + "T12:00:00Z") : "—"}</dd></div>
                 <div><dt>Kategori</dt><dd>{folder?.groupLabel} / {folder?.label}</dd></div>
                 <div><dt>Jenis</dt><dd>{file.name.split(".").pop()?.toUpperCase() ?? "FILE"}</dd></div>
@@ -313,6 +338,40 @@ export function DocumentDetail({
                 <div><dt>Revisi Metadata</dt><dd>{registry?.revision ?? "Belum diregistrasi"}</dd></div>
                 <div><dt>Catatan</dt><dd>{registry?.notes ?? "—"}</dd></div>
               </dl>
+              {folderKey === "nda-pks" && registry ? <div className="document-profile-relations">
+                <h3>Metadata Perjanjian NDA/PKS</h3>
+                <p className="document-profile-clarification">Metadata perjanjian dikelola di halaman ini melalui Edit Metadata. Profil stakeholder digunakan untuk memilih NDA utama. Metadata arsip tidak menentukan masa berlaku atau persetujuan.</p>
+                {registry.stakeholders.length ? registry.stakeholders.map(stakeholder => {
+                  const nda = registry.nda_agreements?.find(item => item.stakeholder_id === stakeholder.id);
+                  return <article className="stakeholder-record-card" key={stakeholder.id}>
+                    <div className="stakeholder-record-heading"><div><strong>{stakeholder.name}</strong>{nda ? <p>{ndaStageLabels[nda.agreement_stage ?? "unknown"]} · {ndaSelectionLabels[nda.selection_status ?? "unselected"]}</p> : null}</div><NdaValidityBadge status={nda?.validity_status ?? "missing"} days={nda?.validity_days ?? null} /></div>
+                    {nda ? <dl className="stakeholder-record-facts">
+                      <div><dt>Nomor BSSN</dt><dd>{nda.bssn_number ?? "—"}</dd></div>
+                      <div><dt>Nomor stakeholder</dt><dd>{nda.stakeholder_number ?? "—"}</dd></div>
+                      <div><dt>Penandatangan BSSN</dt><dd>{[nda.bssn_signer_name, nda.bssn_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
+                      <div><dt>Penandatangan stakeholder</dt><dd>{[nda.stakeholder_signer_name, nda.stakeholder_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
+                      <div><dt>Ditandatangani</dt><dd>{displayDate(nda.signed_at)}</dd></div>
+                      <div><dt>Berlaku mulai</dt><dd>{displayDate(nda.effective_at)}</dd></div>
+                      <div><dt>Berlaku hingga</dt><dd>{nda.validity_type === "indefinite" ? "Tanpa batas waktu" : nda.validity_type === "unknown" ? "Belum diketahui" : displayDate(nda.expires_at)}</dd></div>
+                      {nda.classification && nda.classification !== registry.classification ? <div><dt>Klasifikasi khusus perjanjian</dt><dd>{nda.classification}</dd></div> : null}
+                      {nda.notes && nda.notes !== registry.notes ? <div><dt>Catatan khusus perjanjian</dt><dd>{nda.notes}</dd></div> : null}
+                    </dl> : <p>Belum ada metadata perjanjian yang dikaitkan ke file ini.</p>}
+                    <Link className="action-button secondary" href={"/stakeholders/" + encodeURIComponent(stakeholder.id) + "?tab=nda&document=" + encodeURIComponent(registry.id)}>Pilih NDA utama di profil stakeholder</Link>
+                  </article>;
+                }) : <p>Kaitkan file ke stakeholder terlebih dahulu melalui Edit Metadata.</p>}
+              </div> : null}
+              {registry?.version_history?.length ? (
+                <div className="document-profile-relations">
+                  <h3>Riwayat Versi File</h3>
+                  <p className="document-profile-clarification">Maksimal 20 versi terakhir. Riwayat ini mencatat identitas, bukan salinan file fisik. Waktu adalah waktu observasi.</p>
+                  {registry.version_history.map(version => (
+                    <div key={version.version_number}>
+                      <strong>Versi {version.version_number}</strong>
+                      <p>{displayDate(version.observed_at)} · File ID: {version.file_id ?? "—"} · {displaySize(version.size)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               <div className="document-profile-relations">
                 <h3>Stakeholder Terkait</h3>
                 {registry?.stakeholders.length ? registry.stakeholders.map(item => (

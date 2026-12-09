@@ -18,6 +18,8 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const folderKey = url.searchParams.get("folder") ?? "";
   const fileName = url.searchParams.get("file") ?? "";
+  const documentId = url.searchParams.get("document") ?? undefined;
+  if (documentId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(documentId)) return error(400, "INVALID_DOCUMENT", "ID dokumen tidak valid.");
   const folder = resolveDocumentFolder(folderKey);
   if (!folder || !fileName || fileName.length > 240 ||
     fileName.includes("/") || fileName.includes("\\") ||
@@ -39,10 +41,12 @@ export async function GET(request: Request): Promise<Response> {
     metadataEnabled = grants.every(grant => grant.ok &&
       grant.actor.id === auth.actor.id);
   }
+  if (documentId && !metadataEnabled) return error(403, "FORBIDDEN", "Akses metadata ditolak.");
   try {
     const file = await getDocumentDetailFromDatabase(folderKey, fileName, {
       includeMetadata: metadataEnabled,
       useIndex: process.env.CTIS_DOCUMENT_INDEX_ENABLED === "true",
+      ...(documentId ? { expectedDocumentId: documentId } : {}),
     });
     if (!file) return error(404, "NOT_INDEXED",
       "Dokumen belum tercatat di database CTIS. Periksa registrasi atau sinkronisasi indeks.");

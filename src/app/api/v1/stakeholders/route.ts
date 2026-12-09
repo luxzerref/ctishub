@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     ) {
       return stakeholderApiError(401, "UNAUTHORIZED", "Authentication required.");
     }
-    if (query.ndaStatus && !ndaAuthorization.ok) {
+    if ((query.ndaStatus || query.ndaValidity) && !ndaAuthorization.ok) {
       return stakeholderApiError(403, "FORBIDDEN", "NDA filter access is not allowed.");
     }
 

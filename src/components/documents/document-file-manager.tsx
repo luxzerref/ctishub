@@ -136,7 +136,7 @@ export function DocumentFileManager({
         },
       );
       const json = await response.json() as {
-        data?: { count: number; skipped: boolean };
+        data?: { count: number; skipped: boolean; renamed?: number };
         error?: { message?: string };
       };
       if (!response.ok || !json.data) {
@@ -144,7 +144,8 @@ export function DocumentFileManager({
       }
       setSyncFeedback(json.data.skipped
         ? "Ada sinkronisasi yang lebih baru; data indeks tetap tersedia."
-        : json.data.count + " file/folder berhasil diperbarui pada indeks.");
+        : json.data.count + " file/folder berhasil diperbarui pada indeks." +
+          (json.data.renamed ? " " + json.data.renamed + " nama file diselaraskan; relasi tetap utuh." : ""));
       setRefresh(value => value + 1);
     } catch (caught) {
       setSyncError(caught instanceof Error ? caught.message : "Sinkronisasi gagal.");
@@ -272,7 +273,7 @@ export function DocumentFileManager({
                     ) : "—"}</td> : null}
                     <td data-label="Aksi">{file.kind === "file" ? (
                       <CtisNavLink intent="view" icon="eye" className="documents-view-button"
-                        href={documentDetailHref(selected, file.name)}>Lihat</CtisNavLink>
+                        href={documentDetailHref(selected, file.name, file.registry?.id)}>Lihat</CtisNavLink>
                     ) : "—"}</td>
                   </tr>
                 ))}

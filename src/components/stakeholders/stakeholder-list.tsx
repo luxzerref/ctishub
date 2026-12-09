@@ -8,6 +8,8 @@ import { CtisButton, CtisIconButton, CtisIconLink } from "@/components/ui/ctis-a
 import { CtisPagination } from "@/components/ui/ctis-pagination";
 import { CtisRowActions } from "@/components/ui/ctis-row-actions";
 import { CtisNotice } from "@/components/ui/ctis-notice";
+import { ndaValidityLabels, ndaValidityFilters } from "@/modules/stakeholders/nda-reminders";
+import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
 import { getStakeholderDisplayParts } from "@/modules/stakeholders/display";
 import { stakeholderYearDisplay } from "@/modules/stakeholders/year";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
@@ -27,7 +29,6 @@ import { StakeholderBulkUpdateForm } from "@/components/stakeholders/stakeholder
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
 import type { CreatedStakeholderNotice } from "@/modules/stakeholders/creation-notice";
 import type {
-  NdaStatusFilter,
   StakeholderListResult,
   StakeholderSortField,
   StakeholderStatusFilter,
@@ -62,11 +63,12 @@ const selectableColumns = [
   { id: "submitted", label: "Tahun pengajuan" },
   { id: "implemented", label: "Tahun mulai implementasi" },
   { id: "status", label: "Status" },
+  { id: "nda", label: "Masa berlaku NDA" },
 ] as const;
 type SelectableColumn = (typeof selectableColumns)[number]["id"];
 // Keep the initial table compact; other columns remain available in "Kolom".
 const defaultVisibleColumns: readonly SelectableColumn[] = [
-  "sector", "organization", "implemented", "status",
+  "sector", "organization", "implemented", "status", "nda",
 ];
 const statusLabels: Record<StakeholderStatusFilter, string> = {
   active: "Aktif",
@@ -75,12 +77,7 @@ const statusLabels: Record<StakeholderStatusFilter, string> = {
   queued: "Antrian",
   interested: "Minat",
 };
-const ndaLabels: Record<NdaStatusFilter, string> = {
-  active: "Aktif",
-  expired: "Kadaluwarsa",
-  missing: "Belum ada",
-  pending: "Proses",
-};
+
 
 export function StakeholderList({
   canCreate = false,
@@ -113,9 +110,9 @@ export function StakeholderList({
   const { options: ownershipTypes } = useReferenceOptions("ownership_type");
   const { options: subsectorTypes } = useReferenceOptions("industry_subsector", sectorId);
   const [ndaStatus, setNdaStatus] = useState("");
-  // Default to the registered stakeholder code order (e.g. SH0001, SH0002).
-  const [sort, setSort] = useState<StakeholderSortField>("name");
-  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  // The directory starts with the newest implementation year. Missing dates sort last on the server.
+  const [sort, setSort] = useState<StakeholderSortField>("implemented_at");
+  const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<StakeholderPageSize>(20);
   const [loading, setLoading] = useState(true);
@@ -164,7 +161,7 @@ export function StakeholderList({
       if (organizationType) query.set("stakeholder_type", organizationType);
       if (ownershipType) query.set("ownership_type", ownershipType);
       if (industrySubsector) query.set("industry_subsector", industrySubsector);
-      if (ndaStatus) query.set("nda_status", ndaStatus);
+      if (ndaStatus) query.set("nda_validity", ndaStatus);
       if (includeArchived) query.set("include_archived", "true");
 
       const [stakeholderResponse, sectorResponse] = await Promise.all([
@@ -199,7 +196,7 @@ export function StakeholderList({
     if (sort === field) setOrder((current) => (current === "asc" ? "desc" : "asc"));
     else {
       setSort(field);
-      setOrder("asc");
+      setOrder(field === "implemented_at" ? "desc" : "asc");
     }
     setPage(1);
   };
@@ -213,14 +210,27 @@ export function StakeholderList({
     setIndustrySubsector("");
     setNdaStatus("");
     setIncludeArchived(false);
-    setSort("name");
-    setOrder("asc");
+    setSort("implemented_at");
+    setOrder("desc");
     setPage(1);
   };
   const hasFilters = Boolean(searchInput || sectorId || status || ndaStatus || organizationType || ownershipType || industrySubsector || includeArchived);
   const count = (key: StakeholderStatusFilter) => result?.summary.status_counts[key] ?? 0;
+  // The API deliberately computes status counts with the status filter removed.
+  // Use that same scope as the denominator; never divide by the filtered row count.
+  const statusTotal = stakeholderStatuses.reduce((sum, key) => sum + count(key), 0);
+  const activeShare = statusTotal > 0 ? (count("active") / statusTotal) * 100 : 0;
   const ndaReminders = result?.access.nda ? result.summary.nda_reminders : null;
-  const sectorTotal = Math.max(1, result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0);
+  const sectorTotal = result?.summary.sectors.reduce((sum, sector) => sum + sector.count, 0) ?? 0;
+  const summaryStatuses = ["active", "in_progress", "queued", "interested", "expired"] as const;
+  const sortOptions: Array<{ field: StakeholderSortField; order: "asc" | "desc"; label: string }> = [
+    { field: "implemented_at", order: "desc", label: "Tahun implementasi · terbaru" },
+    { field: "implemented_at", order: "asc", label: "Tahun implementasi · terlama" },
+    { field: "name", order: "asc", label: "Nama · A–Z" },
+    { field: "name", order: "desc", label: "Nama · Z–A" },
+    { field: "status", order: "asc", label: "Status · naik" },
+    { field: "status", order: "desc", label: "Status · turun" },
+  ];
 
   async function changeArchiveState(id: string, archived: boolean) {
     const confirmation = archived
@@ -307,25 +317,40 @@ export function StakeholderList({
         <StakeholderBulkUpdateForm onUpdated={() => setRetry((current) => current + 1)} />
       ) : null}
       {result ? (
-        <section aria-label="Ringkasan stakeholder" className="stakeholder-summary">
-          <article className="stakeholder-total-card">
-            <span className="stakeholder-summary-eyebrow">DIREKTORI CTIS</span>
-            <h2>Jumlah Stakeholder</h2>
-            <strong>{result.summary.total}</strong>
-            <span aria-hidden="true" className="stakeholder-total-icon"><Icon name="building" /></span>
-            <span>entitas terdaftar</span>
-          </article>
-          <div aria-label="Jumlah berdasarkan status" className="stakeholder-status-cards">
-            {(["active", "expired", "in_progress", "queued"] as const).map((key) => (
-              <article className={`stakeholder-mini-card stakeholder-status-${key}`} key={key}>
-                <span>{statusLabels[key]}</span>
-                <strong>{count(key)}</strong>
-              </article>
-            ))}
-          </div>
+        <section aria-label="Ringkasan stakeholder" className="stakeholder-summary stakeholder-directory-summary" aria-busy={loading}>
+          <section className="panel stakeholder-achievement-panel" aria-labelledby="stakeholder-achievement-title">
+            <div className="panel-head">
+              <div><h2 id="stakeholder-achievement-title">Pencapaian Implementasi</h2>
+                <p>Ringkasan seluruh status dalam cakupan filter selain status implementasi</p></div>
+              <Icon name="chart" />
+            </div>
+            <div className="stakeholder-achievement-body">
+              <div className="stakeholder-achievement-totals">
+                <div><span>Jumlah stakeholder</span><strong>{statusTotal.toLocaleString("id-ID")}</strong>
+                  <small>{result.summary.total.toLocaleString("id-ID")} sesuai filter daftar</small></div>
+                <div><span>Proporsi stakeholder aktif</span>
+                  <strong className="stakeholder-active-share">{activeShare.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong>
+                  <small>{count("active")} dari {statusTotal} stakeholder</small></div>
+              </div>
+              <div className="stakeholder-status-stack" aria-hidden="true">
+                {statusTotal > 0 ? summaryStatuses.map(key => <span key={key} className={`stakeholder-status-fill-${key}`} style={{ width: `${count(key) / statusTotal * 100}%` }} />) : null}
+              </div>
+              <div aria-label="Jumlah berdasarkan status" className="stakeholder-status-cards stakeholder-status-grid">
+                {summaryStatuses.map((key) => (
+                  <button type="button" aria-pressed={status === key} key={key}
+                    className={`stakeholder-mini-card stakeholder-status-${key}`}
+                    onClick={() => { setStatus(current => current === key ? "" : key); setPage(1); }}
+                    title={status === key ? "Hapus filter " + statusLabels[key] : "Filter " + statusLabels[key]}>
+                    <span className="stakeholder-status-caption"><i aria-hidden="true" className={`stakeholder-status-dot stakeholder-status-fill-${key}`} />{statusLabels[key]}</span>
+                    <strong>{count(key).toLocaleString("id-ID")}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
           <section aria-labelledby="stakeholder-sector-chart-title" className="panel stakeholder-sector-chart">
             <div className="panel-head">
-              <h2 id="stakeholder-sector-chart-title">Distribusi Sektor</h2>
+              <div><h2 id="stakeholder-sector-chart-title">Distribusi Sektor</h2><p>{sectorTotal.toLocaleString("id-ID")} stakeholder sesuai filter</p></div>
               <button
                 aria-controls="stakeholder-sector-bars"
                 aria-expanded={sectorsExpanded}
@@ -346,7 +371,7 @@ export function StakeholderList({
                       <span
                         className={`sector-fill-${getSectorTone(sector.sector_code, sector.sector_name, sector.badge_tone)}`}
                         key={sector.sector_id ?? sector.sector_code}
-                        style={{ width: `${(sector.count / sectorTotal) * 100}%` }}
+                        style={{ width: `${sectorTotal ? (sector.count / sectorTotal) * 100 : 0}%` }}
                       />
                     ))}
                   </div>
@@ -366,9 +391,14 @@ export function StakeholderList({
         </section>
       ) : null}
 
-      <section aria-label="Filter daftar stakeholder" className="page-tools stakeholder-tools">
-        <label className="search-field stakeholder-search">
-          <span className="visually-hidden">Cari stakeholder, domain, atau PIC</span>
+      <section aria-label="Filter daftar stakeholder" className="panel stakeholder-filter-panel">
+        <div className="panel-head">
+          <div><h2>Filter Stakeholder</h2><p>{hasFilters ? "Filter aktif · " : ""}{result ? result.meta.total.toLocaleString("id-ID") + " data sesuai filter" : "Atur cakupan data"}</p></div>
+          <CtisButton intent="neutral" icon="refresh-cw" disabled={!hasFilters && sort === "implemented_at" && order === "desc"} onClick={resetFilters}>Reset filter</CtisButton>
+        </div>
+        <div className="stakeholder-filter-grid">
+          <label className="field stakeholder-filter-search">
+            <span>Pencarian</span>
           <input
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Cari stakeholder, domain, atau PIC"
@@ -376,16 +406,25 @@ export function StakeholderList({
             value={searchInput}
           />
         </label>
-        <label className="stakeholder-sector-filter">
-          <span className="visually-hidden">Filter sektor</span>
+        <label className="field stakeholder-filter-sort">
+          <span>Urutkan berdasarkan</span>
+          <select className="pill-select" value={sort + ":" + order} onChange={event => {
+            const option = sortOptions.find(item => item.field + ":" + item.order === event.target.value);
+            if (option) { setSort(option.field); setOrder(option.order); setPage(1); }
+          }}>
+            {sortOptions.map(option => <option key={option.field + ":" + option.order} value={option.field + ":" + option.order}>{option.label}</option>)}
+          </select>
+        </label>
+        <label className="field stakeholder-filter">
+          <span>Sektor</span>
           <select className="pill-select" onChange={(event) => { setSectorId(event.target.value); setIndustrySubsector(""); setPage(1); }} value={sectorId}>
             <option value="">Semua sektor</option>
             {sectorId === unassignedSectorFilter ? <option value={unassignedSectorFilter}>Belum ditetapkan</option> : null}
             {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
           </select>
         </label>
-        <label className="stakeholder-filter">
-          <span className="visually-hidden">Filter jenis organisasi</span>
+        <label className="field stakeholder-filter">
+          <span>Jenis organisasi</span>
           <select className="pill-select" value={organizationType}
             onChange={(event) => { setOrganizationType(event.target.value); setPage(1); }}>
             <option value="">Semua jenis organisasi</option>
@@ -393,26 +432,26 @@ export function StakeholderList({
             {organizationTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
         </label>
-        <label className="stakeholder-filter">
-          <span className="visually-hidden">Filter ownership</span>
+        <label className="field stakeholder-filter">
+          <span>Kepemilikan</span>
           <select className="pill-select" value={ownershipType}
             onChange={(event) => { setOwnershipType(event.target.value); setPage(1); }}>
-            <option value="">Semua ownership</option>
+            <option value="">Semua kepemilikan</option>
             <option value="__unassigned__">Belum diisi</option>
             {ownershipTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
         </label>
-        <label className="stakeholder-filter">
-          <span className="visually-hidden">Filter subsektor</span>
+        <label className="field stakeholder-filter">
+          <span>Subsektor</span>
           <select className="pill-select" value={industrySubsector} disabled={!sectorId || sectorId === unassignedSectorFilter}
             onChange={(event) => { setIndustrySubsector(event.target.value); setPage(1); }}>
-            <option value="">Semua subsektor</option>
+            <option value="">{!sectorId || sectorId === unassignedSectorFilter ? "Pilih sektor terlebih dahulu" : "Semua subsektor"}</option>
             <option value="__unassigned__">Belum diisi</option>
             {subsectorTypes.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
         </label>
-        <label className="stakeholder-filter">
-          <span className="visually-hidden">Filter status stakeholder</span>
+        <label className="field stakeholder-filter">
+          <span>Status implementasi</span>
           <select className="pill-select" onChange={(event) => {
             const value = event.target.value;
             setStatus(stakeholderStatuses.find((item) => item === value) ?? "");
@@ -422,8 +461,8 @@ export function StakeholderList({
             {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
-        <label className="stakeholder-filter">
-          <span className="visually-hidden">Filter status NDA</span>
+        <label className="field stakeholder-filter">
+          <span>Masa berlaku NDA</span>
           <select
             className="pill-select"
             disabled={Boolean(result && !result.access.nda)}
@@ -432,9 +471,11 @@ export function StakeholderList({
             value={ndaStatus}
           >
             <option value="">{result && !result.access.nda ? "NDA terbatas" : "Semua NDA"}</option>
-            {result?.access.nda ? Object.entries(ndaLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>) : null}
+            {result?.access.nda ? ndaValidityFilters.map(key => <option key={key} value={key}>{key === "missing" || key === "not_selected" ? ndaValidityLabels[key] : "NDA utama · " + ndaValidityLabels[key]}</option>) : null}
           </select>
         </label>
+        </div>
+        <div className="stakeholder-filter-footer">
         {canRestore ? (
           <label className="stakeholder-archived-filter">
             <input
@@ -445,7 +486,6 @@ export function StakeholderList({
             <span>Tampilkan arsip</span>
           </label>
         ) : null}
-        {hasFilters ? <button className="action-button secondary" onClick={resetFilters} type="button">Reset filter</button> : null}
         <details className="stakeholder-column-chooser">
           <summary>Kolom</summary>
           <div aria-label="Pilih kolom tabel stakeholder" className="stakeholder-column-options" role="group">
@@ -469,11 +509,12 @@ export function StakeholderList({
             </button>
           </div>
         </details>
+        </div>
       </section>
 
       {ndaReminders && (ndaReminders.expired > 0 || ndaReminders.expiring_30_days > 0) ? (
         <p className="stakeholder-readonly-note" role="status">
-          <Icon name="bell" /> Pengingat NDA formal: {ndaReminders.expired} sudah kedaluwarsa
+          <Icon name="bell" /> Pengingat NDA utama: {ndaReminders.expired} sudah kedaluwarsa
           dan {ndaReminders.expiring_30_days} akan kedaluwarsa dalam 30 hari.
           Buka tab NDA & Persetujuan pada stakeholder terkait untuk meninjau tanggalnya.
         </p>
@@ -519,6 +560,9 @@ export function StakeholderList({
           <CtisTableView className="table-wrap ctis-mobile-table-wrap" view={tableView} onViewChange={setTableView}
             cardControls={
               <div className="ctis-table-view-sort" role="group" aria-label="Urutkan stakeholder">
+                <button type="button" aria-pressed={sort === "implemented_at"} onClick={() => setSortField("implemented_at")}>
+                  Tahun implementasi{sort === "implemented_at" ? (order === "asc" ? " ↑" : " ↓") : ""}
+                </button>
                 <button type="button" aria-pressed={sort === "name"} onClick={() => setSortField("name")}>
                   Nama{sort === "name" ? (order === "asc" ? " ↑" : " ↓") : ""}
                 </button>
@@ -545,12 +589,19 @@ export function StakeholderList({
                   {visibleColumns.has("pic") ? <th scope="col">PIC</th> : null}
                   {visibleColumns.has("whitelist") ? <th scope="col">Aset Whitelist</th> : null}
                   {visibleColumns.has("submitted") ? <th scope="col">Tahun pengajuan</th> : null}
-                  {visibleColumns.has("implemented") ? <th scope="col">Tahun mulai implementasi</th> : null}
+                  {visibleColumns.has("implemented") ? (
+                    <th aria-sort={sort === "implemented_at" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
+                      <button className="table-sort" onClick={() => setSortField("implemented_at")} type="button">
+                        Tahun mulai implementasi{sort === "implemented_at" ? (order === "asc" ? " ↑" : " ↓") : ""}
+                      </button>
+                    </th>
+                  ) : null}
                   {visibleColumns.has("status") ? (
                     <th aria-sort={sort === "status" ? (order === "asc" ? "ascending" : "descending") : "none"} scope="col">
                       <button className="table-sort" onClick={() => setSortField("status")} type="button">Status</button>
                     </th>
                   ) : null}
+                  {result.access.nda && visibleColumns.has("nda") ? <th scope="col">Masa berlaku NDA</th> : null}
                   <th scope="col">Aksi</th>
                 </tr>
               </thead>
@@ -577,6 +628,10 @@ export function StakeholderList({
                     {visibleColumns.has("submitted") ? <td data-label="Tahun pengajuan">{stakeholderYearDisplay(stakeholder.submitted_at)}</td> : null}
                     {visibleColumns.has("implemented") ? <td data-label="Tahun implementasi">{stakeholderYearDisplay(stakeholder.implemented_at)}</td> : null}
                     {visibleColumns.has("status") ? <td data-label="Status"><span className={`status-chip stakeholder-badge stakeholder-badge-${stakeholder.status}`}>{statusLabels[stakeholder.status as StakeholderStatusFilter] ?? stakeholder.status}</span></td> : null}
+                    {result.access.nda && visibleColumns.has("nda") ? <td data-label="Masa berlaku NDA"><Link className="nda-validity-list" href={"/stakeholders/" + encodeURIComponent(stakeholder.id) + "?tab=nda"}>
+                      {ndaValidityFilters.filter(key => (stakeholder.nda_validity_counts?.[key] ?? 0) > 0).map(key => <NdaValidityBadge key={key} status={key} count={stakeholder.nda_validity_counts?.[key] ?? 0} />)}
+                      {!stakeholder.nda_validity_counts ? "—" : null}
+                    </Link></td> : null}
                     <td data-label="Aksi">
                       <CtisRowActions label={`Aksi ${stakeholder.name}`}>
                         <CtisIconLink label={`Lihat stakeholder ${stakeholder.name}`} icon="eye" intent="view" href={`/stakeholders/${encodeURIComponent(stakeholder.id)}`} />

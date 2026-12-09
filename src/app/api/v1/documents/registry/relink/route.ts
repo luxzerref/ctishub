@@ -65,7 +65,7 @@ function handleError(caught: unknown): Response {
     const messages: Record<DocumentRelinkError["code"], string> = {
       INVALID_REQUEST: "Data perbaikan tautan tidak valid.",
       NOT_REGISTERED: "Metadata dokumen tidak ditemukan atau sedang diarsipkan.",
-      NOT_MISSING: "File dengan nama lama masih terlihat di Nextcloud. Muat ulang dahulu.",
+      NOT_MISSING: "Identitas lama masih terlihat atau tidak dapat dipastikan pada nama lama. Periksa file atau tinjau perubahan versi.",
       FILE_ID_UNAVAILABLE: "Dokumen lama tidak memiliki File ID Nextcloud yang dapat diverifikasi.",
       NO_MATCH: "Tidak ditemukan file dengan identitas yang sama.",
       CANDIDATE_CHANGED: "Identitas atau ETag file kandidat berubah. Cari ulang dahulu.",
@@ -73,6 +73,7 @@ function handleError(caught: unknown): Response {
       REVISION_CONFLICT: "Metadata telah berubah. Muat ulang daftar sebelum mencoba lagi.",
       LISTING_INCOMPLETE: "Daftar file terlalu panjang untuk diverifikasi penuh. Perlu pemeriksaan admin.",
       AMBIGUOUS_MATCH: "Ditemukan lebih dari satu lokasi dengan File ID yang sama. Perlu pemeriksaan admin.",
+      NDA_LINK_REQUIRED: "Dokumen masih terkait NDA formal. Kembalikan ke kategori NDA/PKS atau tinjau referensi perjanjiannya.",
     };
     return error(caught.status, caught.code, messages[caught.code]);
   }

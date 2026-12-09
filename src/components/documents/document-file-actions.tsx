@@ -20,9 +20,9 @@ export type DocumentFileActionScopes = {
 
 type ListedFile = DocumentFile & Partial<Pick<DocumentManagedFile, "registry_status" | "registry">>;
 
-export function documentFileUrl(folderKey: string, fileName: string, mode: "preview" | "download"): string {
+export function documentFileUrl(folderKey: string, fileName: string, mode: "preview" | "download", documentId?: string): string {
   return "/api/v1/documents/nextcloud/file?folder=" + encodeURIComponent(folderKey)
-    + "&file=" + encodeURIComponent(fileName) + "&mode=" + mode;
+    + "&file=" + encodeURIComponent(fileName) + "&mode=" + mode + (documentId ? "&document=" + encodeURIComponent(documentId) : "");
 }
 
 export function DocumentFileActions({
@@ -86,7 +86,7 @@ export function DocumentFileActions({
             <Icon name="eye" />Lihat
           </button> : null}
           <a className="action-button documents-download-button"
-            href={documentFileUrl(folderKey, file.name, "download")}
+            href={documentFileUrl(folderKey, file.name, "download", file.registry?.id)}
             title="Unduh melalui JUSTCTIS tanpa membuka Nextcloud">
             <Icon name="download" />Unduh
           </a>

@@ -15,9 +15,11 @@ import {
   type ActivityStatus,
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
+import { buildCalendarYear, calendarYearRanges, mergeCalendarActivities } from "@/modules/activities/calendar-year";
+import { calendarDayMarker, calendarHolidayCoverage } from "@/modules/activities/calendar-holidays";
 import { activityCoversJakartaDate, addCalendarDays, formatJakartaDateTime, getJakartaToday, jakartaDateToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
 
-type CalendarView = "month" | "week";
+type CalendarView = "year" | "month" | "week";
 
 function mondayOfWeek(date: string): string {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -51,37 +53,44 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
   const [retry, setRetry] = useState(0);
 
   const visibleDates = useMemo(() => {
+    if (view === "year") return [];
     if (view === "month") return monthRange(selectedDate);
     const start = mondayOfWeek(selectedDate);
     return Array.from({ length: 7 }, (_, index) => addCalendarDays(start, index));
   }, [selectedDate, view]);
 
+  const selectedYear = selectedDate.slice(0, 4);
+  const queryRanges = useMemo(() => view === "year" ? calendarYearRanges(selectedYear) : [{
+    from: visibleDates[0], to: addCalendarDays(visibleDates[visibleDates.length - 1], 1),
+  }], [view, selectedYear, visibleDates]);
+  const yearMonths = useMemo(() => view === "year" && !loading && !error ? buildCalendarYear(selectedYear, activities) : [],
+    [view, loading, error, selectedYear, activities]);
+
   const load = useCallback(async (signal: AbortSignal) => {
-    const from = jakartaDateToUtc(visibleDates[0]);
-    const to = jakartaDateToUtc(addCalendarDays(visibleDates[visibleDates.length - 1], 1));
-    if (!from || !to) {
-      setError(true);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError(false);
     try {
-      const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
-      if (activityType) query.set("activity_type", activityType);
-      if (status) query.set("status", status);
-      if (stakeholderId) query.set("stakeholder_id", stakeholderId);
-      if (pic.trim()) query.set("pic", pic.trim());
-      const response = await fetch(`/api/v1/activities/calendar?${query}`, { cache: "no-store", signal });
-      if (!response.ok) throw new Error("Calendar request failed.");
-      const result = (await response.json()) as { data: ActivityDto[] };
-      if (!signal.aborted) setActivities(result.data);
+      const pages = await Promise.all(queryRanges.map(async range => {
+        const from = jakartaDateToUtc(range.from);
+        const to = jakartaDateToUtc(range.to);
+        if (!from || !to) throw new Error("Invalid calendar range.");
+        const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+        if (activityType) query.set("activity_type", activityType);
+        if (status) query.set("status", status);
+        if (stakeholderId) query.set("stakeholder_id", stakeholderId);
+        if (pic.trim()) query.set("pic", pic.trim());
+        const response = await fetch(`/api/v1/activities/calendar?${query}`, { cache: "no-store", signal });
+        if (!response.ok) throw new Error("Calendar request failed.");
+        const result = (await response.json()) as { data: ActivityDto[] };
+        return result.data;
+      }));
+      if (!signal.aborted) setActivities(mergeCalendarActivities(pages));
     } catch {
       if (!signal.aborted) setError(true);
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [activityType, pic, stakeholderId, status, visibleDates]);
+  }, [activityType, pic, stakeholderId, status, queryRanges]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,16 +127,22 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
       setSelectedDate((date) => addCalendarDays(date, direction * 7));
       return;
     }
+    if (view === "year") {
+      setSelectedDate(date => String(Number(date.slice(0, 4)) + direction).padStart(4, "0") + "-01-01");
+      return;
+    }
     const [year, month] = selectedDate.split("-").map(Number);
     const next = new Date(Date.UTC(year, month - 1 + direction, 1));
     setSelectedDate(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-01`);
   }
 
-  const heading = view === "month"
+  const heading = view === "year" ? selectedYear : view === "month"
     ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" })
         .format(new Date(`${selectedDate}T12:00:00Z`))
     : `${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" }).format(new Date(`${visibleDates[0]}T12:00:00Z`))} – ${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(`${visibleDates[6]}T12:00:00Z`))}`;
   const currentMonth = selectedDate.slice(0, 7);
+  const todayDate = getJakartaToday();
+  const monthLabel = (date: string) => new Intl.DateTimeFormat("id-ID", { month: "long", timeZone: "Asia/Jakarta" }).format(new Date(date + "T12:00:00Z"));
   const weekDays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
   return (
@@ -183,34 +198,85 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
             <CtisButton intent="view" icon="clock" onClick={() => setSelectedDate(getJakartaToday())}>Hari Ini</CtisButton>
           </div>
           <div aria-label="Tampilan kalender" className="activity-calendar-view-switch">
+            <button aria-pressed={view === "year"} className={view === "year" ? "active" : ""} onClick={() => setView("year")} type="button">Tahun</button>
             <button aria-pressed={view === "month"} className={view === "month" ? "active" : ""} onClick={() => setView("month")} type="button">Bulan</button>
             <button aria-pressed={view === "week"} className={view === "week" ? "active" : ""} onClick={() => setView("week")} type="button">Minggu</button>
           </div>
         </header>
+        <div className="activity-calendar-legend" aria-label="Arti warna kalender">
+          {activityStatuses.map(key => <span key={key}><i aria-hidden="true" className={"calendar-status-dot calendar-status-" + key.toLowerCase()} />{activityStatusLabels[key]}</span>)}
+          <span><i aria-hidden="true" className="calendar-holiday-marker" />Akhir pekan / libur nasional</span>
+          <span><i aria-hidden="true" className="calendar-holiday-marker calendar-leave-marker" />Cuti bersama</span>
+          <span><i aria-hidden="true" className="calendar-today-marker" />Hari ini</span>
+        </div>
+        {!(view === "year" ? calendarHolidayCoverage(selectedYear) : visibleDates.every(date => calendarHolidayCoverage(date.slice(0, 4)))) ? (
+          <p className="activity-calendar-holiday-note">Daftar libur resmi tersedia untuk 2024–2027. Di luar cakupan tersebut, hanya akhir pekan yang ditandai.</p>
+        ) : null}
         {loading ? <LoadingState label="Memuat agenda kalender" lines={4} /> : null}
         {error ? <ErrorState description="Agenda kalender tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} /> : null}
         {!loading && !error && activities.length === 0 ? (
           <EmptyState description="Belum ada kegiatan pada rentang tanggal dan filter ini." title="Agenda kosong" />
         ) : null}
-        {!loading && !error ? (
+        {!loading && !error && view === "year" ? (
+          <div className="activity-calendar-year-body">
+            <div className="activity-calendar-year-summary">
+              <strong>{activities.length.toLocaleString("id-ID")} kegiatan pada {selectedYear}</strong>
+              <span>Klik bulan untuk tampilan bulanan atau tanggal untuk minggu terkait. Angka kecil menunjukkan jumlah agenda pada hari itu.</span>
+            </div>
+            <div className="activity-calendar-year-grid" aria-label={"Kalender tahun " + selectedYear}>
+              {yearMonths.map(month => (
+                <section className="activity-calendar-year-month" key={month.firstDate}>
+                  <button type="button" className="activity-calendar-year-month-title"
+                    onClick={() => { setSelectedDate(month.firstDate); setView("month"); }}
+                    aria-label={"Buka " + monthLabel(month.firstDate) + ", " + month.total + " kegiatan"}>
+                    <strong>{monthLabel(month.firstDate)}</strong><small>{month.total.toLocaleString("id-ID")} kegiatan</small>
+                  </button>
+                  <div className="activity-calendar-year-days">
+                    {weekDays.map((day, index) => <span className={"activity-calendar-year-weekday" + (index >= 5 ? " is-weekend" : "")} key={day}>{day}</span>)}
+                    {Array.from({ length: month.offset }, (_, index) => <span aria-hidden="true" key={"blank-" + index} />)}
+                    {month.days.map(day => {
+                      const label = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(day.date + "T12:00:00Z"));
+                      const marker = calendarDayMarker(day.date);
+                      const summary = label + (marker ? ", " + marker.label : "") + ", " + day.total + " kegiatan" + (day.statuses.length ? ", " + day.statuses.map(key => activityStatusLabels[key]).join(", ") : "");
+                      return <button type="button" key={day.date} aria-label={summary} title={summary}
+                        aria-current={day.date === todayDate ? "date" : undefined}
+                        className={"activity-calendar-year-day" + (marker ? " is-holiday holiday-" + marker.kind : "") + (day.total ? " has-events" : "") + (day.date === todayDate ? " is-today" : "")}
+                        onClick={() => { setSelectedDate(day.date); setView("week"); }}>
+                        <span>{Number(day.date.slice(-2))}</span>
+                        {day.total ? <span className="activity-calendar-year-count">{day.total}</span> : null}
+                        <span className="activity-calendar-year-dots" aria-hidden="true">
+                          {day.statuses.map(key => <i className={"calendar-status-dot calendar-status-" + key.toLowerCase()} key={key} />)}
+                        </span>
+                      </button>;
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+            <p className="activity-calendar-year-note">Total tahunan menghitung setiap kegiatan satu kali. Kegiatan lintas hari atau bulan dapat terlihat pada beberapa tanggal dan bulan.</p>
+          </div>
+        ) : null}
+        {!loading && !error && view !== "year" ? (
           <div className="activity-calendar-scroll" role="region" tabIndex={0}
             aria-label={`Tabel kalender ${heading}, geser horizontal untuk melihat hari lain`}>
             <p className="activity-calendar-scroll-hint">Geser ke samping untuk melihat hari lainnya.</p>
             <div aria-label={`Kalender ${heading}`} className={`activity-calendar-grid activity-calendar-${view}`}>
-            {weekDays.map((day) => <div className="activity-calendar-weekday" key={day}>{day}</div>)}
+            {weekDays.map((day, index) => <div className={"activity-calendar-weekday" + (index >= 5 ? " is-weekend" : "")} key={day}>{day}</div>)}
             {visibleDates.map((date) => {
               const dayEvents = activities.filter((activity) => eventCoversDate(activity, date));
-              const today = date === getJakartaToday();
+              const today = date === todayDate;
+              const marker = calendarDayMarker(date);
               const isOutsideMonth = view === "month" && date.slice(0, 7) !== currentMonth;
               return (
                 <section
-                  aria-label={`${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(`${date}T12:00:00Z`))}, ${dayEvents.length} kegiatan`}
-                  className={`activity-calendar-day${today ? " is-today" : ""}${isOutsideMonth ? " outside-month" : ""}`}
+                  aria-label={`${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(`${date}T12:00:00Z`))}${marker ? ", " + marker.label : ""}, ${dayEvents.length} kegiatan`}
+                  className={`activity-calendar-day${marker ? " is-holiday holiday-" + marker.kind : ""}${today ? " is-today" : ""}${isOutsideMonth ? " outside-month" : ""}`}
                   key={date}
                 >
-                  <button className="activity-calendar-date" onClick={() => { setSelectedDate(date); setView("week"); }} type="button">
+                  <button className="activity-calendar-date" aria-current={today ? "date" : undefined} title={marker?.label} onClick={() => { setSelectedDate(date); setView("week"); }} type="button">
                     {Number(date.slice(-2))}
                   </button>
+                  {marker && marker.kind !== "weekend" ? <span className="activity-calendar-holiday-label" title={marker.label}>{marker.label}</span> : null}
                   <div className="activity-calendar-events">
                     {dayEvents.map((activity) => {
                       const startsOnDate = utcToJakartaDateTime(activity.starts_at).date === date;

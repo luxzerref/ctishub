@@ -86,6 +86,14 @@ describe("Nextcloud PDF / archive adapter", () => {
     expect(mock.mock.calls).toHaveLength(2);
   });
 
+  it("does not read file bytes if the registered ID or ETag differs", async () => {
+    for (const expectedIdentity of [{ fileId: "999", etag: '"etag1"' }, { fileId: "123", etag: '"old"' }]) {
+      const mock = provider();
+      await expect(fetchDocumentBytes({ ...target, expectedIdentity }, "preview", env, mock as typeof fetch))
+        .rejects.toMatchObject({ code: "STALE_FILE" });
+      expect(mock.mock.calls.some(call => call[1].method === "GET")).toBe(false);
+    }
+  });
   it("limits bytes and forbids Office inline previews", async () => {
     expect(MAX_DOCUMENT_READ_BYTES).toBe(25 * 1024 * 1024);
     await expect(boundedFileBytes(new Response("hi", {

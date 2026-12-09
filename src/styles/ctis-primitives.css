@@ -102,3 +102,167 @@
 .calendar-ics-status--ready { color:var(--ctis-save-fg); }
 .calendar-ics-status--duplicate { color:var(--ctis-archive-fg); }
 .calendar-ics-status--invalid { color:var(--ctis-danger-fg); }
+
+/* NDA agreement metadata and date validity — separate from implementation status. */
+:root[data-theme] .app-shell .nda-form-group-title { grid-column:1/-1; font-weight:650; color:var(--ink); border-bottom:1px solid var(--edge); padding:6px 0; margin:0; }
+:root[data-theme] .app-shell .nda-validity-list { display:flex; flex-wrap:wrap; gap:6px; align-items:center; color:inherit; text-decoration:none; }
+:root[data-theme] .app-shell .nda-validity-badge { display:inline-flex; max-width:100%; align-items:center; border:1px solid transparent; border-radius:5px; padding:4px 8px; font-size:11px; line-height:1.4; font-weight:600; white-space:normal; }
+:root[data-theme] .app-shell .nda-validity-active { background:#e0efe6; color:#306849; border-color:#aed2bb; }
+:root[data-theme] .app-shell .nda-validity-expiring { background:#fff0ce; color:#86591b; border-color:#e6cc8c; }
+:root[data-theme] .app-shell .nda-validity-today { background:#fce4d1; color:#98461f; border-color:#edc29d; }
+:root[data-theme] .app-shell .nda-validity-expired { background:#f7dce3; color:#9b3048; border-color:#e6aab9; }
+:root[data-theme] .app-shell .nda-validity-indefinite { background:#e0ebf8; color:#365e8a; border-color:#b9cfe8; }
+:root[data-theme] .app-shell .nda-validity-pending { background:#eae1f8; color:#6c5099; border-color:#d3c1ea; }
+:root[data-theme] .app-shell :is(.nda-validity-unknown,.nda-validity-missing) { background:#e8ebf0; color:#566276; border-color:#c9d0da; }
+
+:root[data-theme] .app-shell .nda-document-editor-body { display:grid; gap:12px; padding:16px; }
+:root[data-theme] .app-shell .nda-primary-choice { display:grid; gap:10px; padding:12px; border:1px solid var(--edge); border-radius:8px; }
+:root[data-theme] .app-shell .nda-validity-not_selected { background:#e8ebf0; color:#566276; border-color:#c9d0da; }
+
+/* Unified NDA editor: a single form, separate logical sections. */
+:root[data-theme] .app-shell .nda-unified-fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; gap:14px; }
+:root[data-theme] .app-shell .nda-unified-section { display:grid; gap:12px; min-width:0; padding-top:8px; }
+:root[data-theme] .app-shell .nda-unified-fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); align-items:start; }
+:root[data-theme] .app-shell .nda-legacy-fields { border:1px solid var(--edge); border-radius:8px; padding:12px; min-width:0; }
+:root[data-theme] .app-shell .nda-legacy-fields summary { cursor:pointer; font-weight:600; }
+:root[data-theme] .app-shell .nda-legacy-fields > :not(summary) { margin-top:10px; }
+
+
+/* Compact workspace headers; primary navigation already identifies top-level pages. */
+:root[data-theme] .app-shell .section-hero {
+  min-height:116px;height:auto;padding:18px 28px;margin-bottom:16px;gap:12px;
+}
+:root[data-theme] .app-shell .section-hero .hero-copy {max-width:100%;}
+:root[data-theme] .app-shell .section-hero h1 {font-size:clamp(27px,2.7vw,39px);margin:7px 0 6px;}
+:root[data-theme] .app-shell .hero-slogan {display:none;}
+
+/* Stakeholder directory: consistent scope, complete status counts, readable filters. */
+:root[data-theme] .app-shell .stakeholder-directory-summary {
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;align-items:start;
+}
+:root[data-theme] .app-shell .stakeholder-achievement-panel,
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-chart {grid-column:auto;min-width:0;border-radius:9px;}
+:root[data-theme] .app-shell .stakeholder-achievement-panel .panel-head {min-height:49px;padding:10px 15px;gap:8px;}
+:root[data-theme] .app-shell .stakeholder-achievement-panel .panel-head > .ui-icon {flex-shrink:0;color:var(--menu-accent);width:20px;height:20px;}
+:root[data-theme] .app-shell .stakeholder-achievement-panel .panel-head h2,
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-chart .panel-head h2 {font-size:13px;text-transform:none;white-space:normal;}
+:root[data-theme] .app-shell .stakeholder-achievement-body {display:grid;gap:12px;padding:14px;}
+:root[data-theme] .app-shell .stakeholder-achievement-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+:root[data-theme] .app-shell .stakeholder-achievement-totals > div {display:grid;gap:3px;min-width:0;}
+:root[data-theme] .app-shell .stakeholder-achievement-totals span {color:var(--secondary);font-size:12px;}
+:root[data-theme] .app-shell .stakeholder-achievement-totals strong {font:700 clamp(25px,3vw,36px)/1.15 var(--tech);color:var(--ink);font-variant-numeric:tabular-nums;}
+:root[data-theme] .app-shell .stakeholder-achievement-totals strong.stakeholder-active-share {color:var(--mint);}
+:root[data-theme] .app-shell .stakeholder-achievement-totals small {font-size:10px;color:var(--muted);}
+:root[data-theme] .app-shell .stakeholder-status-stack {display:flex;overflow:hidden;height:9px;border-radius:99px;background:var(--panel3);}
+:root[data-theme] .app-shell .stakeholder-status-stack > span {height:100%;flex:0 0 auto;}
+:root[data-theme] .app-shell .stakeholder-status-fill-active {background:#78af94;}
+:root[data-theme] .app-shell .stakeholder-status-fill-in_progress {background:#7ebbd5;}
+:root[data-theme] .app-shell .stakeholder-status-fill-queued {background:#d9b875;}
+:root[data-theme] .app-shell .stakeholder-status-fill-interested {background:#b5a3d3;}
+:root[data-theme] .app-shell .stakeholder-status-fill-expired {background:#e69cab;}
+:root[data-theme] .app-shell .stakeholder-status-dot {display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 8px;}
+:root[data-theme] .app-shell .stakeholder-status-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:7px;}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-mini-card {
+  min-width:0;min-height:60px;align-items:flex-start;padding:9px;border-radius:7px;
+  box-shadow:none;cursor:pointer;text-align:left;font:inherit;background:var(--panel2);
+}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-status-caption {display:flex;align-items:center;gap:5px;white-space:normal;overflow-wrap:anywhere;}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-mini-card strong {font-size:22px;line-height:1.2;margin-top:4px;}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-mini-card:hover {border-color:var(--menu-accent);}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-mini-card[aria-pressed="true"] {border-color:var(--menu-accent);background:var(--menu-tint);box-shadow:inset 0 0 0 1px var(--menu-accent);}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-mini-card:focus-visible {outline:2px solid var(--menu-accent);outline-offset:2px;}
+:root[data-theme] .app-shell .stakeholder-status-grid .stakeholder-status-interested strong {color:var(--purple);}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-body {min-height:0;max-height:none;overflow:visible;padding:14px;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-body[hidden] {display:none;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-legend {grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:9px 14px;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-legend li {align-items:flex-start;font-size:11px;line-height:1.45;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-dot {margin-top:4px;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-legend li > span:nth-child(2) {flex:1;overflow:visible;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;}
+:root[data-theme] .app-shell .stakeholder-directory-summary .stakeholder-sector-legend strong {margin-left:auto;line-height:1.55;}
+:root[data-theme] .app-shell .stakeholder-filter-panel {margin-bottom:14px;overflow:visible;border-radius:9px;}
+:root[data-theme] .app-shell .stakeholder-filter-panel .panel-head {gap:10px;flex-wrap:wrap;}
+:root[data-theme] .app-shell .stakeholder-filter-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px;}
+:root[data-theme] .app-shell .stakeholder-filter-grid > .field {min-width:0;display:grid;gap:6px;align-content:start;grid-column:span 2;margin:0;}
+:root[data-theme] .app-shell .stakeholder-filter-grid > .stakeholder-filter-search {grid-column:span 4;}
+:root[data-theme] .app-shell .stakeholder-filter-grid > .field > span {color:var(--secondary);font:500 12px/1.4 var(--sans);text-transform:none;}
+:root[data-theme] .app-shell .stakeholder-filter-grid .pill-select,
+:root[data-theme] .app-shell .stakeholder-filter-grid input[type="search"] {width:100%;max-width:none;min-width:0;height:40px;font-size:12px;}
+:root[data-theme] .app-shell .stakeholder-filter-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:0 14px 12px;}
+:root[data-theme] .app-shell .stakeholder-filter-panel .stakeholder-column-chooser {margin-left:auto;}
+@media(max-width:1200px) {
+  :root[data-theme] .app-shell .stakeholder-directory-summary {grid-template-columns:1fr;}
+  :root[data-theme] .app-shell .stakeholder-filter-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  :root[data-theme] .app-shell .stakeholder-filter-grid > .field {grid-column:auto;}
+  :root[data-theme] .app-shell .stakeholder-filter-grid > .stakeholder-filter-search {grid-column:auto;}
+}
+@media(max-width:640px) {
+  :root[data-theme] .app-shell .section-hero {min-height:100px;padding:16px;margin-bottom:12px;}
+  :root[data-theme] .app-shell .section-hero h1 {font-size:clamp(24px,6vw,31px);}
+  :root[data-theme] .app-shell .stakeholder-filter-grid {grid-template-columns:1fr;gap:10px;padding:12px;}
+  :root[data-theme] .app-shell .stakeholder-status-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  :root[data-theme] .app-shell .stakeholder-achievement-totals {gap:8px;}
+}
+
+
+/* Calendar year overview and shared status legend. Status and theme accent
+ * are independent; the current date follows the user's chosen theme. */
+:root[data-theme] .app-shell .activity-calendar-legend {display:flex;flex-wrap:wrap;gap:8px 17px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center;font-size:11px;color:var(--secondary);}
+:root[data-theme] .app-shell .activity-calendar-legend > span {display:inline-flex;gap:6px;align-items:center;}
+:root[data-theme] .app-shell .calendar-status-dot {display:inline-block;flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--muted);}
+:root[data-theme] .app-shell .calendar-status-scheduled {background:var(--cyan);}
+:root[data-theme] .app-shell .calendar-status-ongoing {background:var(--ctis-archive-fg);}
+:root[data-theme] .app-shell .calendar-status-completed {background:var(--ctis-save-fg);}
+:root[data-theme] .app-shell .calendar-status-cancelled {background:var(--ctis-danger-fg);}
+:root[data-theme] .app-shell .calendar-today-marker {display:inline-block;width:12px;height:12px;border:1px solid var(--menu-accent);border-radius:3px;background:var(--menu-tint);}
+:root[data-theme] .app-shell .activity-calendar-year-body {padding:14px;min-width:0;}
+:root[data-theme] .app-shell .activity-calendar-year-summary {display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 16px;margin-bottom:13px;}
+:root[data-theme] .app-shell .activity-calendar-year-summary strong {font-size:15px;color:var(--ink);}
+:root[data-theme] .app-shell .activity-calendar-year-summary > span,.activity-calendar-year-note {font-size:11px;color:var(--secondary);}
+:root[data-theme] .app-shell .activity-calendar-year-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+:root[data-theme] .app-shell .activity-calendar-year-month {min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--panel);}
+:root[data-theme] .app-shell .activity-calendar-year-month-title {display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer;text-align:left;font:inherit;}
+:root[data-theme] .app-shell .activity-calendar-year-month-title strong {font-size:13px;}
+:root[data-theme] .app-shell .activity-calendar-year-month-title small {font-size:10px;color:var(--secondary);}
+:root[data-theme] .app-shell .activity-calendar-year-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:22px repeat(6,35px);gap:3px;padding:8px;}
+:root[data-theme] .app-shell .activity-calendar-year-weekday {text-align:center;align-self:center;color:var(--muted);font:9px var(--mono);}
+:root[data-theme] .app-shell .activity-calendar-year-day {position:relative;display:flex;align-items:center;flex-direction:column;justify-content:flex-start;min-width:0;padding:3px 0 1px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--ink);font:11px/1.2 var(--mono);cursor:pointer;}
+:root[data-theme] .app-shell .activity-calendar-year-day.has-events {background:var(--panel3);border-color:var(--line);}
+:root[data-theme] .app-shell .activity-calendar-year-day.is-today {border-color:var(--menu-accent);background:var(--menu-tint);}
+:root[data-theme] .app-shell .activity-calendar-year-count {position:absolute;right:2px;top:2px;max-width:42%;overflow:hidden;text-overflow:ellipsis;font:8px/1 var(--mono);color:var(--secondary);}
+:root[data-theme] .app-shell .activity-calendar-year-dots {display:flex;gap:2px;justify-content:center;margin-top:auto;margin-bottom:2px;max-width:100%;}
+:root[data-theme] .app-shell .activity-calendar-year-dots .calendar-status-dot {width:5px;height:5px;}
+:root[data-theme] .app-shell :is(.activity-calendar-year-day,.activity-calendar-year-month-title):hover {border-color:var(--menu-accent);background:var(--menu-tint);}
+:root[data-theme] .app-shell :is(.activity-calendar-year-day,.activity-calendar-year-month-title):focus-visible {outline:2px solid var(--menu-accent);outline-offset:-2px;}
+:root[data-theme] .app-shell .activity-calendar-year-note {margin:12px 0 0;}
+@media(max-width:1050px) {
+  :root[data-theme] .app-shell .activity-calendar-year-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:640px) {
+  :root[data-theme] .app-shell .activity-calendar-year-grid {grid-template-columns:minmax(0,1fr);}
+  :root[data-theme] .app-shell .activity-calendar-year-body {padding:10px;}
+  :root[data-theme] .app-shell .activity-calendar-year-days {grid-template-rows:22px repeat(6,40px);}
+}
+
+
+/* Calendar day markings are independent of the event status palette. */
+:root[data-theme] .app-shell :is(.activity-calendar-weekday,.activity-calendar-year-weekday).is-weekend {
+  color:var(--ctis-danger-fg);font-weight:600;
+}
+:root[data-theme] .app-shell :is(.activity-calendar-day,.activity-calendar-year-day).is-holiday {
+  background:color-mix(in srgb,var(--ctis-danger-bg) 56%,var(--panel));
+}
+:root[data-theme] .app-shell :is(.activity-calendar-day,.activity-calendar-year-day).holiday-leave {
+  background:color-mix(in srgb,var(--ctis-danger-bg) 30%,var(--panel));border-style:dashed;border-color:var(--ctis-danger-border);
+}
+:root[data-theme] .app-shell .activity-calendar-day.is-holiday .activity-calendar-date,
+:root[data-theme] .app-shell .activity-calendar-year-day.is-holiday > span:first-child {
+  color:var(--ctis-danger-fg);font-weight:600;
+}
+:root[data-theme] .app-shell :is(.activity-calendar-day,.activity-calendar-year-day).is-holiday.is-today {
+  border:1px solid var(--menu-accent);box-shadow:inset 0 0 0 1px var(--menu-accent);
+}
+:root[data-theme] .app-shell .activity-calendar-year-day.is-holiday:hover {border-color:var(--menu-accent);}
+:root[data-theme] .app-shell .calendar-holiday-marker {width:12px;height:12px;border:1px solid var(--ctis-danger-border);background:var(--ctis-danger-bg);border-radius:3px;}
+:root[data-theme] .app-shell .calendar-leave-marker {border-style:dashed;background:color-mix(in srgb,var(--ctis-danger-bg) 30%,var(--panel));}
+:root[data-theme] .app-shell .activity-calendar-holiday-label {display:block;color:var(--ctis-danger-fg);font-size:10px;line-height:1.35;padding:2px 4px;overflow-wrap:anywhere;}
+:root[data-theme] .app-shell .activity-calendar-holiday-note {margin:0;padding:8px 16px;border-bottom:1px solid var(--line);font-size:11px;color:var(--secondary);}
