@@ -81,7 +81,12 @@ describe("Stakeholder submission and implementation date precision", () => {
       expect(read).toContain(`${field}_at_precision:`);
     }
     expect(detail).toContain("Tanggal lengkap:");
-    expect(detail).toContain("formatDate(nda.expires_at)");
+    // NDA dates now render in the dedicated selection panel, not the profile shell.
+    const ndaSelection = source("src/components/stakeholders/stakeholder-nda-selection.tsx");
+    expect(detail).toContain("<StakeholderNdaSelection");
+    expect(ndaSelection).toContain("<dt>Berlaku hingga</dt>");
+    expect(ndaSelection).toContain('record.validity_type === "indefinite" ? "Tanpa batas waktu" : record.validity_type === "unknown" ? "Belum diketahui" : date(record.expires_at)');
+    expect(ndaSelection).toContain('value.slice(0, 10).split("-").reverse().join("-")');
     expect(detail).toContain("formatDate(stakeholder.csirt.last_verified_at)");
   });
 
