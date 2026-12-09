@@ -309,6 +309,12 @@ Riwayat versi JUSTCTIS mencatat metadata identitas hingga 20 versi terakhir pada
 
 Kegiatan yang dicatat pada Kegiatan & Tim dapat ditampilkan pada Kalender. Isi judul, jenis kegiatan aktif dari Master Data, tanggal/jam, status dan informasi yang diketahui. Hubungkan stakeholder dan dokumen yang sesuai. Jangan menyamakan agenda terjadwal dengan bukti bahwa kegiatan sudah dilaksanakan.
 
+### Tampilan kalender
+
+Gunakan tombol Tahun, Bulan, atau Minggu. Mode Tahun menampilkan 12 kalender mini, jumlah kegiatan per bulan dan indikator status per tanggal. Klik judul bulan untuk membuka kalender bulanan, atau klik tanggal untuk membuka minggu terkait. Panah periode memindahkan tahun/bulan/minggu sesuai mode; Hari Ini kembali ke tanggal sekarang dalam mode yang dipilih. Filter jenis, status, PIC dan stakeholder berlaku pada ketiga mode. Total tahunan menghitung setiap ID kegiatan sekali; kegiatan lintas bulan dapat muncul pada beberapa bulan.
+
+Legenda warna: biru/sian = Terjadwal, kuning = Berlangsung, hijau = Selesai, merah muda = Dibatalkan. Bingkai Hari ini mengikuti aksen tema, bukan status kegiatan. Warna tidak menentukan jenis kegiatan. Agenda lampau tidak otomatis berubah menjadi Selesai.
+
 ### Impor iCalendar (.ics)
 
 1. Buka **Kalender → Import .ics** dan pilih file.
