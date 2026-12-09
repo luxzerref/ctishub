@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
 import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholder-linked-documents";
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
+import { StakeholderDocumentPicker } from "@/components/stakeholders/stakeholder-document-picker";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
 import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
@@ -155,6 +156,8 @@ export function StakeholderDetail({
   canViewLinkedDocs = false,
   canUploadNda = false,
   canUploadOther = false,
+  canLinkNda = false,
+  canLinkOther = false,
   canCreateIpAsset = false,
   canUpdateIpAsset = false,
   canUpdateCsirt = false,
@@ -169,6 +172,8 @@ export function StakeholderDetail({
   canViewLinkedDocs?: boolean;
   canUploadNda?: boolean;
   canUploadOther?: boolean;
+  canLinkNda?: boolean;
+  canLinkOther?: boolean;
   canCreateIpAsset?: boolean;
   canUpdateIpAsset?: boolean;
   canUpdateCsirt?: boolean;
@@ -493,6 +498,11 @@ export function StakeholderDetail({
             <StakeholderDocumentUpload stakeholderId={id}
               canUploadNda={canUploadNda} canUploadOther={canUploadOther}
               onUploaded={retryLinkedDocs} />
+          ) : null}
+          {(canLinkNda || canLinkOther) && !stakeholder.archived_at ? (
+            <StakeholderDocumentPicker key={id} stakeholderId={id}
+              canLinkNda={canLinkNda} canLinkOther={canLinkOther}
+              onLinked={retryLinkedDocs} />
           ) : null}
           <ResourcePanel state={linkedDocs} label="Memuat dokumen stakeholder terkait"
             retry={retryLinkedDocs}>

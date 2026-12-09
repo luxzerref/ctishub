@@ -47,6 +47,7 @@ export default async function StakeholderDetailPage({
     documentsAuthorization.ok && documentManagerAuthorization.ok && activityReadAuthorization.ok;
   const linkedUploadEnabled = linkedDocsEnabled &&
     process.env.CTIS_NEXTCLOUD_UPLOAD_ENABLED === "true";
+  const linkPermissions = documentsAuthorization.ok ? documentsAuthorization.actor.permissions : new Set<string>();
 
   return (
     <PermissionPage permission="stakeholders:read">
@@ -64,6 +65,8 @@ export default async function StakeholderDetailPage({
         canViewLinkedDocs={linkedDocsEnabled}
         canUploadNda={linkedUploadEnabled && ndaCreateAuthorization.ok}
         canUploadOther={linkedUploadEnabled && updateAuthorization.ok}
+        canLinkNda={linkedDocsEnabled && ndaCreateAuthorization.ok && linkPermissions.has("stakeholders:read") && linkPermissions.has("stakeholder-nda:read")}
+        canLinkOther={linkedDocsEnabled && updateAuthorization.ok && linkPermissions.has("stakeholders:read")}
         id={id}
       />
     </PermissionPage>
