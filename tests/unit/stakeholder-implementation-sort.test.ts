@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Ordering and query validation are pure checks; no test database is needed.
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+
 import { buildOrderBy, parseStakeholderListQuery } from "@/modules/stakeholders/read";
 
 describe("Directory implementation date ordering", () => {
