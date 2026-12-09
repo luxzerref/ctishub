@@ -33,6 +33,13 @@ describe("Documents show a single list action with a full profile", () => {
     expect(stakeholder).toContain('label: "NDA & Persetujuan"');
     expect(stakeholder).toContain('label: "Dokumen"');
     expect(stakeholder).toContain("StakeholderLinkedDocuments");
-    expect(stakeholder).toContain('doc.folder_key === "nda-pks"');
+    expect(stakeholder).toContain("<StakeholderNdaSelection");
+    expect(stakeholder).not.toContain("<DocumentNdaForm");
+    const selection = readFileSync("src/components/stakeholders/stakeholder-nda-selection.tsx", "utf8");
+    expect(selection).toContain('doc.folder_key === "nda-pks"');
+    expect(detail).toContain("<DocumentNdaEditor");
+    const documentEditor = readFileSync("src/components/documents/document-nda-editor.tsx", "utf8");
+    expect(documentEditor).toContain("<DocumentNdaForm");
+    expect(documentEditor).toContain("record.document_id === documentId || !record.document_id");
   });
 });

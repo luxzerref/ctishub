@@ -8,9 +8,9 @@ export type NdaValidityType = (typeof ndaValidityTypes)[number];
 export const ndaValidityLabels = {
   active: "Aktif", expiring: "Segera berakhir", today: "Berakhir hari ini",
   expired: "Kedaluwarsa", indefinite: "Tanpa batas waktu",
-  unknown: "Belum diketahui", pending: "Belum berlaku", missing: "Belum ada NDA",
+  unknown: "Belum diketahui", pending: "Belum berlaku", missing: "Belum ada NDA", not_selected: "Belum dipilih",
 } as const;
-export type NdaValidityStatus = Exclude<keyof typeof ndaValidityLabels, "missing">;
+export type NdaValidityStatus = Exclude<keyof typeof ndaValidityLabels, "missing" | "not_selected">;
 export type NdaValidityFilter = keyof typeof ndaValidityLabels;
 export const ndaValidityFilters = Object.keys(ndaValidityLabels) as NdaValidityFilter[];
 

@@ -5,6 +5,7 @@ import { providerIdentityChanged, registryInclude, summarizeRegistry } from "@/m
 import type { DocumentManagedFile, DocumentRegistryStatus } from "@/modules/documents/registry-types";
 import { indexProvesMissing } from "@/modules/documents/identity-policy";
 import { resolveNdaValidity } from "@/modules/stakeholders/nda-reminders";
+import { normalizeNdaStage, normalizeNdaSelection } from "@/modules/stakeholders/nda-selection";
 
 /**
  * Single-file profile lookup. PostgreSQL ONLY, with no PROPFIND, HEAD or GET.
@@ -45,7 +46,7 @@ export async function getDocumentDetailFromDatabase(
     where: { documentId: document.id }, orderBy: { stakeholderId: "asc" },
     select: { id: true, stakeholderId: true, ndaNumber: true, bssnNumber: true, stakeholderNumber: true,
       bssnSignerName: true, bssnSignerTitle: true, stakeholderSignerName: true, stakeholderSignerTitle: true,
-      signedAt: true, effectiveAt: true, expiresAt: true, validityType: true, classification: true },
+      signedAt: true, effectiveAt: true, expiresAt: true, validityType: true, classification: true, agreementStage: true, selectionStatus: true },
   }) : null;
   const version = document?.versions[0];
   const size = cached?.sizeBytes ?? version?.sizeBytes ?? null;
@@ -90,7 +91,8 @@ export async function getDocumentDetailFromDatabase(
           stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
           signed_at: nda.signedAt?.toISOString() ?? null, effective_at: nda.effectiveAt?.toISOString() ?? null,
           expires_at: nda.expiresAt?.toISOString() ?? null, validity_type: validity.type,
-          validity_status: validity.status, validity_days: validity.days, classification: nda.classification };
+          validity_status: validity.status, validity_days: validity.days, classification: nda.classification,
+          agreement_stage: normalizeNdaStage(nda.agreementStage), selection_status: normalizeNdaSelection(nda.selectionStatus) };
       }) } : {}),
       version_history: document.versions.map(item => ({
         version_number: item.versionNumber, file_id: item.providerFileId ?? null,

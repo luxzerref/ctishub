@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { CtisNotice } from "@/components/ui/ctis-notice";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { StakeholderEditForm } from "@/components/stakeholders/stakeholder-edit-form";
@@ -13,8 +12,7 @@ import { StakeholderLinkedDocuments } from "@/components/stakeholders/stakeholde
 import { StakeholderDocumentUpload } from "@/components/stakeholders/stakeholder-document-upload";
 import { StakeholderDocumentPicker } from "@/components/stakeholders/stakeholder-document-picker";
 import { StakeholderIpCsvUpload } from "@/components/stakeholders/stakeholder-ip-csv-upload";
-import { ndaExpiryReminder } from "@/modules/stakeholders/nda-reminders";
-import { NdaValidityBadge } from "@/components/stakeholders/nda-validity-badge";
+import { StakeholderNdaSelection } from "@/components/stakeholders/stakeholder-nda-selection";
 import { MasterDataBadge } from "@/components/stakeholders/master-data-badge";
 import { dashboardCtisVisual } from "@/components/dashboard/dashboard-category-visual";
 import { classificationName } from "@/modules/stakeholders/managed-classification";
@@ -32,7 +30,6 @@ import {
   StakeholderCsirtForm,
   StakeholderIpAssetForm,
   StakeholderMilestoneForm,
-  StakeholderNdaForm,
   StakeholderStatusSummaryForm,
 } from "@/components/stakeholders/stakeholder-related-forms";
 import type {
@@ -153,7 +150,6 @@ export function StakeholderDetail({
   canArchive = false,
   canRestore = false,
   canManageProgress = false,
-  canCreateNda = false,
   canUpdateNda = false,
   canViewLinkedDocs = false,
   canUploadNda = false,
@@ -186,7 +182,6 @@ export function StakeholderDetail({
   const { options: supervisors } = useReferenceOptions("sector_supervisor", undefined, true);
   const { options: ctisLabels } = useReferenceOptions("ctis_label", undefined, true);
   const requestedTab = searchParams.get("tab");
-  const requestedNdaDocument = searchParams.get("document") ?? undefined;
   const visibleTabs = canViewLinkedDocs
     ? detailTabs : detailTabs.filter(tab => tab.id !== "documents");
   const activeTab: TabId = visibleTabs.find(({ id: tabId }) => tabId === requestedTab)?.id ?? "overview";
@@ -463,58 +458,12 @@ export function StakeholderDetail({
 
       {activeTab === "nda" ? (
         <ResourcePanel state={ndas} label="Memuat NDA dan persetujuan" retry={retryNdas}>
-          {(data) => (
-            <section aria-labelledby="stakeholder-nda-title" className="panel">
-              <div className="panel-head"><div><h2 id="stakeholder-nda-title">NDA & Persetujuan</h2><p>Metadata perjanjian, masa berlaku dan keputusan yang tercatat</p></div></div>
-              {requestedNdaDocument && !data.some(nda => nda.document_id === requestedNdaDocument) && data.length > 0 ? <CtisNotice tone="info">Jika perjanjian sudah tercatat, edit catatan yang ada dan pilih dokumen terkait. Jangan membuat catatan ganda.</CtisNotice> : null}
-              {canCreateNda && !stakeholder.archived_at && (!canViewLinkedDocs || linkedDocs.value !== null || linkedDocs.error) ? <StakeholderNdaForm
-                key={"new-" + ndas.retry + "-" + (linkedDocs.value ? "docs" : "loading") + "-" + (requestedNdaDocument ?? "")}
-                onSaved={retryNdas} stakeholderId={id}
-                {...(canViewLinkedDocs && linkedDocs.value && !linkedDocs.error ? { documents: linkedDocs.value } : {})}
-                usedDocumentIds={data.flatMap(nda => nda.document_id ? [nda.document_id] : [])}
-                {...(requestedNdaDocument ? { preferredDocumentId: requestedNdaDocument } : {})}
-                initiallyOpen={!!requestedNdaDocument && data.length === 0 && !!linkedDocs.value} /> : null}
-              {data.length ? <div className="stakeholder-record-list">{data.map((nda) => (
-                <article className="stakeholder-record-card" key={`${nda.id}-${ndas.retry}`}>
-                  <div className="stakeholder-record-heading"><div><h3>{nda.nda_number}</h3><p>{nda.is_demo ? "Data sintetis untuk demo" : nda.owner_name ?? "Pemilik dokumen tidak dicatat"}</p></div><NdaValidityBadge status={nda.validity_status} days={nda.validity_days} /></div>
-                  {nda.validity_status !== "pending" && ndaExpiryReminder(nda.expires_at) ? (
-                     <p className="stakeholder-readonly-note" role="status">
-                       <strong>Pengingat masa berlaku: </strong>{ndaExpiryReminder(nda.expires_at)?.message}
-                     </p>
-                   ) : null}
-                   <dl className="stakeholder-record-facts">
-                     <div><dt>Nomor NDA BSSN</dt><dd>{nda.bssn_number ?? "—"}</dd></div>
-                     <div><dt>Nomor NDA stakeholder</dt><dd>{nda.stakeholder_number ?? "—"}</dd></div>
-                     <div><dt>Penandatangan BSSN</dt><dd>{[nda.bssn_signer_name, nda.bssn_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
-                     <div><dt>Penandatangan stakeholder</dt><dd>{[nda.stakeholder_signer_name, nda.stakeholder_signer_title].filter(Boolean).join(" · ") || "—"}</dd></div>
-                     <div><dt>Ditandatangani</dt><dd>{formatDate(nda.signed_at)}</dd></div>
-                     <div><dt>Berlaku mulai</dt><dd>{formatDate(nda.effective_at)}</dd></div>
-                     <div><dt>Berlaku hingga</dt><dd>{nda.validity_type === "indefinite" ? "Tanpa batas waktu" : nda.validity_type === "unknown" ? "Belum diketahui" : formatDate(nda.expires_at)}</dd></div>
-                     <div><dt>Dokumen terkait</dt><dd>{nda.document_id ? (canViewLinkedDocs ? <Link href={"/documents/detail?document=" + encodeURIComponent(nda.document_id)}>Lihat dokumen NDA/PKS</Link> : "Terhubung") : "Belum dikaitkan ke perjanjian"}</dd></div>
-                     <div><dt>Referensi tambahan</dt><dd>{nda.document_reference ?? "—"}</dd></div>
-                     <div><dt>Klasifikasi</dt><dd>{nda.classification ?? "—"}</dd></div>
-                   </dl>
-                  {nda.notes ? <p>{nda.notes}</p> : null}
-                  <h4>Persetujuan</h4>
-                  {nda.approvals.length ? <ul className="stakeholder-approval-list">{nda.approvals.map((approval) => <li key={approval.id}><strong>{statusLabel(approval.decision)}</strong><span>{approval.action}{approval.comment ? ` — ${approval.comment}` : ""}</span><time dateTime={approval.created_at}>{formatDate(approval.created_at, true)}</time></li>)}</ul> : <p className="stakeholder-empty-inline">Belum ada persetujuan tercatat.</p>}
-                  {canUpdateNda && !stakeholder.archived_at && (!canViewLinkedDocs || linkedDocs.value !== null || linkedDocs.error) ? <StakeholderNdaForm
-                    key={nda.id + "-" + ndas.retry + "-" + (linkedDocs.value ? "docs" : "loading")}
-                    nda={nda} onSaved={retryNdas} stakeholderId={id}
-                    {...(canViewLinkedDocs && linkedDocs.value && !linkedDocs.error ? { documents: linkedDocs.value } : {})}
-                    usedDocumentIds={data.flatMap(item => item.document_id ? [item.document_id] : [])}
-                    initiallyOpen={!!requestedNdaDocument && nda.document_id === requestedNdaDocument} /> : null}
-                </article>
-              ))}</div> : <EmptyState description="Belum ada catatan persetujuan NDA formal. File NDA yang telah ditautkan dari Pusat Dokumen ditampilkan pada bagian berikutnya." title="Catatan NDA formal belum tersedia" />}
-            </section>
-          )}
-        </ResourcePanel>
-      ) : null}
-
-      {activeTab === "nda" && canViewLinkedDocs ? (
-        <ResourcePanel state={linkedDocs} label="Memuat dokumen NDA yang terkait"
-          retry={retryLinkedDocs}>
-          {data => <StakeholderLinkedDocuments ndaOnly
-            documents={data.filter(doc => doc.folder_key === "nda-pks")} />}
+          {data => <StakeholderNdaSelection key={id + ":" + ndas.retry} stakeholderId={id} records={data}
+            documents={canViewLinkedDocs ? linkedDocs.value ?? [] : []} canViewDocuments={canViewLinkedDocs}
+            canSelect={canUpdateNda && canViewLinkedDocs && !stakeholder.archived_at}
+            documentsLoading={canViewLinkedDocs && linkedDocs.loading}
+            documentsError={canViewLinkedDocs && linkedDocs.error}
+            onRetryDocuments={retryLinkedDocs} onSaved={retryNdas} />}
         </ResourcePanel>
       ) : null}
 

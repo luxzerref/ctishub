@@ -109,7 +109,7 @@ export default async function DocumentDetailPage({
           initialFile={initialFile} initialError={initialError}
           initialMetadataEnabled={metadataEnabled}
           registryScopes={registryScopes} uploadScopes={uploadScopes}
-          fileActionScopes={fileActionScopes} />
+          fileActionScopes={fileActionScopes} canUpdateNda={can("stakeholder-nda:update")} />
       ) : (
         <section className="panel document-profile-notice" role="alert">
           Anda tidak memiliki izin membaca dokumen pada kategori ini.

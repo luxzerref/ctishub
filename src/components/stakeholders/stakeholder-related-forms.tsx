@@ -6,7 +6,7 @@ import { StakeholderFlexibleDateField } from "@/components/stakeholders/stakehol
 import { CtisButton } from "@/components/ui/ctis-actions";
 import { Icon } from "@/components/ui/icon";
 import { ndaValidityTypes, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
-import type { StakeholderLinkedDocument } from "@/modules/documents/stakeholder-documents";
+import { ndaAgreementStages, ndaStageLabels } from "@/modules/stakeholders/nda-selection";
 
 import type {
   StakeholderIpAssetDto,
@@ -65,6 +65,7 @@ function MutationForm({
           DUPLICATE_NDA_NUMBER_OR_DOCUMENT: "Nomor perjanjian atau dokumen sudah digunakan oleh catatan NDA lain.",
           NDA_DOCUMENT_NOT_LINKED: "Kaitkan dokumen NDA/PKS ke stakeholder terlebih dahulu.",
           NDA_RELATION_CHANGED: "Relasi dokumen berubah. Muat ulang halaman sebelum menyimpan.",
+          NDA_PRIMARY_PROTECTED: "Ganti atau lepaskan NDA utama di profil stakeholder sebelum mengubah status Final atau referensi dokumen.",
         };
         if (result?.error?.code && ndaErrors[result.error.code]) {
           setError(ndaErrors[result.error.code]); return;
@@ -229,15 +230,13 @@ export function StakeholderCsirtForm({
   );
 }
 
-export function StakeholderNdaForm({
-  stakeholderId, nda, onSaved, documents, usedDocumentIds = [], preferredDocumentId, initiallyOpen,
+export function DocumentNdaForm({
+  stakeholderId, nda, onSaved, documentId, initiallyOpen,
 }: {
   stakeholderId: string;
   nda?: StakeholderNdaDto;
   onSaved: () => void;
-  documents?: StakeholderLinkedDocument[];
-  usedDocumentIds?: string[];
-  preferredDocumentId?: string;
+  documentId: string;
   initiallyOpen?: boolean;
 }) {
   const endpoint = nda
@@ -245,14 +244,13 @@ export function StakeholderNdaForm({
     : "/api/v1/stakeholders/" + encodeURIComponent(stakeholderId) + "/ndas";
   const [validityType, setValidityType] = useState<NdaValidityType>(nda?.validity_type ?? (nda?.expires_at ? "fixed" : "unknown"));
   const [expiry, setExpiry] = useState(shortDate(nda?.expires_at));
-  const options = (documents ?? []).filter(doc => doc.folder_key === "nda-pks" &&
-    (!usedDocumentIds.includes(doc.id) || doc.id === nda?.document_id));
-  const initialDocument = nda ? nda.document_id ?? "" : options.some(doc => doc.id === preferredDocumentId) ? preferredDocumentId ?? "" : "";
   const legacyNumber = nda && nda.nda_number !== nda.bssn_number && nda.nda_number !== nda.stakeholder_number;
   const validityLabels: Record<NdaValidityType, string> = { fixed: "Memiliki tanggal berakhir", indefinite: "Tanpa batas waktu (sesuai perjanjian)", unknown: "Belum diketahui / belum dikonfirmasi" };
   return (
     <MutationForm endpoint={endpoint} method={nda ? "PATCH" : "POST"} onSaved={onSaved}
       title={nda ? "Edit metadata NDA" : "Tambah metadata NDA"} initiallyOpen={initiallyOpen ?? false}>
+      <input type="hidden" name="document_id" value={documentId} />
+      <label className="field">Status dokumen NDA<select name="agreement_stage" defaultValue={nda?.agreement_stage ?? "unknown"}>{ndaAgreementStages.map(value => <option key={value} value={value}>{ndaStageLabels[value]}</option>)}</select><small>Final berarti isi perjanjian telah diperiksa; bukan persetujuan atau pemilihan NDA utama otomatis.</small></label>
       <div className="nda-form-group-title">Nomor perjanjian · isi minimal satu nomor yang diketahui</div>
       <label className="field">Nomor NDA BSSN<input defaultValue={nda?.bssn_number ?? ""} maxLength={120} name="bssn_number" /></label>
       <label className="field">Nomor NDA Stakeholder<input defaultValue={nda?.stakeholder_number ?? ""} maxLength={120} name="stakeholder_number" /></label>
@@ -272,13 +270,7 @@ export function StakeholderNdaForm({
         onChange={event => setExpiry(event.target.value)} required={validityType === "fixed"} disabled={validityType !== "fixed"} /></label>
       {validityType !== "fixed" ? <input type="hidden" name="expires_at" value="" /> : null}
       <div className="nda-form-group-title">Dokumen dan informasi pendukung</div>
-      {documents !== undefined ? <label className="field">Dokumen NDA/PKS dari Pusat Dokumen
-        <select name="document_id" defaultValue={initialDocument}>
-          <option value="">Belum dikaitkan ke catatan perjanjian</option>
-          {nda?.document_id && !options.some(doc => doc.id === nda.document_id) ? <option value={nda.document_id}>Dokumen yang sudah terkait (tidak tersedia dalam daftar)</option> : null}
-          {options.map(doc => <option key={doc.id} value={doc.id}>{doc.title} · {doc.file_name}</option>)}
-        </select><small>Gunakan dokumen yang sudah terhubung ke stakeholder. Tidak membuat salinan file atau persetujuan baru.</small>
-      </label> : <p className="nda-form-group-title">Daftar dokumen belum tersedia. Referensi yang sudah terkait tidak diubah.</p>}
+      <p className="nda-form-group-title">Referensi file dikunci ke dokumen yang sedang dibuka; tidak membuat salinan.</p>
       <label className="field">Pemilik metadata<input defaultValue={nda?.owner_name ?? ""} maxLength={160} name="owner_name" /></label>
       <label className="field">Referensi tambahan / lama<input defaultValue={nda?.document_reference ?? ""} maxLength={240} name="document_reference" /></label>
       <label className="field">Klasifikasi<input defaultValue={nda?.classification ?? ""} maxLength={80} name="classification" /></label>

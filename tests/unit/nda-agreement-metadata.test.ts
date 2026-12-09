@@ -55,6 +55,21 @@ describe("Canonical agreement metadata", () => {
     }) }));
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
   });
+  it("records a final or draft designation only on a linked document", async () => {
+    const draft = parseNdaInput({ ...payload, agreement_stage: "draft" });
+    expect(draft.agreementStage).toBe("draft");
+    await createStakeholderNda("sh-1", draft, "admin-1");
+    expect(tx.stakeholderNda.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ agreementStage: "draft", documentId: "doc-1" }) }));
+    await expect(createStakeholderNda("sh-1", parseNdaInput({ bssn_number: "B2", agreement_stage: "final" }), "admin-1")).rejects.toMatchObject({ code: "NDA_DOCUMENT_NOT_LINKED" });
+    expect(() => parseNdaInput({ ...payload, agreement_stage: "invalid" })).toThrow();
+    expect(() => parseNdaInput({ ...payload, selection_status: "primary" })).toThrow();
+  });
+  it("protects the selected agreement from changing file or becoming a draft", async () => {
+    tx.stakeholderNda.findFirst.mockResolvedValue({ ...existing, documentId: "doc-1", agreementStage: "final", selectionStatus: "primary" });
+    await expect(updateStakeholderNda("sh-1", "nda-1", parseNdaInput({ agreement_stage: "draft" }, true), "admin-1")).rejects.toMatchObject({ code: "NDA_PRIMARY_PROTECTED" });
+    await expect(updateStakeholderNda("sh-1", "nda-1", parseNdaInput({ document_id: null }, true), "admin-1")).rejects.toMatchObject({ code: "NDA_PRIMARY_PROTECTED" });
+    expect(tx.stakeholderNda.update).not.toHaveBeenCalled();
+  });
   it("does not automatically assign a legacy NDA number to either party", async () => {
     await updateStakeholderNda("sh-1", "nda-1", parseNdaInput({ bssn_number: "NEW-BSSN", stakeholder_number: "NEW-SH" }, true), "admin-1");
     expect(tx.stakeholderNda.update).toHaveBeenCalledWith({ where: { id: "nda-1" }, data: { bssnNumber: "NEW-BSSN", stakeholderNumber: "NEW-SH" } });

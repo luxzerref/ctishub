@@ -259,6 +259,8 @@ model StakeholderNda {
   stakeholderSignerName String?
   stakeholderSignerTitle String?
   validityType        String    @default("unknown")
+  agreementStage      String    @default("unknown")
+  selectionStatus     String    @default("unselected")
   documentId          String?
   signedAt            DateTime? @db.Date
   effectiveAt         DateTime? @db.Date

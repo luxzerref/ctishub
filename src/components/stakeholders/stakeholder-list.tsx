@@ -429,7 +429,7 @@ export function StakeholderList({
             value={ndaStatus}
           >
             <option value="">{result && !result.access.nda ? "NDA terbatas" : "Semua NDA"}</option>
-            {result?.access.nda ? ndaValidityFilters.map(key => <option key={key} value={key}>{key === "missing" ? ndaValidityLabels[key] : "Ada NDA · " + ndaValidityLabels[key]}</option>) : null}
+            {result?.access.nda ? ndaValidityFilters.map(key => <option key={key} value={key}>{key === "missing" || key === "not_selected" ? ndaValidityLabels[key] : "NDA utama · " + ndaValidityLabels[key]}</option>) : null}
           </select>
         </label>
         {canRestore ? (
@@ -470,7 +470,7 @@ export function StakeholderList({
 
       {ndaReminders && (ndaReminders.expired > 0 || ndaReminders.expiring_30_days > 0) ? (
         <p className="stakeholder-readonly-note" role="status">
-          <Icon name="bell" /> Pengingat NDA formal: {ndaReminders.expired} sudah kedaluwarsa
+          <Icon name="bell" /> Pengingat NDA utama: {ndaReminders.expired} sudah kedaluwarsa
           dan {ndaReminders.expiring_30_days} akan kedaluwarsa dalam 30 hari.
           Buka tab NDA & Persetujuan pada stakeholder terkait untuk meninjau tanggalnya.
         </p>

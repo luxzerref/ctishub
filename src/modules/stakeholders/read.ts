@@ -2,12 +2,15 @@ import { Prisma, type Stakeholder } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { stakeholderStatuses, unassignedSectorFilter } from "@/modules/stakeholders/contract";
-import { jakartaToday, ndaValidityFilters, ndaValidityCounts, resolveNdaValidity, type NdaValidityFilter, type NdaValidityStatus, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
+import { jakartaToday, ndaValidityFilters, resolveNdaValidity, type NdaValidityFilter, type NdaValidityStatus, type NdaValidityType } from "@/modules/stakeholders/nda-reminders";
 import { resolveWhitelistStatus, type WhitelistStatus } from "@/modules/stakeholders/whitelist-status";
 import type { StakeholderDatePrecision } from "@/modules/stakeholders/year";
 
+import { primaryNdaValidityCounts, normalizeNdaStage, normalizeNdaSelection, type NdaAgreementStage, type NdaSelectionStatus } from "@/modules/stakeholders/nda-selection";
+
 export const stakeholderSortFields = ["name", "code", "status", "created_at", "updated_at"] as const;
 export const stakeholderStatusFilters = stakeholderStatuses;
+
 export const ndaStatusFilters = ["active", "expired", "missing", "pending"] as const;
 
 export type StakeholderSortField = (typeof stakeholderSortFields)[number];
@@ -139,6 +142,8 @@ export type StakeholderNdaDto = {
   stakeholder_signer_title: string | null;
   document_id: string | null;
   validity_type: NdaValidityType;
+  agreement_stage?: NdaAgreementStage;
+  selection_status?: NdaSelectionStatus;
   validity_status: NdaValidityStatus;
   validity_days: number | null;
   signed_at: string | null;
@@ -319,7 +324,7 @@ function currentNdaWhere(now: Date): Prisma.StakeholderNdaWhereInput {
   };
 }
 
-export function ndaValidityWhere(status: Exclude<NdaValidityFilter, "missing">, today: Date): Prisma.StakeholderNdaWhereInput {
+export function ndaValidityWhere(status: NdaValidityStatus, today: Date): Prisma.StakeholderNdaWhereInput {
   const effective = { OR: [{ effectiveAt: null }, { effectiveAt: { lte: today } }] };
   const horizon = new Date(today.getTime() + 30 * 86_400_000);
   switch (status) {
@@ -385,7 +390,7 @@ function buildWhere(
     where.ndas = { some: { effectiveAt: { gt: now } } };
   }
   if (query.ndaValidity) {
-    const validity: Prisma.StakeholderWhereInput = { ndas: query.ndaValidity === "missing" ? { none: {} } : { some: ndaValidityWhere(query.ndaValidity, now) } };
+    const validity: Prisma.StakeholderWhereInput = { ndas: query.ndaValidity === "missing" ? { none: {} } : query.ndaValidity === "not_selected" ? { some: {}, none: { selectionStatus: "primary" } } : { some: { selectionStatus: "primary", ...ndaValidityWhere(query.ndaValidity, now) } } };
     // Preserve a legacy NDA status filter if a caller supplies both filters.
     return { AND: [where, validity] };
   }
@@ -449,7 +454,7 @@ export async function listStakeholders(
           take: 1,
           select: { currentStage: { select: { id: true, code: true, name: true } } },
         },
-        ...(access.nda ? { ndas: { select: { effectiveAt: true, expiresAt: true, validityType: true } } } : {}),
+        ...(access.nda ? { ndas: { select: { effectiveAt: true, expiresAt: true, validityType: true, selectionStatus: true } } } : {}),
         ...(access.ip ? { ipAssets: { select: { id: true } } } : {}),
       },
       orderBy: buildOrderBy(query),
@@ -493,10 +498,10 @@ export async function listStakeholders(
   // Date-only values must be compared by WIB calendar date, not UTC time-of-day.
   const [expiringSoon, expiredNdas] = access.nda ? await Promise.all([
     prisma.stakeholderNda.count({
-      where: { stakeholder: { archivedAt: null }, OR: [ndaValidityWhere("today", today), ndaValidityWhere("expiring", today)] },
+      where: { stakeholder: { archivedAt: null }, selectionStatus: "primary", OR: [ndaValidityWhere("today", today), ndaValidityWhere("expiring", today)] },
     }),
     prisma.stakeholderNda.count({
-      where: { stakeholder: { archivedAt: null }, ...ndaValidityWhere("expired", today) },
+      where: { stakeholder: { archivedAt: null }, selectionStatus: "primary", ...ndaValidityWhere("expired", today) },
     }),
   ]) : [0, 0];
   const sectorById = new Map(sectors.map((sector) => [sector.id, sector]));
@@ -531,7 +536,7 @@ export async function listStakeholders(
           ? { id: currentStage.id, code: currentStage.code, label: currentStage.name }
           : null,
         nda_status: access.nda ? calculateNdaStatus(record.ndas, today) : null,
-        nda_validity_counts: access.nda ? ndaValidityCounts(record.ndas, now) : null,
+        nda_validity_counts: access.nda ? primaryNdaValidityCounts(record.ndas, now) : null,
         nda_access_restricted: !access.nda,
         whitelist_asset_count: access.ip ? record.ipAssets.length : null,
         ip_access_restricted: !access.ip,
@@ -727,7 +732,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     select: {
       id: true, ndaNumber: true, signedAt: true, effectiveAt: true, expiresAt: true, ownerName: true,
       bssnNumber: true, stakeholderNumber: true, bssnSignerName: true, bssnSignerTitle: true,
-      stakeholderSignerName: true, stakeholderSignerTitle: true, validityType: true, documentId: true,
+      stakeholderSignerName: true, stakeholderSignerTitle: true, validityType: true, documentId: true, agreementStage: true, selectionStatus: true,
       documentReference: true, classification: true, notes: true, isDemo: true,
       approvals: { orderBy: { createdAt: "desc" }, select: { id: true, action: true, decision: true, comment: true, createdAt: true } },
     },
@@ -741,6 +746,7 @@ export async function getStakeholderNdas(id: string): Promise<StakeholderNdaDto[
     bssn_signer_name: nda.bssnSignerName, bssn_signer_title: nda.bssnSignerTitle,
     stakeholder_signer_name: nda.stakeholderSignerName, stakeholder_signer_title: nda.stakeholderSignerTitle,
     document_id: nda.documentId, validity_type: validity.type, validity_status: validity.status, validity_days: validity.days,
+    agreement_stage: normalizeNdaStage(nda.agreementStage), selection_status: normalizeNdaSelection(nda.selectionStatus),
     effective_at: nda.effectiveAt?.toISOString() ?? null, expires_at: nda.expiresAt?.toISOString() ?? null,
     status: nda.effectiveAt && nda.effectiveAt > today ? "pending" : nda.expiresAt && nda.expiresAt < today ? "expired" : "active",
     owner_name: nda.ownerName, document_reference: nda.documentReference, classification: nda.classification,

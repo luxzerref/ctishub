@@ -114,3 +114,7 @@
 :root[data-theme] .app-shell .nda-validity-indefinite { background:#e0ebf8; color:#365e8a; border-color:#b9cfe8; }
 :root[data-theme] .app-shell .nda-validity-pending { background:#eae1f8; color:#6c5099; border-color:#d3c1ea; }
 :root[data-theme] .app-shell :is(.nda-validity-unknown,.nda-validity-missing) { background:#e8ebf0; color:#566276; border-color:#c9d0da; }
+
+:root[data-theme] .app-shell .nda-document-editor-body { display:grid; gap:12px; padding:16px; }
+:root[data-theme] .app-shell .nda-primary-choice { display:grid; gap:10px; padding:12px; border:1px solid var(--edge); border-radius:8px; }
+:root[data-theme] .app-shell .nda-validity-not_selected { background:#e8ebf0; color:#566276; border-color:#c9d0da; }
