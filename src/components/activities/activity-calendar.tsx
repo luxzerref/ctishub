@@ -16,6 +16,7 @@ import {
 } from "@/modules/activities/contract";
 import type { ActivityDto, ActivityStakeholderDto } from "@/modules/activities/read";
 import { buildCalendarYear, calendarYearRanges, mergeCalendarActivities } from "@/modules/activities/calendar-year";
+import { calendarDayMarker, calendarHolidayCoverage } from "@/modules/activities/calendar-holidays";
 import { activityCoversJakartaDate, addCalendarDays, formatJakartaDateTime, getJakartaToday, jakartaDateToUtc, utcToJakartaDateTime } from "@/modules/activities/time";
 
 type CalendarView = "year" | "month" | "week";
@@ -204,8 +205,13 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
         </header>
         <div className="activity-calendar-legend" aria-label="Arti warna kalender">
           {activityStatuses.map(key => <span key={key}><i aria-hidden="true" className={"calendar-status-dot calendar-status-" + key.toLowerCase()} />{activityStatusLabels[key]}</span>)}
+          <span><i aria-hidden="true" className="calendar-holiday-marker" />Akhir pekan / libur nasional</span>
+          <span><i aria-hidden="true" className="calendar-holiday-marker calendar-leave-marker" />Cuti bersama</span>
           <span><i aria-hidden="true" className="calendar-today-marker" />Hari ini</span>
         </div>
+        {!(view === "year" ? calendarHolidayCoverage(selectedYear) : visibleDates.every(date => calendarHolidayCoverage(date.slice(0, 4)))) ? (
+          <p className="activity-calendar-holiday-note">Daftar libur resmi tersedia untuk 2024–2027. Di luar cakupan tersebut, hanya akhir pekan yang ditandai.</p>
+        ) : null}
         {loading ? <LoadingState label="Memuat agenda kalender" lines={4} /> : null}
         {error ? <ErrorState description="Agenda kalender tidak dapat dimuat. Silakan coba kembali." onRetry={() => setRetry((current) => current + 1)} /> : null}
         {!loading && !error && activities.length === 0 ? (
@@ -226,14 +232,15 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
                     <strong>{monthLabel(month.firstDate)}</strong><small>{month.total.toLocaleString("id-ID")} kegiatan</small>
                   </button>
                   <div className="activity-calendar-year-days">
-                    {weekDays.map(day => <span className="activity-calendar-year-weekday" key={day}>{day}</span>)}
+                    {weekDays.map((day, index) => <span className={"activity-calendar-year-weekday" + (index >= 5 ? " is-weekend" : "")} key={day}>{day}</span>)}
                     {Array.from({ length: month.offset }, (_, index) => <span aria-hidden="true" key={"blank-" + index} />)}
                     {month.days.map(day => {
                       const label = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(day.date + "T12:00:00Z"));
-                      const summary = label + ", " + day.total + " kegiatan" + (day.statuses.length ? ", " + day.statuses.map(key => activityStatusLabels[key]).join(", ") : "");
+                      const marker = calendarDayMarker(day.date);
+                      const summary = label + (marker ? ", " + marker.label : "") + ", " + day.total + " kegiatan" + (day.statuses.length ? ", " + day.statuses.map(key => activityStatusLabels[key]).join(", ") : "");
                       return <button type="button" key={day.date} aria-label={summary} title={summary}
                         aria-current={day.date === todayDate ? "date" : undefined}
-                        className={"activity-calendar-year-day" + (day.total ? " has-events" : "") + (day.date === todayDate ? " is-today" : "")}
+                        className={"activity-calendar-year-day" + (marker ? " is-holiday holiday-" + marker.kind : "") + (day.total ? " has-events" : "") + (day.date === todayDate ? " is-today" : "")}
                         onClick={() => { setSelectedDate(day.date); setView("week"); }}>
                         <span>{Number(day.date.slice(-2))}</span>
                         {day.total ? <span className="activity-calendar-year-count">{day.total}</span> : null}
@@ -254,20 +261,22 @@ export function ActivityCalendar({ canReadStakeholders = false, canImport = fals
             aria-label={`Tabel kalender ${heading}, geser horizontal untuk melihat hari lain`}>
             <p className="activity-calendar-scroll-hint">Geser ke samping untuk melihat hari lainnya.</p>
             <div aria-label={`Kalender ${heading}`} className={`activity-calendar-grid activity-calendar-${view}`}>
-            {weekDays.map((day) => <div className="activity-calendar-weekday" key={day}>{day}</div>)}
+            {weekDays.map((day, index) => <div className={"activity-calendar-weekday" + (index >= 5 ? " is-weekend" : "")} key={day}>{day}</div>)}
             {visibleDates.map((date) => {
               const dayEvents = activities.filter((activity) => eventCoversDate(activity, date));
               const today = date === todayDate;
+              const marker = calendarDayMarker(date);
               const isOutsideMonth = view === "month" && date.slice(0, 7) !== currentMonth;
               return (
                 <section
-                  aria-label={`${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(`${date}T12:00:00Z`))}, ${dayEvents.length} kegiatan`}
-                  className={`activity-calendar-day${today ? " is-today" : ""}${isOutsideMonth ? " outside-month" : ""}`}
+                  aria-label={`${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date(`${date}T12:00:00Z`))}${marker ? ", " + marker.label : ""}, ${dayEvents.length} kegiatan`}
+                  className={`activity-calendar-day${marker ? " is-holiday holiday-" + marker.kind : ""}${today ? " is-today" : ""}${isOutsideMonth ? " outside-month" : ""}`}
                   key={date}
                 >
-                  <button className="activity-calendar-date" onClick={() => { setSelectedDate(date); setView("week"); }} type="button">
+                  <button className="activity-calendar-date" aria-current={today ? "date" : undefined} title={marker?.label} onClick={() => { setSelectedDate(date); setView("week"); }} type="button">
                     {Number(date.slice(-2))}
                   </button>
+                  {marker && marker.kind !== "weekend" ? <span className="activity-calendar-holiday-label" title={marker.label}>{marker.label}</span> : null}
                   <div className="activity-calendar-events">
                     {dayEvents.map((activity) => {
                       const startsOnDate = utcToJakartaDateTime(activity.starts_at).date === date;

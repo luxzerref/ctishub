@@ -315,6 +315,8 @@ Gunakan tombol Tahun, Bulan, atau Minggu. Mode Tahun menampilkan 12 kalender min
 
 Legenda warna: biru/sian = Terjadwal, kuning = Berlangsung, hijau = Selesai, merah muda = Dibatalkan. Bingkai Hari ini mengikuti aksen tema, bukan status kegiatan. Warna tidak menentukan jenis kegiatan. Agenda lampau tidak otomatis berubah menjadi Selesai.
 
+Sabtu dan Minggu ditandai merah dengan latar pastel. Hari libur nasional mengikuti daftar SKB tahunan Indonesia 2024–2027; cuti bersama memiliki bingkai putus-putus. Nama libur muncul pada mode Bulan/Minggu dan tooltip pada mode Tahun. Jika hari ini juga libur, bingkai aksen tema tetap terlihat. Warna status kegiatan, filter, impor dan jumlah agenda tidak berubah; libur bukan record kegiatan dan tidak menghalangi penjadwalan. Di luar tahun yang tersedia, hanya akhir pekan ditandai. Daftar bersifat lokal, bukan sinkronisasi otomatis, dan belum mencakup libur insidental/daerah/instansi. Lihat [sumber dan cakupan kalender libur](qa-calendar-holidays.md).
+
 ### Impor iCalendar (.ics)
 
 1. Buka **Kalender → Import .ics** dan pilih file.
