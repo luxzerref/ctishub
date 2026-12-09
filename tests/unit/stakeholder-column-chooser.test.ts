@@ -10,7 +10,7 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain('aria-label="Pilih kolom tabel stakeholder"');
     expect(source).toContain("checked={visibleColumns.has(id)}");
     expect(source).toContain("toggleColumn(id)");
-    for (const label of ["sector", "pic", "whitelist", "submitted", "implemented", "status"]) {
+    for (const label of ["sector", "pic", "whitelist", "submitted", "implemented", "status", "nda"]) {
       expect(source).toContain(`id: "${label}"`);
       expect(source).toContain(`visibleColumns.has("${label}")`);
     }
@@ -56,6 +56,11 @@ describe("Stakeholder table visible columns", () => {
     expect(source).toContain("Memerlukan permission stakeholder-ip:read");
     expect(source).toContain('query.set("sector_id", sectorId)');
     expect(source).toContain('query.set("stakeholder_status", status)');
-    expect(source).toContain('query.set("nda_status", ndaStatus)');
+    expect(source).toContain('query.set("nda_validity", ndaStatus)');
+    expect(source).not.toContain('query.set("nda_status", ndaStatus)');
+    expect(source).toContain('result.access.nda && visibleColumns.has("nda")');
+    const load = source.slice(source.indexOf("const load = useCallback"), source.indexOf("const totalPages"));
+    expect(load).toContain('query.set("nda_validity", ndaStatus)');
+    expect(load).not.toContain("visibleColumns");
   });
 });
